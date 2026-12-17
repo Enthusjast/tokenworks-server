@@ -1,6 +1,7 @@
 name: release
 
-# 标签 v<版本> 或手动触发：构建安装包，发布到 GitHub Releases，并在有签名密钥时更新 tokenworks update 的渠道指针。
+# 标签 v<版本> 或手动触发：构建安装包，直接发布到 GitHub Releases，并在有签名密钥时更新 tokenworks update 的渠道指针。
+# 构建与发布在同一个作业里：安装包约 0.9 GB，超过 Actions 附件额度，不能靠工作流附件从构建作业传给发布作业。
 on:
   push:
     tags: ['v*']
@@ -19,44 +20,27 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build:
-    name: 构建安装包
-    uses: ./.github/workflows/build.yml
-    with:
-      version: ${{ github.event_name == 'push' && github.ref_name || inputs.version }}
-      release: true
-    permissions:
-      contents: read
-
   publish:
-    name: 发布到 GitHub Releases
-    needs: build
+    name: 构建并发布到 GitHub Releases
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 150
     env:
       GH_TOKEN: ${{ github.token }}
-      VERSION: ${{ needs.build.outputs.version }}
-      CHANNEL: ${{ needs.build.outputs.channel }}
-      FILE: ${{ needs.build.outputs.file }}
       RUNTIME_UPDATE_PRIVATE_KEY: ${{ secrets.RUNTIME_UPDATE_PRIVATE_KEY }}
     steps:
       - uses: actions/checkout@v4
 
-      - name: 读取锁定的 Node 版本
-        id: lock
-        run: echo "node=$(node -p "require('./desktop.lock.json').node")" >> "$GITHUB_OUTPUT"
-
-      - uses: actions/setup-node@v4
+      - name: 构建、探针、单测与打包
+        id: build
+        uses: ./.github/actions/build-runtime
         with:
-          node-version: ${{ steps.lock.outputs.node }}
-
-      - uses: actions/download-artifact@v4
-        with:
-          name: runtime-package
-          path: release
+          version: ${{ github.event_name == 'push' && github.ref_name || inputs.version }}
+          release: 'true'
 
       - name: 核对校验和
-        run: (cd release && sha256sum -c "$FILE.sha256")
+        env:
+          FILE: ${{ steps.build.outputs.file }}
+        run: (cd .local/release && sha256sum -c "$FILE.sha256")
 
       # tokenworks update 需要签名清单：既要仓库里配了公钥，也要 runner 上有匹配的私钥。
       - name: 是否具备更新源签名条件
@@ -70,24 +54,27 @@ jobs:
 
       - name: 生成签名更新清单
         if: ${{ steps.signing.outputs.enabled == 'true' }}
+        env:
+          VERSION: ${{ steps.build.outputs.version }}
+          CHANNEL: ${{ steps.build.outputs.channel }}
+          FILE: ${{ steps.build.outputs.file }}
         run: |
-          mkdir -p .local/previous
-          node -e '
-            const fs = require("node:fs")
-            const config = JSON.parse(fs.readFileSync("edition/publisher/runtime-updates.json", "utf8"))
-            config.baseURL = `https://github.com/${process.env.GITHUB_REPOSITORY}/releases/download`
-            fs.writeFileSync(".local/runtime-updates.json", `${JSON.stringify(config, null, 2)}\n`)'
           # 渠道上已有更高版本就拒绝；取不到清单（首次发布）就照常发。
+          mkdir -p .local/previous
           gh release download "$CHANNEL" --pattern 'latest-runtime-linux-x64.json' --dir .local/previous --clobber 2>/dev/null || true
           extra=()
           if [ -f .local/previous/latest-runtime-linux-x64.json ]; then extra+=(--previous .local/previous/latest-runtime-linux-x64.json); fi
           umask 077
           printf '%s\n' "$RUNTIME_UPDATE_PRIVATE_KEY" > .local/key.pem
           TOKENWORKS_RUNTIME_UPDATES_CONFIG="$PWD/.local/runtime-updates.json" \
-            node tools/release/runtime-update-manifest.mjs "$VERSION" .local/key.pem "release/$FILE" --out release "${extra[@]}"
+            node tools/release/runtime-update-manifest.mjs "$VERSION" .local/key.pem ".local/release/$FILE" --out .local/release "${extra[@]}"
           rm -f .local/key.pem
 
       - name: 写发布说明
+        env:
+          VERSION: ${{ steps.build.outputs.version }}
+          CHANNEL: ${{ steps.build.outputs.channel }}
+          FILE: ${{ steps.build.outputs.file }}
         run: |
           {
             echo "## TokenWorks Runtime $VERSION"
@@ -101,11 +88,15 @@ jobs:
             echo '```'
             echo
             echo "- 渠道：$CHANNEL"
-            echo "- SHA-256：\`$(cut -d' ' -f1 "release/$FILE.sha256")\`"
+            echo "- SHA-256：\`$(cut -d' ' -f1 ".local/release/$FILE.sha256")\`"
             echo "- 证据：\`evidence/source-receipt.json\`（构建所用源码快照的回执）、\`evidence/desktop.lock.json\`"
           } > release-notes.md
 
       - name: 发布版本 Release
+        env:
+          VERSION: ${{ steps.build.outputs.version }}
+          CHANNEL: ${{ steps.build.outputs.channel }}
+          FILE: ${{ steps.build.outputs.file }}
         run: |
           tag="v$VERSION"
           flags=()
@@ -113,26 +104,30 @@ jobs:
           # 手动触发时标签还不存在：让 gh 顺手在当前提交上建标签。
           if ! git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then flags+=(--target "$GITHUB_SHA"); fi
           if gh release view "$tag" >/dev/null 2>&1; then
-            gh release upload "$tag" "release/$FILE" "release/$FILE.sha256" \
-              release/evidence/source-receipt.json release/evidence/desktop.lock.json --clobber
+            gh release upload "$tag" ".local/release/$FILE" ".local/release/$FILE.sha256" \
+              .local/release/evidence/source-receipt.json .local/release/evidence/desktop.lock.json --clobber
           else
             gh release create "$tag" "${flags[@]}" --title "TokenWorks Runtime $VERSION" --notes-file release-notes.md \
-              "release/$FILE" "release/$FILE.sha256" \
-              release/evidence/source-receipt.json release/evidence/desktop.lock.json
+              ".local/release/$FILE" ".local/release/$FILE.sha256" \
+              .local/release/evidence/source-receipt.json .local/release/evidence/desktop.lock.json
           fi
 
       # 渠道 Release 的 tag 与渠道同名（stable / development）：清单、签名和当前版本的包都在它上面，
       # 清单里的下载地址是 <baseURL>/<渠道>/<包名>，baseURL 是 https://github.com/<仓库>/releases/download。
       - name: 更新渠道指针
         if: ${{ steps.signing.outputs.enabled == 'true' }}
+        env:
+          VERSION: ${{ steps.build.outputs.version }}
+          CHANNEL: ${{ steps.build.outputs.channel }}
+          FILE: ${{ steps.build.outputs.file }}
         run: |
           if ! gh release view "$CHANNEL" >/dev/null 2>&1; then
             gh release create "$CHANNEL" --target "$GITHUB_SHA" --latest=false \
               --title "Runtime 更新源（$CHANNEL 渠道）" \
               --notes "这是 \`tokenworks update\` 读取的渠道指针，不是人工下载的版本。安装包在 \`v$VERSION\`。"
           fi
-          gh release upload "$CHANNEL" "release/$FILE" "release/$FILE.sha256" \
-            release/latest-runtime-linux-x64.json release/latest-runtime-linux-x64.json.sig --clobber
+          gh release upload "$CHANNEL" ".local/release/$FILE" ".local/release/$FILE.sha256" \
+            .local/release/latest-runtime-linux-x64.json .local/release/latest-runtime-linux-x64.json.sig --clobber
           # 渠道 Release 只留当前与上一版安装包，历史版本由各自的 v<版本> Release 保留。
           gh release view "$CHANNEL" --json assets --jq '.assets[].name' \
             | grep '^tokenworks-runtime-.*\.tar\.zst$' | sort -V | head -n -2 \
@@ -143,14 +138,19 @@ jobs:
         run: rm -f .local/key.pem
 
       - name: 作业摘要
+        env:
+          VERSION: ${{ steps.build.outputs.version }}
+          CHANNEL: ${{ steps.build.outputs.channel }}
+          FILE: ${{ steps.build.outputs.file }}
+          SIGNING: ${{ steps.signing.outputs.enabled }}
         run: |
           {
             echo "### Runtime $VERSION（$CHANNEL）"
             echo
-            echo "- 安装包：\`$FILE\`（$(du -h "release/$FILE" | cut -f1)）"
-            echo "- SHA-256：\`$(cut -d' ' -f1 "release/$FILE.sha256")\`"
+            echo "- 安装包：\`$FILE\`（$(du -h ".local/release/$FILE" | cut -f1)）"
+            echo "- SHA-256：\`$(cut -d' ' -f1 ".local/release/$FILE.sha256")\`"
             echo "- Release：https://github.com/$GITHUB_REPOSITORY/releases/tag/v$VERSION"
-            if [ "${{ steps.signing.outputs.enabled }}" = "true" ]; then
+            if [ "$SIGNING" = "true" ]; then
               echo "- 更新源：已发布到 \`$CHANNEL\` 渠道指针，\`tokenworks update\` 可用"
             else
               echo "- 更新源：未发布（缺 \`RUNTIME_UPDATE_PRIVATE_KEY\` 密钥，或 \`edition/publisher/runtime-updates.json\` 的 \`publicKey\` 还是 null）"

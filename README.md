@@ -12,7 +12,7 @@
 | `edition/shared/` | 插件共用的文件 |
 | `edition/publisher/` | 发行方配置（更新源地址与公钥） |
 | `tools/` | 构建（`Build-Runtime.sh`、`build/`）、探针（`probes/`）、更新源（`release/`）、来源审计（`upstream/`）与单测（`test/`） |
-| `.github/workflows/` | CI、构建与发布流水线 |
+| `.github/workflows/`、`.github/actions/` | CI、构建与发布流水线，以及两边共用的构建动作 |
 
 ## 本地
 
@@ -31,12 +31,13 @@ bash tools/Build-Runtime.sh <锁定的官方检出> <版本>
 | 工作流 | 触发 | 做什么 |
 | --- | --- | --- |
 | `ci.yml` | 推送 `main`、合并请求、手动 | 四个单测文件、来源回执与审计、脚本语法；不构建，几分钟 |
-| `build.yml` | 推送 `main`、合并请求、手动；也被 `release.yml` 复用 | 完整构建一次安装包（构建、两条探针、单测、打包），产物只作为工作流附件 |
-| `release.yml` | 标签 `v<版本>`、手动 | 复用 `build.yml`，把安装包、`.sha256` 与证据发布到 GitHub Releases；有签名密钥时更新 `tokenworks update` 的渠道指针 |
+| `build.yml` | 推送 `main`、合并请求、手动 | 完整构建一次安装包（构建、两条探针、单测、打包）；默认只上传校验与证据 |
+| `release.yml` | 标签 `v<版本>`、手动 | 同一个作业里构建并发布到 GitHub Releases（安装包、`.sha256`、证据）；有签名密钥时更新 `tokenworks update` 的渠道指针 |
 
 - 版本：标签是 `v<productVersion>`（正式版）或 `v<productVersion>-test.<日期>.<序号>`（测试包，走 `development` 渠道）。`tools/release/release-version.mjs` 在构建前核对它与 `desktop.lock.json` 一致。
 - 密钥：仓库密钥 `RUNTIME_UPDATE_PRIVATE_KEY`（Ed25519 的 PKCS#8 PEM）与 `edition/publisher/runtime-updates.json` 的 `publicKey` 成对；缺一个时照常发布安装包，只是不更新渠道指针，`tokenworks update` 会提示更新源没有公钥。
 - 仓库变量 `TOKENWORKS_HF_ENDPOINT` 可选：模型下载要走镜像时设它。
+- 附件：安装包约 0.9 GB，超过 GitHub Actions 附件的免费额度（500 MB），所以发布不经过工作流附件。`build.yml` 默认只传校验与证据，要完整包就把仓库变量 `UPLOAD_PACKAGE_ARTIFACT` 设成 `true`；附件上传失败不算构建失败。
 
 ## 与上游的差别
 
