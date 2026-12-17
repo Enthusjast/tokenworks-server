@@ -9,9 +9,13 @@ const status=z.object({
   active:z.boolean(),consumersReady:z.boolean(),busy:z.boolean(),awaitingConfirmation:z.boolean(),restartRequired:z.boolean(),
 }).strict()
 const codec=(name,schema)=>({mode:'strict',typeSymbol:`${packageName}#${name}`,schema,create(){return this.schema}})
-const updateDescriptors=['status','check','download','importOffline','selectPolicy','confirmStartup'].map(method=>({
+const updateDescriptors=['status','check','download','importOffline','importPath','selectPolicy','confirmStartup'].map(method=>({
   id:`${packageName}#tokenworksUpdates/${method}`,service:'tokenworksUpdates',namespace:'tokenworksUpdates',method,
-  invocation:{kind:'direct'},parameters:['check','importOffline'].includes(method)?[{name:'retryFailed',wire:'retryFailed',source:'json',codec:codec('RetryFailed',z.boolean())}]:method==='selectPolicy'?[{name:'policy',wire:'policy',source:'json',codec:codec('ConfigurationPolicy',z.enum(['stable','development']))}]:[],
+  invocation:{kind:'direct'},
+  // importPath（无头 Runtime）：路径由命令给出；校验仍在宿主里。
+  parameters:method==='importPath'
+    ?[{name:'path',wire:'path',source:'json',codec:codec('ImportPath',z.string().min(1).max(4096))},{name:'retryFailed',wire:'retryFailed',source:'json',codec:codec('RetryFailed',z.boolean())}]
+    :['check','importOffline'].includes(method)?[{name:'retryFailed',wire:'retryFailed',source:'json',codec:codec('RetryFailed',z.boolean())}]:method==='selectPolicy'?[{name:'policy',wire:'policy',source:'json',codec:codec('ConfigurationPolicy',z.enum(['stable','development']))}]:[],
   result:codec('ConfigurationStatus',status),sourceLocation:{file:'edition/plugins/tokenworks-desktop/lib/configuration-service.js',line:1,column:1},
 }))
 // 工作区技能的确认（审计 A4，workspace-skills-service.js）。

@@ -97,7 +97,8 @@ export const accountResult = Object.freeze({ mode: 'strict', create() { return t
 export const beginResult = Object.freeze({
   mode: 'strict', create() { return this.schema }, typeSymbol: `${pkg}#BeginResult`,
   schema: z.union([
-    z.object({ mode: z.literal('redirect'), authorizationURL: z.string().url() }).strict(),
+    // 无头 Runtime 的粘贴登录（paste-oidc.js）：redirect 也带 loginID 与到期时间，供 `tokenworks login` 轮询和重试。
+    z.object({ mode: z.literal('redirect'), authorizationURL: z.string().url(), loginID: loginIdSchema.optional(), expiresAt: z.string().datetime().optional() }).strict(),
     z.object({ mode: z.literal('completed'), status: accountSchema }).strict(),
     z.object({ mode: z.literal('external'), loginID: loginIdSchema, expiresAt: z.string().datetime() }).strict(),
   ]),
@@ -110,6 +111,14 @@ export const loginResult = Object.freeze({
     state: z.enum(['pending', 'completed', 'cancelled', 'expired', 'failed']),
     status: accountSchema.optional(), errorCode: z.string().optional(),
   }).strict(),
+})
+
+/** 粘贴回调的入参：浏览器地址栏里的完整地址（长度有界，解析与校验在 paste-oidc.js）。 */
+export const callbackURLSchema = z.string().min(1).max(4096)
+
+/** completeLogin 的结果：登录完成后的账户状态，不含令牌。 */
+export const completeLoginResult = Object.freeze({
+  mode: 'strict', create() { return this.schema }, typeSymbol: `${pkg}#CompleteLoginResult`, schema: accountSchema,
 })
 
 export function jsonParameter(name, schema, typeSymbol) {

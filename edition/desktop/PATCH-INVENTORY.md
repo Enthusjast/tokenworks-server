@@ -2,9 +2,9 @@
 
 `edition/desktop/deepseek.patch` 是词元工坊对锁定的 DeepSeek Harness 官方源码打的补丁。这份清单把补丁按功能分组，记下每组改了什么、何时为什么放进补丁、属于哪一类、以后的去向和规模，作为「补丁瘦身和上游化」的第一步。
 
-- **统计时点**：`dev` 的 fa664a21 加上 #65 修复（2026-12-16），锁定官方提交 3c8592f5（0.3.0-rc.2）。2026-12-16 分支 `chore/dsh-0.3.0-rc3`（!317）把补丁搬到 181d6850（0.3.0-rc.3）：内容逐行不变，只有区块行号变化；配置档写坏时的安全模式启动（!322）和供应链检查（!323，P25 加 ws、MCP server/core 的安全覆盖和 upstream-skills 换 tar 8）随后并入。2026-12-17 分支 `fix/cua-permission-name` 把电脑操作助手的名称改为 TokenWorks Computer Use / 词元工坊电脑操作、应用包文件名为 `TokenWorks Computer Use.app`，并让 macOS 权限请求自动注册；补丁 18,045 行，改 314 个文件，其中新增 49 个。下表各组、合计与占比已按当前分支的补丁更新。rc.3 没有改到任何一组涉及的官方源码，没有可以删的项。
+- **统计时点**：`dev` 的 fa664a21 加上 #65 修复（2026-12-16），锁定官方提交 3c8592f5（0.3.0-rc.2）。2026-12-16 分支 `chore/dsh-0.3.0-rc3`（!317）把补丁搬到 181d6850（0.3.0-rc.3）：内容逐行不变，只有区块行号变化；配置档写坏时的安全模式启动（!322）和供应链检查（!323，P25 加 ws、MCP server/core 的安全覆盖和 upstream-skills 换 tar 8）随后并入。2026-12-17 分支 `fix/cua-permission-name` 把电脑操作助手的名称改为 TokenWorks Computer Use / 词元工坊电脑操作、应用包文件名为 `TokenWorks Computer Use.app`，并让 macOS 权限请求自动注册。2026-12-18 为无头 Runtime 加了 profile 名门控（P28：web-app 的三行判断从「等于 `desktop`」改成列表）；补丁 18,080 行，改 315 个文件，其中新增 49 个。下表各组、合计与占比已按当前分支的补丁更新。rc.3 没有改到任何一组涉及的官方源码，没有可以删的项。
 - **行数口径**：`git apply --numstat edition/desktop/deepseek.patch` 的新增行（`+`）。路径含 `/tests/`、`.spec.` 或冒烟脚本的算测试行；`README*`、`*.i18n.yaml` 等说明文档单列；其余算非测试行。改动一行在 numstat 里记一增一删，所以「新增」已含改动行，删除行另列。
-- **合计**：非测试 +5,279 / −639 行，测试 +4,192 行，文档 +228 行。
+- **合计**：非测试 +5,284 / −643 行，测试 +4,192 行，文档 +228 行。
 - **核对官方**：各组的初判已在锁定提交上用 `git show 3c8592f5:<路径>` 核对。官方 `master`（5cbf6b8d，2026-12-14，比锁定提交多 40 个提交）上，下表涉及的官方文件都没有改动，也就是官方还没有自己修掉其中任何一项。
 - **引入提交**：在补丁的提交历史里查每个文件第一次出现的提交（`git log --follow -- edition/desktop/deepseek.patch`，逐个提交看补丁里的文件列表）。507ba334（11-05）是从 EduWork 整体搬到官方桌面的那一次，当时带进来的改动在旧底座上就已存在。5b4f88c0（12-12，换 rc.1）和 7e63d393（12-14，换 rc.2）是换底座时的搬迁，官方改了路径的文件会显示成这两次引入，原始提交在表里另注。
 
@@ -15,7 +15,7 @@
 | 通用缺陷修复 | 官方用户也会遇到的问题，修法不依赖学校环境 | 2,396 | 45.4% | 2,279 |
 | 通用功能改进 | 不依赖学校环境的新功能（目前只有 P20 草稿保留） | 191 | 3.6% | 93 |
 | 品牌与打包身份 | 应用 id、名称、协议、数据目录、签名、安装器、启动器 | 776 | 14.7% | 421 |
-| 本校策略 | 只对词元工坊成立的规则：自装插件加载保护、校园错误上报、随包 Python 关库校验、电脑操作助手命名与权限注册 | 888 | 16.8% | 743 |
+| 本校策略 | 只对词元工坊成立的规则：自装插件加载保护、校园错误上报、随包 Python 关库校验、电脑操作助手命名与权限注册、无头 Runtime 的 profile 名门控 | 893 | 16.9% | 743 |
 | 缺少扩展点 | 本可做成插件或配置，但官方没有给插件的接口，只好改官方源码开口子 | 609 | 11.5% | 543 |
 | 学校更新源 | 应用内更新改读学校签名的更新清单 | 179 | 3.4% | 112 |
 | 依赖与锁文件 | 安全覆盖、pnpm 版本、随包 Python 锁、upstream-skills 换 tar 8 | 239 | 4.5% | 1 |
@@ -57,6 +57,7 @@
 | P25 | 依赖与锁文件 | `pnpm-lock.yaml`、`pnpm-workspace.yaml`、`package.json`、`native/system/package.json`、`apps/desktop/package.json`、`scripts/primary-runtime/lock.json`、`THIRD_PARTY_NOTICES.md`、`scripts/snapshots/python-sdk-single-exe/*`、`connector/upstream-skills/src/archive.ts` | 507ba334、ee9d8814（11-12）、816bee2f（12-11）、f8be1749（12-14）、!323（12-16） | 依赖 | 留补丁；随官方升级删 | 239/201, 1, 1 |
 | P26 | 异常中断后保留未完成的任务清单 | `packages/todo/tool-todo/src/index.ts`、`tests/projection.spec.ts`、`README*`；包名同时登记在 `tokenworks-guard.ts` 和 `desktop-host/src/shadowed-packages.ts` 两份名单（后者 12-16 补上） | #65（12-16） | 通用 | 上游 | 19/16, 58, 12 |
 | P27 | 电脑操作（CUA）助手的名称与权限注册 | `computer-use/cua-macos`（Permissions.swift、build_app.py、native-build.ts、permission-guide.ts、SharedHelperRuntime.swift）、`computer-use/app-cast`（Protocol.swift、locales.ts）、`scripts/cua-helper/payload.ts` 及相关测试 | fix/cua-permission-name（12-17） | 本校 | 留补丁；权限注册可上游 | 52/22, 39, 0 |
+| P28 | 无头 Runtime 的 profile 名门控 | `packages/bundle/web-app/cordis.patch.yml`（`workspace-dependencies`、`skill-office`、`ui-sidebar-browser` 三行） | 本次（12-18） | 本校 | 留补丁；官方给出 profile 列表或扩展点后迁出 | 5/4, 0, 0 |
 
 ## 各组说明
 
@@ -228,6 +229,9 @@ pnpm 11.28.5 → 11.29.1；`@modelcontextprotocol/client`、`@modelcontextprotoc
 ### P27 电脑操作（CUA）助手的名称与权限注册（本校）
 
 把 macOS / Windows 原生助手和 app-cast 里写死的 `DSH Computer Use` 名字改为学校名称：英文 `TokenWorks Computer Use`、简体中文 `词元工坊电脑操作`；`.app` 文件名改为 `TokenWorks Computer Use.app`（开发变体 `TokenWorks Computer Use Dev.app`）。macOS 的权限请求先调用 `AXIsProcessTrustedWithOptions` / `CGRequestScreenCaptureAccess` 触发系统注册，再打开对应系统设置页，引导文案从「拖动应用」改为「打开开关」。`Info.plist` 的英文名、`en.lproj` / `zh-Hans.lproj` 的 `InfoPlist.strings` 和 Windows 版本信息仍由 `edition/desktop/cua-rebrand.json` 在构建前写入；权限请求和文件名的改动在补丁里。包名 `@deepseek-ai/dsh-cua-macos` 和 `@deepseek-ai/dsh-app-cast` 已同步登记进两份已打补丁官方包名单（P08 计入这 4 行）。官方以后支持本地化名称或自动注册后可删。
+### P28 无头 Runtime 的 profile 名门控（本校）
+
+无头 Runtime（`docs/planning/TOKENWORKS-RUNTIME.md`）用 profile 名 `tokenworks` 启动同一个 web-app bundle，官方按 `profileContext.name === 'desktop'` 门控的三行要放行这个 profile：`workspace-dependencies`（不带 primary runtime 的 profile 一律停用，Runtime 随包带 primary runtime，必须开）、`skill-office` 的 `pythonEnvironment`（让 Office 技能指向随包 Python）和 `ui-sidebar-browser`（WebUI 要与桌面端一样有侧栏浏览器页签）。三行都从「等于 `desktop`」改成 `['desktop', 'tokenworks'].includes(...)`。遥测两行和 base 的 `desktopPlatform` 不改：学校策略已停用。官方以后让 profile 声明自己带 primary runtime 或提供配置扩展点后可删。
 
 ## 建议先向官方提交的短名单
 

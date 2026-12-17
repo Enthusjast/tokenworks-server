@@ -38,9 +38,11 @@ export function compareSoftwareVersions(left, right) {
 // Signed targets: the Windows NSIS installer, the Linux AppImage and (0.2.206 on) the macOS ZIP that Squirrel.Mac
 // installs. Squirrel.Mac checks only the code signature of the new app, so without a signed manifest an older
 // notarized archive could be offered under a higher version (audit 2026-11-24 U1).
-export const SOFTWARE_TARGETS=Object.freeze(['windows-amd64','linux-x64','darwin-arm64'])
+// `runtime-linux-x64` is the headless Runtime's own tarball feed (tools/release/runtime-update-source.mjs): it is
+// never an installer handoff, so requireInstallableRelease keeps rejecting it.
+export const SOFTWARE_TARGETS=Object.freeze(['windows-amd64','linux-x64','darwin-arm64','runtime-linux-x64'])
 const ARTIFACT={'windows-amd64':{flavor:'offline',extension:/\.(?:zip|exe)$/i},'linux-x64':{flavor:'appimage',extension:/\.AppImage$/},
-  'darwin-arm64':{flavor:'zip',extension:/\.zip$/}}
+  'darwin-arm64':{flavor:'zip',extension:/\.zip$/},'runtime-linux-x64':{flavor:'tarball',shell:'runtime',extension:/\.tar\.zst$/i}}
 
 /** The signed target of the running platform, or undefined where the school feed does not apply. */
 export function softwareTargetOf(platform,arch) {
@@ -64,7 +66,7 @@ function rawPublicKey(value) {
  * `target` selects the platform manifest beside the sealed one; it defaults to the target the sealed URL names.
  */
 export function softwareUpdateSource({manifestURL,publicKey,backupPublicKey,windowsPublisher,distribution,target}) {
-  const url=httpsURL(manifestURL),match=/^(.*)\/(stable|development|nightly)\/latest-(windows-amd64|linux-x64|darwin-arm64)\.json$/.exec(url.pathname)
+  const url=httpsURL(manifestURL),match=/^(.*)\/(stable|development|nightly)\/latest-(windows-amd64|linux-x64|darwin-arm64|runtime-linux-x64)\.json$/.exec(url.pathname)
   if(!match||typeof distribution!=='string'||!/^[a-z0-9][a-z0-9-]{0,79}$/.test(distribution))fail('invalid-source')
   const selected=target??match[3]
   if(!SOFTWARE_TARGETS.includes(selected))fail('invalid-source')
@@ -128,7 +130,7 @@ export function verifiedSoftwareRelease(body,signature,{source,selectedChannel,c
   const artifacts=manifest.artifacts.filter(value=>object(value)&&value.flavor===kind.flavor)
   if(artifacts.length!==1)fail('invalid-artifact')
   const artifact=artifacts[0]
-  if(artifact.shell!=='electron'||!portableFile(artifact.fileName,kind.extension)||!Number.isSafeInteger(artifact.bytes)||artifact.bytes<1||typeof artifact.sha256!=='string'||!/^[a-f0-9]{64}$/i.test(artifact.sha256))fail('invalid-artifact')
+  if(artifact.shell!==(kind.shell??'electron')||!portableFile(artifact.fileName,kind.extension)||!Number.isSafeInteger(artifact.bytes)||artifact.bytes<1||typeof artifact.sha256!=='string'||!/^[a-f0-9]{64}$/i.test(artifact.sha256))fail('invalid-artifact')
   const url=softwareArtifactURL(source,selectedChannel,artifact.url)
   let urlFile
   try {urlFile=decodeURIComponent(new URL(url).pathname.split('/').at(-1))}catch{fail('invalid-artifact')}
@@ -140,7 +142,7 @@ export function verifiedSoftwareRelease(body,signature,{source,selectedChannel,c
     Buffer.from(artifact.sha512,'base64').toString('base64')!==artifact.sha512))fail('invalid-artifact')
   const sha256Url=softwareArtifactURL(source,selectedChannel,artifact.sha256Url??url+'.sha256')
   return {version:manifest.version,channel:selectedChannel,available:compareVersions(version,installed)>0,expiresAt:manifest.expiresAt,
-    format:manifest.target==='linux-x64'?'appimage':manifest.target==='darwin-arm64'?'mac-zip':artifact.fileName.toLowerCase().endsWith('.exe')?'nsis':'legacy-zip',
+    format:manifest.target==='runtime-linux-x64'?'runtime-tarball':manifest.target==='linux-x64'?'appimage':manifest.target==='darwin-arm64'?'mac-zip':artifact.fileName.toLowerCase().endsWith('.exe')?'nsis':'legacy-zip',
     artifact:{fileName:artifact.fileName,bytes:artifact.bytes,sha256:artifact.sha256.toLowerCase(),url,sha256Url,
       ...(artifact.sha512===undefined?{}:{sha512:artifact.sha512})}}
 }

@@ -13,6 +13,8 @@ import { AuditLog, RequestLedger } from './records.js'
 import { ChannelControl, WechatSwitch } from './channel.js'
 import { RemoteService, validHostName } from './remote.js'
 import { DesktopSecretBox, EphemeralSecretBox, FallbackSecretBox } from './secret-box.js'
+import { PassphraseSecretBox, RuntimeSecretBox, passphraseFromEnvironment } from './passphrase-secret-box.js'
+import { OwnerConfirmation, ownerConfirmFilePath } from './owner-confirm.js'
 import { confirmOnDesktop } from './desktop-confirm.js'
 import { DesktopNotices } from './desktop-notices.js'
 
@@ -49,8 +51,14 @@ export default class TokenworksRemote extends TypertRemoteService {
     })
     // 开发联调时，有桌面服务就照样用系统凭据存储（真机验证要测到它）；只有无界面的 dsh 才退回进程内的临时密钥。
     const desktopBox = new DesktopSecretBox(() => ctx.get('desktopServices'))
-    const secretBox = development ? new FallbackSecretBox(desktopBox, new EphemeralSecretBox()) : desktopBox
+    // 无头 Runtime（§10.1 方案 A）：没有桌面外壳时用口令封装；桌面服务在就照旧用系统凭据存储。
+    const passphraseSource = passphraseFromEnvironment()
+    const passphraseBox = new PassphraseSecretBox(async () => passphraseFromEnvironment().passphrase, { unavailableReason: passphraseSource.reason })
+    const secretBox = development ? new FallbackSecretBox(desktopBox, new EphemeralSecretBox()) : new RuntimeSecretBox(desktopBox, passphraseBox)
     this.secretBox = secretBox
+    // 扩大权限动作的 owner 口令确认（§10.2）：桌面上有原生对话框，Runtime 上只有口令。
+    this.ownerConfirmation = new OwnerConfirmation({ file: ownerConfirmFilePath(dataDirectory), log })
+    ctx.effect(() => () => this.ownerConfirmation.close(), 'tokenworks-remote: owner confirmations')
     this.confirmOnDesktop = request => confirmOnDesktop(ctx.get('desktopServices'), request, { development })
     this.notices = new DesktopNotices(ctx, log)
     let remote
@@ -161,7 +169,8 @@ export default class TokenworksRemote extends TypertRemoteService {
   async status() {
     const snapshot = this.remote.snapshot()
     const secretStore = this.remote.enabled ? { available: true } : await this.secretBox.status().catch(() => ({ available: false, reason: 'secret-store-unavailable' }))
-    return { ...snapshot, ...(await this.channel.snapshot()), secretStore, recent: await this.audit.recentByDevice(), activity: await phoneActivity(this) }
+    const ownerConfirm = await this.ownerConfirmation.status().catch(() => ({ available: false, reason: 'confirm-file-unreadable' }))
+    return { ...snapshot, ...(await this.channel.snapshot()), secretStore, ownerConfirm, recent: await this.audit.recentByDevice(), activity: await phoneActivity(this) }
   }
 
   /** 远程控制方式：app（USTC 手机 App）、wechat（微信）、off（关闭）。另一个通道随之停掉（§16）。 */
@@ -237,12 +246,27 @@ export default class TokenworksRemote extends TypertRemoteService {
     return { items }
   }
 
-  /** 原生确认没通过就以网关错误结束这次调用，界面显示原因。不在网关方法列表里，不对外暴露。 */
+  /** 确认没通过就以网关错误结束这次调用，界面显示原因。不在网关方法列表里，不对外暴露。 */
   async requireDesktopConfirmation(request) {
-    try { await this.confirmOnDesktop(request) } catch (error) {
-      fail(error?.code === 'confirm-failed' ? 'gateway/internal' : 'gateway/bad-request', error?.message ?? 'confirmation failed')
+    try { await this.confirmOnDesktop(request); return } catch (error) {
+      if (error?.code !== 'confirm-unavailable') {
+        fail(error?.code === 'confirm-failed' ? 'gateway/internal' : 'gateway/bad-request', error?.message ?? 'confirmation failed')
+      }
+    }
+    // 无头 Runtime 没有原生对话框：改用 owner 口令（§10.2）。调用挂起，直到有人带口令确认、取消或超时。
+    try { await this.ownerConfirmation.request(request.kind, request) } catch (error) {
+      const unavailable = ['confirm-unavailable', 'confirm-file-unreadable', 'confirm-file-invalid', 'confirm-file-permissions'].includes(error?.code)
+      fail(unavailable ? 'gateway/internal' : 'gateway/bad-request', error?.message ?? 'confirmation failed')
     }
   }
+
+  /** 无头 Runtime（§10.2）：列出等待 owner 口令确认的动作。 */
+  ownerConfirmations() { return this.ownerConfirmation.list() }
+  /** 带口令确认一个挂起的动作；口令不对拒绝，连续错 5 次这次确认作废。 */
+  confirmOwnerAction(id, passphrase) { return this.ownerConfirmation.confirm(id, passphrase) }
+  cancelOwnerAction(id) { return this.ownerConfirmation.cancel(id) }
+  /** 换口令要带旧口令。首次设置不经 RPC（否则只有网关凭据的人也能设一个），由 `tokenworks remote passphrase set` 在本机写摘要文件。 */
+  rotateOwnerPassphrase(current, next) { return this.ownerConfirmation.rotatePassphrase(current, next) }
 
   /** §8.2：电脑上对单个工作区放开「手机发起的任务必须走审批」。默认都不放开。 */
   async setWorkspaceOpen(workspaceId, open) {
@@ -284,7 +308,8 @@ async function readPhoneActivity(service) {
   return activity
 }
 
-for (const method of ['offered', 'status', 'setChannel', 'decideEnrollment', 'removeDevice', 'removeAllDevices', 'resetIdentity', 'clearEnrollBlock', 'sameNameHosts', 'rename', 'workspaces', 'setWorkspaceOpen']) {
+for (const method of ['offered', 'status', 'setChannel', 'decideEnrollment', 'removeDevice', 'removeAllDevices', 'resetIdentity', 'clearEnrollBlock', 'sameNameHosts', 'rename', 'workspaces', 'setWorkspaceOpen',
+  'ownerConfirmations', 'confirmOwnerAction', 'cancelOwnerAction', 'rotateOwnerPassphrase']) {
   Remote(method)(TokenworksRemote.prototype[method], {
     kind: 'method', name: method, static: false, private: false,
     addInitializer(initializer) { initializers.push(initializer) },

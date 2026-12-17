@@ -1,5 +1,5 @@
 import {
-  accountResult, baseURLSchema, beginResult, configurationResult, configurationTargetSchema, openConfigurationResult, jsonParameter, managementResult, loginIdSchema, loginResult,
+  accountResult, baseURLSchema, beginResult, callbackURLSchema, completeLoginResult, configurationResult, configurationTargetSchema, openConfigurationResult, jsonParameter, managementResult, loginIdSchema, loginResult,
   modelCatalogModeSchema, profileIdSchema, reconcileOptionsSchema, restartResult, runtimeModelsSchema, resourcesResult, enterpriseSelectionResult, enterpriseSelectionOptionsSchema,
 } from './typert-schemas.js'
 
@@ -26,6 +26,7 @@ export const TYPERT = {
     descriptor('begin', [profile()], beginResult),
     descriptor('loginStatus', [login()], loginResult),
     descriptor('cancelLogin', [login()], loginResult),
+    descriptor('completeLogin', [login(), jsonParameter('callbackURL', callbackURLSchema, `${pkg}#CallbackURL`)], completeLoginResult),
     descriptor('reconcile', [profile(), options()], accountResult),
     descriptor('selectEnterpriseModel', [profile(), jsonParameter('options', enterpriseSelectionOptionsSchema, `${pkg}#EnterpriseSelectionOptions`)], enterpriseSelectionResult),
     descriptor('logout', [profile()], accountResult),

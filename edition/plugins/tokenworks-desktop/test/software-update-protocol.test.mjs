@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {generateKeyPairSync,sign} from 'node:crypto'
+import {createHash,generateKeyPairSync,sign} from 'node:crypto'
 import {verifiedSoftwareRelease,requireNsisRelease,requireInstallableRelease,softwareUpdateSource,softwareTargetOf} from '../lib/software-update-protocol.mjs'
 import {fixture} from './software-update-fixture.mjs'
 
@@ -159,6 +159,34 @@ test('a manifest signed by the offline backup key is accepted, any other key is 
   assert.throws(()=>verifiedSoftwareRelease(body,by(backup.privateKey),f.options),{code:'invalid-signature'})
   assert.throws(()=>softwareUpdateSource({manifestURL,publicKey:raw(f.source.publicKey),backupPublicKey:raw(f.source.publicKey),distribution:'tokenworks'}),{code:'invalid-key'})
   assert.throws(()=>softwareUpdateSource({manifestURL,publicKey:raw(f.source.publicKey),backupPublicKey:'short',distribution:'tokenworks'}),{code:'invalid-key'})
+})
+
+test('the headless Runtime reads its own signed tarball feed and never an Electron installer',()=>{
+  const {publicKey,privateKey}=generateKeyPairSync('ed25519')
+  const key=publicKey.export({format:'der',type:'spki'}).subarray(-32).toString('base64')
+  const source=softwareUpdateSource({manifestURL:'https://tokenworks.ustc.edu.cn/runtime/stable/latest-runtime-linux-x64.json',publicKey:key,distribution:'tokenworks-runtime',target:'runtime-linux-x64'})
+  assert.equal(source.baseURL,'https://tokenworks.ustc.edu.cn/runtime')
+  assert.equal(source.target,'runtime-linux-x64')
+  const fileName='tokenworks-runtime-0.3.4-linux-x64.tar.zst'
+  const artifact={flavor:'tarball',shell:'runtime',fileName,bytes:123,sha256:createHash('sha256').update('synthetic tarball').digest('hex'),
+    url:`https://tokenworks.ustc.edu.cn/runtime/stable/0.3.4/${fileName}`}
+  const manifest={schemaVersion:1,distribution:'tokenworks-runtime',channel:'stable',target:'runtime-linux-x64',version:'0.3.4',
+    publishedAt:'2026-12-18T00:00:00Z',expiresAt:'2027-03-18T00:00:00Z',artifacts:[artifact]}
+  const signed=value=>{const body=Buffer.from(JSON.stringify(value));return [body,Buffer.from(sign(null,body,privateKey).toString('base64')+'\n')]}
+  const options={source,selectedChannel:'stable',currentVersion:'0.3.3',highestVersion:null,now:Date.parse('2026-12-19T00:00:00Z')}
+  const release=verifiedSoftwareRelease(...signed(manifest),options)
+  assert.equal(release.format,'runtime-tarball');assert.equal(release.available,true)
+  assert.equal(release.artifact.sha256Url,artifact.url+'.sha256')
+  assert.equal(verifiedSoftwareRelease(...signed(manifest),{...options,currentVersion:'0.3.4'}).available,false)
+  // 桌面安装包不能冒充 Runtime 包，Runtime 包也不能交给桌面更新器去装。
+  assert.throws(()=>verifiedSoftwareRelease(...signed({...manifest,artifacts:[{...artifact,shell:'electron'}]}),options),{code:'invalid-artifact'})
+  assert.throws(()=>verifiedSoftwareRelease(...signed({...manifest,artifacts:[{...artifact,fileName:'TokenWorks-0.3.4-linux-x86_64.AppImage'}]}),options),{code:'invalid-artifact'})
+  assert.throws(()=>requireInstallableRelease(release,'linux-x64'),{code:'legacy-installer'})
+  // 测试包（带预发布后缀）只能走 development 渠道。
+  const development=softwareUpdateSource({manifestURL:'https://tokenworks.ustc.edu.cn/runtime/development/latest-runtime-linux-x64.json',publicKey:key,distribution:'tokenworks-runtime',target:'runtime-linux-x64'})
+  const pre={...manifest,channel:'development',version:'0.3.4-test.20261218.1',artifacts:[{...artifact,url:artifact.url.replace('/stable/','/development/')}]}
+  assert.equal(verifiedSoftwareRelease(...signed(pre),{...options,source:development,selectedChannel:'development'}).version,'0.3.4-test.20261218.1')
+  assert.throws(()=>verifiedSoftwareRelease(...signed(pre),options),{code:'wrong-edition'})
 })
 
 test('the published stable source seals a backup key that nightly builds do not inherit',async()=>{

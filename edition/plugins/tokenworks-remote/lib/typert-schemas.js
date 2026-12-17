@@ -5,6 +5,7 @@ const codec = (name, schema) => ({ mode: 'strict', create() { return this.schema
 const parameter = (name, schema) => ({ name, wire: name, source: 'json', codec: codec(name, schema) })
 const result = codec('RemoteState', z.unknown())
 const id = z.string().min(1).max(128)
+const passphrase = z.string().min(1).max(512)
 export const descriptors = [
   ['offered', []],
   ['status', []],
@@ -18,5 +19,10 @@ export const descriptors = [
   ['rename', [parameter('name', z.string().min(1).max(256))]],
   ['workspaces', []],
   ['setWorkspaceOpen', [parameter('workspaceId', id), parameter('open', z.boolean())]],
+  // 无头 Runtime 的 owner 口令确认（docs/planning/TOKENWORKS-RUNTIME.md §10.2）。首次设置不经 RPC。
+  ['ownerConfirmations', []],
+  ['confirmOwnerAction', [parameter('id', id), parameter('passphrase', passphrase)]],
+  ['cancelOwnerAction', [parameter('id', id)]],
+  ['rotateOwnerPassphrase', [parameter('current', passphrase), parameter('next', passphrase)]],
 ].map(([method, parameters]) => ({ id: `${pkg}#tokenworksRemote/${method}`, service: 'tokenworksRemote', namespace: 'tokenworksRemote', method, parameters, result,
   invocation: { kind: 'direct' }, sourceLocation: { file: 'lib/index.js', line: 1, column: 1 } }))

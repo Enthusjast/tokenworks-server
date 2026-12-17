@@ -1,6 +1,7 @@
 import { Remote, TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol'
 import { apply as applyEnterpriseProvider } from './provider/index.js'
 import { GatewayDesktopBackend, GatewayWebBackend } from './gateway-backend.js'
+import { PasteWebOidcBackend } from './paste-oidc.js'
 import { enterpriseProviderConfig, loadEnterpriseProfiles, publicProfile } from './profile.js'
 
 export const name = 'dsh-oidc'
@@ -65,7 +66,11 @@ export class OidcAccountService extends TypertRemoteService {
     } else {
       this.backendReady = new Promise(resolve => {
         ctx.inject(['webServer'], inner => {
-          const backend = new GatewayWebBackend(inner, this.profiles, config.web ?? {}, backendOptions)
+          // 无头 Runtime 没有桌面外壳：web.paste 为真时改用粘贴回调（edition/runtime/runtime.patch.yml）。
+          const web = config.web ?? {}
+          const backend = web.paste === true
+            ? new PasteWebOidcBackend(inner, this.profiles, web, backendOptions)
+            : new GatewayWebBackend(inner, this.profiles, web, backendOptions)
           this.backend = backend
           resolve()
           inner.effect(() => () => { if (this.backend === backend) this.backend = undefined }, 'dsh-oidc: web backend')
@@ -138,6 +143,8 @@ export class OidcAccountService extends TypertRemoteService {
   }
   loginStatus(loginID) { return this.callBackend('loginStatus', loginID) }
   cancelLogin(loginID) { return this.callBackend('cancelLogin', loginID) }
+  // 粘贴回调（无头 Runtime）：入参是用户从浏览器地址栏粘回的最终回调 URL，凭据只在 Host 里。
+  async completeLogin(loginID, callbackURL) { return this.notifyAccount(await this.callBackend('completeLogin', loginID, callbackURL)) }
   async reconcile(profileID, options) { return this.notifyAccount(await this.callBackend('reconcile', profileID, options)) }
   async selectEnterpriseModel(profileID, options = {}) {
     const status = await this.callBackend('status', profileID)
@@ -185,7 +192,7 @@ export class OidcAccountService extends TypertRemoteService {
 }
 
 for (const method of [
-  'configuration', 'openConfiguration', 'status', 'resources', 'begin', 'loginStatus', 'cancelLogin', 'reconcile', 'selectEnterpriseModel', 'logout', 'management',
+  'configuration', 'openConfiguration', 'status', 'resources', 'begin', 'loginStatus', 'cancelLogin', 'completeLogin', 'reconcile', 'selectEnterpriseModel', 'logout', 'management',
   'activate', 'configure', 'addCustom', 'updateCustom', 'removeProfile', 'configureModels', 'restart',
 ]) {
   Remote(method)(OidcAccountService.prototype[method], {
@@ -198,4 +205,5 @@ export default OidcAccountService
 export { enterpriseProviderConfig, loadEnterpriseProfiles, normalizeEnterpriseProfile, publicProfile } from './profile.js'
 export { WebOidcBackend } from './oidc.js'
 export { DesktopOidcBackend } from './desktop-oidc.js'
+export { PasteWebOidcBackend } from './paste-oidc.js'
 export { EnterpriseModelTransforms } from './provider/transforms.js'

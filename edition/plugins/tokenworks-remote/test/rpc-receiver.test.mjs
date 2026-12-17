@@ -33,9 +33,11 @@ test('status() works when DSH calls it through a Proxy', async () => {
       activityByDevice: async () => ({ d1: [{ at: 1, event: 'message', sessionId: 's1' }] }),
     },
     dsh: { list: async () => [{ sessionId: 's1', projections: { values: { title: '论文' } } }] },
+    ownerConfirmation: { status: async () => ({ available: false, reason: 'confirm-not-configured' }) },
   })
   const status = await service.status()
   assert.equal(status.channel, 'off')
+  assert.equal(status.ownerConfirm.reason, 'confirm-not-configured')
   assert.equal(status.wechat.present, true)
   assert.equal(status.activity.d1[0].sessionTitle, '论文')
 })

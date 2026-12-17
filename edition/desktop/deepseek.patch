@@ -335,7 +335,7 @@ new file mode 100644
 index 0000000000..0fca32d1e0
 --- /dev/null
 +++ b/apps/desktop-host/src/shadowed-packages.ts
-@@ -0,0 +1,250 @@
+@@ -0,0 +1,251 @@
 +/**
 + * TokenWorks: release profile packages that shadow the packages the product bundles.
 + *
@@ -407,6 +407,7 @@ index 0000000000..0fca32d1e0
 +  '@deepseek-ai/dsh-tool-pwsh-persistent',
 +  '@deepseek-ai/dsh-tool-todo',
 +  '@deepseek-ai/dsh-upstream-skills',
++  '@deepseek-ai/dsh-web-app',
 +  '@deepseek-ai/dsh-working-directory',
 +  '@deepseek-ai/dsh-workspace',
 +  '@deepseek-ai/libreoffice-kit',
@@ -9108,7 +9109,7 @@ new file mode 100644
 index 0000000000..d0ac6d293c
 --- /dev/null
 +++ b/packages/boot/plugin-manager/src/tokenworks-guard.ts
-@@ -0,0 +1,156 @@
+@@ -0,0 +1,157 @@
 +/**
 + * TokenWorks: installation checks for user plugins in the school edition.
 + *
@@ -9145,6 +9146,7 @@ index 0000000000..d0ac6d293c
 +  ['packages/api/remotes', '@deepseek-ai/dsh-api-remotes'],
 +  ['packages/boot/app-boot', '@deepseek-ai/dsh-app-boot'],
 +  ['packages/boot/plugin-manager', '@deepseek-ai/dsh-plugin-manager'],
++  ['packages/bundle/web-app', '@deepseek-ai/dsh-web-app'],
 +  ['packages/client/modules', '@deepseek-ai/dsh-client-modules'],
 +  ['packages/client/ui-agent-preset', '@deepseek-ai/dsh-client-ui-agent-preset'],
 +  ['packages/client/ui-conversation', '@deepseek-ai/dsh-client-ui-conversation'],
@@ -9463,6 +9465,41 @@ index 0000000000..ede079d3d8
 +  for (const spec of ['/Users/name/dsh-host-authentication-token', 'https://github.com/author/dsh-host-authentication-token'])
 +    expect(refusesBeforeInstall(anchor, spec), spec).toBe(false)
 +})
+diff --git a/packages/bundle/web-app/cordis.patch.yml b/packages/bundle/web-app/cordis.patch.yml
+index 6fbbf62728..8553b14211 100644
+--- a/packages/bundle/web-app/cordis.patch.yml
++++ b/packages/bundle/web-app/cordis.patch.yml
+@@ -354,7 +354,8 @@
+     # profiles, selects `user` to direct the model to the user's Python.
+     - id: workspace-dependencies
+       name: '@deepseek-ai/dsh-tool-workspace-dependencies'
+-      disabled: !!js "ctx.get('profileContext')?.name !== 'desktop' || !process.env.DSH_PRIMARY_RUNTIME"
++      # The headless Runtime profile (`tokenworks`) ships the same primary runtime as Desktop.
++      disabled: !!js "!['desktop', 'tokenworks'].includes(ctx.get('profileContext')?.name) || !process.env.DSH_PRIMARY_RUNTIME"
+       config:
+         source: !!js process.env.DSH_PRIMARY_RUNTIME
+         root: !!js dshHomePath('dsh-runtimes', 'dsh-primary-runtime')
+@@ -362,17 +363,17 @@
+     - id: skill-office
+       name: '@deepseek-ai/dsh-skill-office'
+       config:
+-        pythonEnvironment: !!js "ctx.get('profileContext')?.name === 'desktop' && process.env.DSH_PRIMARY_RUNTIME ? 'workspace-dependencies' : 'user'"
++        pythonEnvironment: !!js "['desktop', 'tokenworks'].includes(ctx.get('profileContext')?.name) && process.env.DSH_PRIMARY_RUNTIME ? 'workspace-dependencies' : 'user'"
+ 
+     # The right Sidebar's document tab: bounded file reads with selectable
+     # Markdown, code, HTML, PDF, Office, and plain-text renderers.
+     - id: ui-sidebar-documentpreview
+       name: '@deepseek-ai/dsh-client-ui-sidebar-documentpreview'
+ 
+-    # Web profiles opt in; Desktop retains sandboxed HTTP(S) Browser tabs.
++    # Web profiles opt in; Desktop and the headless Runtime retain sandboxed HTTP(S) Browser tabs.
+     - id: ui-sidebar-browser
+       name: '@deepseek-ai/dsh-client-ui-sidebar-browser'
+-      disabled: !!js "ctx.get('profileContext')?.name !== 'desktop'"
++      disabled: !!js "!['desktop', 'tokenworks'].includes(ctx.get('profileContext')?.name)"
+ 
+     - id: ui-sidebar-terminal
+       name: '@deepseek-ai/dsh-client-ui-sidebar-terminal'
 diff --git a/packages/client/connection/tests/node-half.host.spec.ts b/packages/client/connection/tests/node-half.host.spec.ts
 index d3725232b7..65a5450951 100644
 --- a/packages/client/connection/tests/node-half.host.spec.ts

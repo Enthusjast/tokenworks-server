@@ -1,0 +1,212 @@
+// owner 口令确认（无头 Runtime，docs/planning/TOKENWORKS-RUNTIME.md §10.2 方案 A）。
+//
+// 扩大远程权限的 5 个动作（切换通道、信任设备、重置身份、解除注册限制、放开工作区）在桌面上由主进程弹原生对话框确认。
+// Runtime 没有外壳：改用独立于启动 token 的 owner 口令。口令只存 scrypt 摘要（文件 0600），Host 侧校验。
+// 口令不对，confirm 拒绝；连续错 MAX_ATTEMPTS 次，这次确认作废。
+//
+// 语义降级写在这里：能读状态文件（0600）的同一用户进程同样能冒充网关 owner；口令挡住的是「只有网关凭据、没有口令」的人
+// （例如经中继的通道）。要更强的隔离得靠系统密钥环或硬件令牌。
+import { randomBytes, scrypt as scryptCallback, timingSafeEqual } from 'node:crypto'
+import { readFile, stat } from 'node:fs/promises'
+import path from 'node:path'
+import { promisify } from 'node:util'
+import { writeAtomic } from './store.js'
+
+const scrypt = promisify(scryptCallback)
+
+export const OWNER_CONFIRM_FILE = 'owner-confirm.json'
+const DEFAULT_TTL_MS = 300_000
+const MIN_TTL_MS = 5_000
+const MAX_TTL_MS = 600_000
+const MAX_ATTEMPTS = 5
+const MAX_HISTORY = 64
+const KEY_BYTES = 32
+const SALT_BYTES = 16
+const MIN_PASSPHRASE_LENGTH = 8
+const MAX_PASSPHRASE_LENGTH = 512
+const PARAMS = Object.freeze({ N: 32768, r: 8, p: 1 })
+const MAXMEM = 64 * 1024 * 1024
+
+const failure = (code, message) => Object.assign(new Error(message), { code })
+
+export function ownerConfirmFilePath(dataDirectory) { return path.join(dataDirectory, OWNER_CONFIRM_FILE) }
+
+function validParams(params) {
+  return Boolean(params) && Number.isInteger(params.N) && params.N >= 16384 && params.N <= 262144 && (params.N & (params.N - 1)) === 0
+    && Number.isInteger(params.r) && params.r >= 1 && params.r <= 16
+    && Number.isInteger(params.p) && params.p >= 1 && params.p <= 4
+}
+
+function canonical(value, bytes) {
+  const buffer = Buffer.from(String(value), 'base64')
+  return buffer.length === bytes && buffer.toString('base64') === value ? buffer : undefined
+}
+
+export class OwnerConfirmation {
+  #file
+  #ttl
+  #now
+  #log
+  #entries = new Map()
+
+  /**
+   * @param {{file: string, ttlMs?: number, now?: () => number, log?: (level: string, message: string) => void}} options
+   */
+  constructor({ file, ttlMs = DEFAULT_TTL_MS, now = Date.now, log } = {}) {
+    if (typeof file !== 'string' || file.length === 0) throw new Error('owner confirmation needs a file path')
+    if (!Number.isInteger(ttlMs) || ttlMs < MIN_TTL_MS || ttlMs > MAX_TTL_MS) throw new Error(`owner confirmation ttlMs must be between ${MIN_TTL_MS} and ${MAX_TTL_MS}`)
+    this.#file = file
+    this.#ttl = ttlMs
+    this.#now = now
+    this.#log = log
+  }
+
+  get file() { return this.#file }
+
+  /** 读摘要文件；权限不是 0600、格式不对都算不可用，不猜。 */
+  async #record() {
+    let info
+    try { info = await stat(this.#file) } catch (error) {
+      if (error?.code === 'ENOENT') return { available: false, reason: 'confirm-not-configured' }
+      return { available: false, reason: 'confirm-file-unreadable' }
+    }
+    if (!info.isFile() || (info.mode & 0o077) !== 0) return { available: false, reason: 'confirm-file-permissions' }
+    let record
+    try { record = JSON.parse(await readFile(this.#file, 'utf8')) } catch { return { available: false, reason: 'confirm-file-invalid' } }
+    if (!record || record.version !== 1 || record.algorithm !== 'scrypt' || !validParams(record.params)) return { available: false, reason: 'confirm-file-invalid' }
+    const salt = canonical(record.salt, SALT_BYTES), digest = canonical(record.digest, KEY_BYTES)
+    if (!salt || !digest) return { available: false, reason: 'confirm-file-invalid' }
+    return { available: true, salt, digest, params: record.params }
+  }
+
+  async status() {
+    const record = await this.#record()
+    return record.available ? { available: true, file: this.#file } : { available: false, reason: record.reason }
+  }
+
+  async #verify(passphrase, record) {
+    if (typeof passphrase !== 'string' || passphrase.length === 0 || passphrase.length > MAX_PASSPHRASE_LENGTH) return false
+    const derived = await scrypt(passphrase, record.salt, KEY_BYTES, { ...record.params, maxmem: MAXMEM })
+    try { return derived.length === record.digest.length && timingSafeEqual(derived, record.digest) }
+    finally { derived.fill(0) }
+  }
+
+  #assertLength(passphrase) {
+    if (typeof passphrase !== 'string' || passphrase.length < MIN_PASSPHRASE_LENGTH || passphrase.length > MAX_PASSPHRASE_LENGTH) {
+      throw failure('passphrase-too-short', `the owner passphrase must be ${MIN_PASSPHRASE_LENGTH}–${MAX_PASSPHRASE_LENGTH} characters`)
+    }
+  }
+
+  async #write(passphrase) {
+    const salt = randomBytes(SALT_BYTES)
+    const digest = await scrypt(passphrase, salt, KEY_BYTES, { ...PARAMS, maxmem: MAXMEM })
+    try {
+      const record = { version: 1, algorithm: 'scrypt', params: PARAMS, salt: salt.toString('base64'), digest: digest.toString('base64') }
+      await writeAtomic(this.#file, `${JSON.stringify(record, null, 2)}\n`, 0o600)
+    } finally { digest.fill(0) }
+  }
+
+  /** 第一次设置：已经有摘要文件时一律拒绝，换口令走 rotatePassphrase。 */
+  async setPassphrase(passphrase) {
+    this.#assertLength(passphrase)
+    const existing = await stat(this.#file).catch(error => {
+      if (error?.code === 'ENOENT') return undefined
+      throw failure('confirm-file-unreadable', 'the owner confirmation file cannot be read')
+    })
+    if (existing) throw failure('confirm-already-configured', 'an owner passphrase is already configured; rotate it with the current passphrase')
+    await this.#write(passphrase)
+    return this.status()
+  }
+
+  async rotatePassphrase(current, next) {
+    this.#assertLength(next)
+    const record = await this.#record()
+    if (!record.available) throw failure('confirm-unavailable', `owner confirmation is not available (${record.reason})`)
+    if (!(await this.#verify(current, record))) throw failure('confirm-rejected', 'wrong owner passphrase')
+    await this.#write(next)
+    return this.status()
+  }
+
+  /**
+   * 发起一次确认：挂起，直到有人带口令确认、取消或超时。
+   * @param {string} kind 确认种类（set-channel / trust-device / reset-identity / clear-enroll-block / open-workspace）
+   * @param {object} [data] 给确认人看的说明（设备名、验证码、工作区标题等）
+   */
+  async request(kind, data = {}) {
+    const status = await this.status()
+    if (!status.available) throw failure('confirm-unavailable', `owner confirmation is not available (${status.reason})`)
+    const id = randomBytes(16).toString('base64url')
+    const createdAt = this.#now()
+    const entry = { id, kind, data, state: 'pending', createdAt, expiresAt: createdAt + this.#ttl, attempts: 0 }
+    const settled = new Promise((resolve, reject) => { entry.resolve = resolve; entry.reject = reject })
+    entry.timer = setTimeout(() => this.#settle(entry, 'expired', failure('confirm-expired', 'the confirmation expired before it was approved')), this.#ttl)
+    entry.timer.unref?.()
+    this.#entries.set(id, entry)
+    this.#prune()
+    this.#log?.('info', `owner confirmation requested: ${kind}`)
+    return settled
+  }
+
+  list() {
+    return [...this.#entries.values()].map(entry => ({
+      id: entry.id, kind: entry.kind, data: entry.data, state: entry.state, attempts: entry.attempts,
+      createdAt: new Date(entry.createdAt).toISOString(), expiresAt: new Date(entry.expiresAt).toISOString(),
+    }))
+  }
+
+  async confirm(id, passphrase) {
+    const entry = this.#entries.get(id)
+    if (!entry) throw failure('confirm-unknown', 'this confirmation is no longer available')
+    if (entry.state !== 'pending') throw failure('confirm-expired', `this confirmation is already ${entry.state}`)
+    if (this.#now() >= entry.expiresAt) {
+      const error = failure('confirm-expired', 'the confirmation expired before it was approved')
+      this.#settle(entry, 'expired', error)
+      throw error
+    }
+    const record = await this.#record()
+    if (!record.available) throw failure('confirm-unavailable', `owner confirmation is not available (${record.reason})`)
+    if (!(await this.#verify(passphrase, record))) {
+      entry.attempts += 1
+      if (entry.attempts >= MAX_ATTEMPTS) {
+        const error = failure('confirm-rejected', 'too many wrong passphrases; the confirmation was cancelled')
+        this.#settle(entry, 'failed', error)
+        throw error
+      }
+      throw failure('confirm-rejected', 'wrong owner passphrase')
+    }
+    this.#settle(entry, 'confirmed')
+    return { id, kind: entry.kind, state: entry.state }
+  }
+
+  cancel(id, state = 'cancelled') {
+    const entry = this.#entries.get(id)
+    if (!entry) throw failure('confirm-unknown', 'this confirmation is no longer available')
+    if (entry.state !== 'pending') throw failure('confirm-expired', `this confirmation is already ${entry.state}`)
+    this.#settle(entry, state, failure('confirm-cancelled', 'the confirmation was cancelled'))
+    return { id, kind: entry.kind, state: entry.state }
+  }
+
+  /** 宿主退出：所有挂起的确认按取消结束，调用方不会一直挂着。 */
+  close() {
+    for (const entry of [...this.#entries.values()]) this.#settle(entry, 'cancelled', failure('confirm-cancelled', 'the host stopped before the confirmation was approved'))
+  }
+
+  #settle(entry, state, error) {
+    if (entry.state !== 'pending') return
+    entry.state = state
+    clearTimeout(entry.timer)
+    if (error) entry.reject(error)
+    else entry.resolve()
+    this.#prune()
+  }
+
+  #prune() {
+    if (this.#entries.size <= MAX_HISTORY) return
+    const ordered = [...this.#entries.values()].sort((left, right) => left.createdAt - right.createdAt)
+    for (const entry of ordered) {
+      if (this.#entries.size <= MAX_HISTORY) break
+      if (entry.state === 'pending') continue
+      this.#entries.delete(entry.id)
+    }
+  }
+}
