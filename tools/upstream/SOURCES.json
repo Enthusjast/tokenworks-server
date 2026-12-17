@@ -449,12 +449,6 @@
       "upstreamSHA256": "8e09cfc67fa49294200d2996cf05d6c6ae931a6f43eab40656402061212f2d7b"
     },
     {
-      "source": "tests/edition-vendor-packages.test.mjs",
-      "path": "tools/test/edition-vendor-packages.test.mjs",
-      "upstreamSHA256": "93ecb0eb1998c09997da4f48a3a59478e7fed7191d21bc54c2359aceb519b83a",
-      "localChange": "迁到本仓执行，保留原检查目的；按官方 runtime 与当前补丁入口更新断言。"
-    },
-    {
       "source": "packages/dsh-mail/.editorconfig",
       "path": "edition/plugins/dsh-mail/.editorconfig",
       "upstreamSHA256": "a6b98ea7cb6d61ed8d430dd0dffa46c87012b5cf859d4ce7207898954951fdcd"
@@ -2693,12 +2687,6 @@
       "upstreamSHA256": "c962c9637b932618afc5118d9cc75a7073b0f946742a219cd9b3b5c80c5efc60"
     },
     {
-      "source": "scripts/test/remotion-renderer-runtime.test.mjs",
-      "path": "tools/test/remotion-renderer-runtime.test.mjs",
-      "upstreamSHA256": "0124f8e4d12286e9ee46ddbe7b3381e1bbab6b34e862db07ea31a4f9b3e1bedb",
-      "localChange": "迁到本仓执行，保留原检查目的；按官方 runtime 与当前补丁入口更新断言。2026-12-16 补丁信息改从补丁文件读取。"
-    },
-    {
       "source": "packages/dsh-knowledge-studio/LICENSE-MIT",
       "path": "edition/plugins/dsh-knowledge-studio/LICENSE-MIT",
       "commit": "1d375d8834a91dca6d954d954cd0ba9850eaf5b5",
@@ -3033,14 +3021,6 @@
       "localChange": "版本改为 1.4.6，补充 2026-11-12、2026-11-20、2026-12-12 复审记录。"
     },
     {
-      "source": "scripts/test/published-ui-runtime.test.mjs",
-      "path": "tools/test/btw-runtime.test.mjs",
-      "commit": "1d375d8834a91dca6d954d954cd0ba9850eaf5b5",
-      "upstreamSHA256": "b00ea69bc59a0d2590b601863d4b5892c4eb8fed2bacc332d036dbe86c8bf57a",
-      "excerpt": "BTW side-question tool restriction and settings checks",
-      "localChange": "迁到本仓执行，保留原检查目的；按官方 runtime 与当前补丁入口更新断言；2026-11-26 补充已关闭任务不回写 completed 及 commandUi 卸载注册校验。2026-12-16 改为对临时副本应用 edition/plugins/dsh-btw/patches/ 后检查。"
-    },
-    {
       "source": "third_party/dsh-archive-manager/LOCK.json",
       "path": "edition/plugins/dsh-archive-manager/LOCK.json",
       "commit": "1d375d8834a91dca6d954d954cd0ba9850eaf5b5",
@@ -3053,14 +3033,6 @@
       "commit": "1d375d8834a91dca6d954d954cd0ba9850eaf5b5",
       "upstreamSHA256": "6a617fba6a3264800d883880304df6839a21eadff49825bb55d59dba8cc34007",
       "localChange": "保留第三方署名与许可证，补充本仓维护及运行时适配说明。"
-    },
-    {
-      "source": "scripts/test/published-ui-runtime.test.mjs",
-      "path": "tools/test/archive-runtime.test.mjs",
-      "commit": "1d375d8834a91dca6d954d954cd0ba9850eaf5b5",
-      "upstreamSHA256": "b00ea69bc59a0d2590b601863d4b5892c4eb8fed2bacc332d036dbe86c8bf57a",
-      "excerpt": "Archive settings link hiding and original input hash checks",
-      "localChange": "迁到本仓执行，保留原检查目的；按官方 runtime 与当前补丁入口更新断言；2026-11-26 补充回环地址校验、超大 JSON 拒绝、zstd 首帧保留与安全会话目录迁移测试。2026-12-16 改为对临时副本应用 edition/plugins/dsh-archive-manager/patches/ 后检查。"
     },
     {
       "source": "third_party/dsh-rewind/LOCK.json",
@@ -3082,14 +3054,6 @@
       "commit": "1d375d8834a91dca6d954d954cd0ba9850eaf5b5",
       "upstreamSHA256": "9510af819bd126165ac031d18c424f97b7d7d9afb3bdd5f7a7cfd1cc20652da4",
       "localChange": "回退插件 0.28.0 已删掉把关闭自动清理写回默认值的逻辑，补丁退役为构建期守卫。"
-    },
-    {
-      "source": "scripts/test/published-ui-runtime.test.mjs",
-      "path": "tools/test/rewind-runtime.test.mjs",
-      "commit": "1d375d8834a91dca6d954d954cd0ba9850eaf5b5",
-      "upstreamSHA256": "b00ea69bc59a0d2590b601863d4b5892c4eb8fed2bacc332d036dbe86c8bf57a",
-      "excerpt": "Rewind explicit cleanup-off choice and original input hash checks",
-      "localChange": "迁到本仓执行，保留原检查目的；按官方 runtime 与当前补丁入口更新断言；2026-11-26 补充父目录符号链接校验、同长度回拨 mtime 内容比对与并发清理锁回归测试。2026-12-16 改为对临时副本应用 edition/plugins/dsh-rewind/patches/ 后检查，并检查清理守卫在应用前运行。"
     },
     {
       "source": "packages/dsh-desktop-pet/LICENSE",
@@ -5632,13 +5596,6 @@
       "commit": "1d375d8834a91dca6d954d954cd0ba9850eaf5b5"
     },
     {
-      "source": "scripts/probe-pinned-dsh-deliverables.mjs",
-      "path": "tools/probes/probe-deliverables-runtime.mjs",
-      "upstreamSHA256": "bc3b92d2c6dba3ffff8be5fc380badd3a555b989afb48f25a3f6390e6ae1e316",
-      "commit": "1d375d8834a91dca6d954d954cd0ba9850eaf5b5",
-      "localChange": "在锁定官方工具流水线中检验工作区授权、嵌套结果、取消、重放和 64 个交付文件上限；按特性检测同时适配 DSH 0.3 的会话构造、工具根和嵌套调用形状。"
-    },
-    {
       "source": "dsh-plugins/workbench-native/LICENSE",
       "path": "edition/plugins/workbench-native/LICENSE",
       "upstreamSHA256": "eb7a1d713eb919b146787629e22e4c975cb701f529a65d4d7e0fcd417558bf1c",
@@ -6723,21 +6680,6 @@
   ],
   "addedFiles": [
     {
-      "path": "ci/build-runtime-test.sh",
-      "source": "词元工坊本仓新增文件",
-      "description": "无头 Runtime 的 Linux x64 构建作业脚本：锁定的工具链、官方检出、tools/Build-Runtime.sh，归档 tarball 与来源回执。"
-    },
-    {
-      "path": "ci/release-runtime.sh",
-      "source": "词元工坊本仓新增文件",
-      "description": "无头 Runtime 发版收尾：核对云盘 tarball 与该标签 CI 作业留下的校验值，取分享直链，写 tokenworks-updates 的 runtime 更新源。"
-    },
-    {
-      "path": "ci/stage-nightly-update.mjs",
-      "source": "词元工坊本仓新增文件",
-      "description": "核对 nightly 云盘文件与构建证据，在本地生成独立更新源。"
-    },
-    {
       "path": "edition/plugins/dsh-activity-insights/src/client/model.js",
       "source": "TokenWorks 官方桌面迁移中的本仓新增文件",
       "description": "接入官方会话投影及 RPC；本地统计缓存只保留汇总字段，学校身份不落入缓存。"
@@ -7705,7 +7647,7 @@
     {
       "path": "edition/publisher/runtime-updates.json",
       "source": "词元工坊本仓新增文件",
-      "description": "无头 Runtime 更新源的发行方配置：地址、发行标识与 Ed25519 公钥（公钥由负责人按 docs/ops/UPDATES-SERVER.md 生成后填入）。"
+      "description": "无头 Runtime 更新源的发行方配置：地址、发行标识与 Ed25519 公钥（公钥由负责人按 edition/runtime/README.md「更新源与发行」生成后填入）。"
     },
     {
       "path": "edition/runtime/README.md",
@@ -7873,11 +7815,6 @@
       "description": "组装无头 Runtime 的发行目录、写清单、核对清单、打包 tar.zst。"
     },
     {
-      "path": "tools/build/check-runtime-patch-inputs.mjs",
-      "source": "词元工坊本仓新增文件",
-      "description": "本地核对构建期补丁的输入：静态收集各补丁脚本声明的哈希钉并比对仓库现文件 sha256，对每个补丁脚本做完整性扫描，再把涉及的插件包复制进临时 node_modules、按 build-campus 的同一顺序真实执行补丁入口核对锚点与包版本门禁；失败列出文件与期望/实际值，退出码 1。"
-    },
-    {
       "path": "tools/build/lock.mjs",
       "source": "词元工坊本仓新增文件",
       "description": "读 desktop.lock.json 并核对构建用到的字段格式（提交号、各平台 Node 哈希、pnpm 版本与 integrity），供 tools/build/ 的公共构建模块使用；格式不对即失败。"
@@ -7908,24 +7845,9 @@
       "description": "打包时把插件 lib 里转一手 edition/shared 的文件换成共享文件本身，并检查安装包里的插件自包含。"
     },
     {
-      "path": "tools/build/upstream-checkout.mjs",
-      "source": "词元工坊本仓新增文件",
-      "description": "构建脚本共用：经本机裸镜像（或直连、或本机已有仓库）检出 desktop.lock.json 锁定的官方提交，HTTP/1.1 带 4 次重试，检出后核对提交号；从不删除镜像。取代 Build-Desktop.ps1 与 ci 构建脚本里各自的一份（审计 1215 R6）。"
-    },
-    {
       "path": "tools/build/vendored-patches.mjs",
       "source": "词元工坊本仓新增文件",
       "description": "随包第三方插件的构建期补丁：按文件名顺序应用 patches/ 里的 unified diff 和替换清单，改前改后按 SHA-256 锁定，写 runtime-patches.json 的记录；另有维护用的 workdir/export（审计 1215 第 4-2 节）。"
-    },
-    {
-      "path": "tools/docs-only-change.mjs",
-      "source": "词元工坊本仓新增文件",
-      "description": "合并请求只改说明文档时让完整校园检查直接通过的判断脚本（docs/、根目录 Markdown、README 与 CHANGELOG）。"
-    },
-    {
-      "path": "tools/probes/probe-responses-gateway.mjs",
-      "source": "词元工坊 Responses API 接入本仓新增文件",
-      "description": "面向大模型公共服务平台的 Responses API 兼容矩阵探针脚本（零外部依赖，输出 Go/No-Go 与推荐 compat 配置）。"
     },
     {
       "path": "tools/probes/probe-runtime-cli.mjs",
@@ -7943,56 +7865,6 @@
       "description": "把一个 Runtime 版本写进 tokenworks-updates：跳转表、.sha256、签名清单，写前按客户端自己的校验核对。"
     },
     {
-      "path": "tools/sign-content.sh",
-      "source": "词元工坊本仓新增文件",
-      "description": "转发到 tools/release/sign-content.sh：tools 分目录（2026-12）后为负责人按旧路径手动签名配置保留，tokenworks-updates 的 README 改成新路径并用新路径签过一次后删除。"
-    },
-    {
-      "path": "tools/test/build-desktop-campus-logs.test.mjs",
-      "source": "词元工坊本仓新增文件",
-      "description": "Build-Desktop.ps1 校园构建失败分支的沙盒测试：真实脚本拷入假检出，验证失败时先把 .build 下已落盘的包日志打进输出（空文件安静跳过），缺目录时安静失败，退出行为不变。"
-    },
-    {
-      "path": "tools/test/build-modules.test.mjs",
-      "source": "词元工坊本仓新增文件",
-      "description": "tools/build/ 公共构建模块的行为测试：在临时夹具仓库上验证锁文件格式核对、pnpm integrity 钉死与 --fresh、镜像首次填充与复用、固定分支值不对时重拉、重试间隔与放弃、拒绝非目录镜像与已存在的目标、检出提交号核对，不联网。"
-    },
-    {
-      "path": "tools/test/check-runtime-patch-inputs.test.mjs",
-      "source": "词元工坊本仓新增文件",
-      "description": "补丁输入核对工具的测试：钉集合与已知基线逐条相等、仓库现文件满足全部钉且无未解释的哈希字面量、被改动文件带期望/实际值报出、临时副本上按 build-campus 顺序执行三个补丁入口、失败按脚本隔离上报。"
-    },
-    {
-      "path": "tools/test/developer-test-builds.test.mjs",
-      "source": "词元工坊本仓新增文件",
-      "description": "开发 Runner 内部测试包 CI 权限边界、直连上传 Package Registry 与临时归档清理测试。"
-    },
-    {
-      "path": "tools/test/docs-only-change.test.mjs",
-      "source": "词元工坊本仓新增文件",
-      "description": "说明文档判断、基准提交比较与 CI 接线（check 固定 Linux、官方编译缓存参数）的测试。"
-    },
-    {
-      "path": "tools/test/pinned-node.test.mjs",
-      "source": "词元工坊本仓新增文件",
-      "description": "tools/build/pinned-node.sh 的行为测试：用假的 Node 归档、假 curl 与假 uname 在 linux-x64 和 darwin-arm64 两种平台上验证首次下载核对、对上即复用并重新解压、改坏一个字节后重新下载核对、下载不符或失败即失败且不留归档、手放归档优先、版本号与 Mac 二进制哈希不符即失败，不联网。"
-    },
-    {
-      "path": "tools/test/plugin-registry.test.mjs",
-      "source": "词元工坊本仓新增文件",
-      "description": "核对随包插件清单与来源登记、上游分类文档、打包入口、开发用配置和检查清单一致。"
-    },
-    {
-      "path": "tools/test/preset-persona.test.mjs",
-      "source": "TokenWorks 官方桌面迁移中的本仓新增文件",
-      "description": "预设 persona 后缀的测试：四个学校模式带同一条英文公式书写规范，合并只改 persona 行、不改输入。"
-    },
-    {
-      "path": "tools/test/probe-responses-gateway.test.mjs",
-      "source": "词元工坊 Responses API 接入本仓新增文件",
-      "description": "网关 Responses API 探针的参数解析、密钥脱敏、SSE 分析与报告评估单测。"
-    },
-    {
       "path": "tools/test/runtime-cli.test.mjs",
       "source": "词元工坊本仓新增文件",
       "description": "tokenworks 命令模块的单测：参数、配置、状态文件、涂改、布局、owner 口令摘要与 update 流程。"
@@ -8006,41 +7878,6 @@
       "path": "tools/test/runtime-update.test.mjs",
       "source": "词元工坊本仓新增文件",
       "description": "runtime 更新源工具的单测：清单可被客户端接受、渠道与不可变路径、参数与密钥校验。"
-    },
-    {
-      "path": "tools/test/shared-atomic-write.test.mjs",
-      "source": "词元工坊本仓新增文件",
-      "description": "共享原子写的单测：权限位、失败时清理临时文件、Windows 改名重试。"
-    },
-    {
-      "path": "tools/test/shared-campus.test.mjs",
-      "source": "词元工坊本仓新增文件",
-      "description": "学校常量的一致性测试：distribution.json、已改用的插件不再手写、尚未改用的插件与共享常量一致。"
-    },
-    {
-      "path": "tools/test/shared-files.test.mjs",
-      "source": "词元工坊本仓新增文件",
-      "description": "共享文件打包替换与插件自包含检查的单测，并核对源码树里的转一手文件。"
-    },
-    {
-      "path": "tools/test/shared-product-agent.test.mjs",
-      "source": "词元工坊本仓新增文件",
-      "description": "共享产品版本解析的单测：格式检查、产品名、纯数字版本，以及此前各份的差异场景。"
-    },
-    {
-      "path": "tools/test/shared-typert.test.mjs",
-      "source": "词元工坊本仓新增文件",
-      "description": "Typert 胶水的单测：按 dsh-typert-loader 的检查核对清单形状，并核对各插件包名与 package.json 相同。"
-    },
-    {
-      "path": "tools/test/vendored-patches.test.mjs",
-      "source": "词元工坊本仓新增文件",
-      "description": "通用补丁脚本的测试：哈希锁定、严格应用、哈希链、git apply 与本脚本结果一致。"
-    },
-    {
-      "path": "tools/verify-published-downloads.mjs",
-      "source": "词元工坊本仓新增文件",
-      "description": "转发到 tools/release/verify-published-downloads.mjs：tools 分目录（2026-12）后为负责人 Mac 和 nginx 主机按旧路径每周运行的定时任务保留，两处都改成新路径并跑通后删除。"
     }
   ],
   "firstPartyPlugins": [

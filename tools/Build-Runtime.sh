@@ -52,17 +52,15 @@ import { desktopTargetBuildPaths, resolveDesktopBuildTarget } from './scripts/de
 const paths = desktopTargetBuildPaths(resolveDesktopBuildTarget())
 console.log(paths.dsh, paths.runtime)")
 
-# primary runtime、Electron 与官方 Node（prepare:dsh 用 Electron 里的 Node 跑 pnpm；Runtime 包里的 Node 另按锁文件取）。
-pnpm --dir "$upstream_root/apps/desktop" run prepare:runtime
-
-# 校园包（§12.1 第 5 步）：Office 的 Python 取自刚准备好的 primary runtime。
-DSH_OFFICE_PYTHON="$runtime_dir/primary-runtime/dependencies/python/bin/python3" \
-  node tools/build/build-campus.mjs "$TOKENWORKS_CAMPUS_DIR"
-
-# dsh 树（§12.2 A 路线）：官方 prepare:packages + prepare:dsh，再由补丁里的 tokenworks-runtime.ts 并入校园包并封存清单。
-pnpm --dir "$upstream_root/apps/desktop" run prepare:packages
-pnpm --dir "$upstream_root/apps/desktop" run prepare:dsh
-(cd "$upstream_root/apps/desktop" && pnpm exec tsx scripts/tokenworks-runtime.ts)
+# dsh 树与校园包（§12.2 A 路线）：官方打包脚本的准备阶段，按它自己的顺序做
+# 打包本地包 → prepare:runtime → prepare:packages → prepare:dsh → build-campus.mjs（校园包，Office 的 Python 取自
+# 刚准备好的 primary runtime）→ 补丁里的 tokenworks-runtime.ts 并入校园包并封存清单。--prepare-only 不出 Electron 包。
+# 顺序不能自己拼：prepare:packages 要读打包好的 packed/dsh、packed/vendor、packed/landlock。
+# linux-x64 的准备阶段只有一条路：官方脚本不允许 --unsigned 与 --prepare-only 同用，而 linux-x64 又要求
+# --unsigned 或 TOKENWORKS_RELEASE=1。这里用后者（学校发行环境；只影响准备阶段，不签名、不出 Electron 包）。
+export TOKENWORKS_RELEASE=1 TOKENWORKS_IDENTITY="${TOKENWORKS_IDENTITY:-release}"
+export TOKENWORKS_UPDATE_BASE_URL="${TOKENWORKS_UPDATE_BASE_URL:-$(node -p "require('$edition_root/edition/publisher/desktop-updates.json').baseURL")}"
+pnpm --dir "$upstream_root/apps/desktop" exec tsx scripts/package-target.ts linux-x64 --prepare-only --build-version "$build_version"
 
 # Runtime 包里的 Node：按 desktop.lock.json 的 node 与 nodeLinuxSHA256 取官方归档（§12.1 第 9 步）。
 # shellcheck source=tools/build/pinned-node.sh
@@ -82,10 +80,10 @@ node tools/build/build-runtime.mjs assemble \
   --media-browser "$build_root/media-browser" --out "$version_dir" --version "$build_version"
 node tools/build/build-runtime.mjs verify "$version_dir"
 
-# 探针与检查（§12.1 第 12 步）：纯 Node 冒烟、命令往返、runtime 检查组。
+# 探针与检查（§12.1 第 12 步）：Runtime 单测、纯 Node 冒烟、命令往返。
+node --test tools/test/runtime-cli.test.mjs tools/test/runtime-update.test.mjs tools/test/runtime-gating.test.mjs
 node tools/probes/smoke-runtime.mjs "$version_dir/runtime/dsh"
 node tools/probes/probe-runtime-cli.mjs "$version_dir/runtime/dsh"
-node tools/checks.mjs run runtime --runtime "$version_dir/runtime/dsh"
 
 artifacts="$edition_root/.local/runtime-artifacts"
 mkdir -p "$artifacts"

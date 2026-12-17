@@ -332,7 +332,7 @@ index 0000000000..269d1f9e12
 +}
 diff --git a/apps/desktop-host/src/shadowed-packages.ts b/apps/desktop-host/src/shadowed-packages.ts
 new file mode 100644
-index 0000000000..0fca32d1e0
+index 0000000000..4e5674e165
 --- /dev/null
 +++ b/apps/desktop-host/src/shadowed-packages.ts
 @@ -0,0 +1,251 @@
@@ -9106,7 +9106,7 @@ index e5cfd67c39..9c8efcd44e 100644
  
 diff --git a/packages/boot/plugin-manager/src/tokenworks-guard.ts b/packages/boot/plugin-manager/src/tokenworks-guard.ts
 new file mode 100644
-index 0000000000..d0ac6d293c
+index 0000000000..403174b386
 --- /dev/null
 +++ b/packages/boot/plugin-manager/src/tokenworks-guard.ts
 @@ -0,0 +1,157 @@

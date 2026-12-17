@@ -15,8 +15,8 @@ import { createReadStream } from 'node:fs'
 import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, relative, resolve, sep } from 'node:path'
-import { fileURLToPath } from 'node:url'
-import { assertSelfContained, bundleSharedFiles } from './shared-files.mjs'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import { bundleSharedFiles } from './shared-files.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const shared = join(root, 'edition/shared')
@@ -70,6 +70,31 @@ node="$root/runtime/node/bin/node"
 exec "$node" "$root/bin/tokenworks.mjs" "$@"
 `
 
+/**
+ * 把 edition/runtime/cli 摆成安装布局：bin/ 放入口，lib/tokenworks/ 放模块。
+ * 入口在源码树里按 `../lib/` 引用模块，安装布局里模块在 lib/tokenworks/ 下，复制时改写这一段；
+ * edition/shared 的文件按插件同样的规则换成共享文件本身（bundleSharedFiles，并检查自包含）。
+ * @param {string} out 目标目录（写 bin/、lib/tokenworks/ 与 install.sh）
+ * @returns {string[]} 换成自带副本的共享文件
+ */
+export function stageCli(out) {
+  mkdirSync(join(out, 'bin'), { recursive: true })
+  for (const name of ['tokenworks.mjs', 'supervisor.mjs']) {
+    const target = join(out, 'bin', name)
+    cpSync(join(cli, 'bin', name), target)
+    writeFileSync(target, readFileSync(target, 'utf8').replaceAll("from '../lib/", "from '../lib/tokenworks/"))
+  }
+  cpSync(join(cli, 'install.sh'), join(out, 'install.sh'))
+  const staging = mkdtempSync(join(tmpdir(), 'tokenworks-cli-'))
+  try {
+    cpSync(join(cli, 'lib'), join(staging, 'lib'), { recursive: true })
+    for (const name of EXTRA_SHARED) cpSync(join(shared, name), join(staging, 'lib', name))
+    const replaced = bundleSharedFiles(staging, shared)
+    cpSync(join(staging, 'lib'), join(out, 'lib', 'tokenworks'), { recursive: true })
+    return replaced
+  } finally { rmSync(staging, { recursive: true, force: true }) }
+}
+
 async function assemble(options) {
   const out = resolve(options.out ?? '')
   const version = options.version
@@ -92,25 +117,16 @@ async function assemble(options) {
   cpSync(resolve(options.node), join(out, 'runtime', 'node'), { recursive: true, dereference: true })
   cpSync(resolve(options['media-browser']), join(out, 'media-browser'), { recursive: true, dereference: true })
 
-  // 命令：bin/ 放入口，lib/tokenworks/ 放模块；edition/shared 的文件按插件同样的规则换成共享文件本身。
-  cpSync(join(cli, 'bin', 'tokenworks.mjs'), join(out, 'bin', 'tokenworks.mjs'))
-  cpSync(join(cli, 'bin', 'supervisor.mjs'), join(out, 'bin', 'supervisor.mjs'))
-  cpSync(join(cli, 'install.sh'), join(out, 'install.sh'))
-  const staging = mkdtempSync(join(tmpdir(), 'tokenworks-cli-'))
-  try {
-    cpSync(join(cli, 'lib'), join(staging, 'lib'), { recursive: true })
-    for (const name of EXTRA_SHARED) cpSync(join(shared, name), join(staging, 'lib', name))
-    const replaced = bundleSharedFiles(staging, shared)
-    assertSelfContained(staging)
-    cpSync(join(staging, 'lib'), join(out, 'lib', 'tokenworks'), { recursive: true })
-    console.log(`build-runtime: 共享文件已换成自带副本：${replaced.join('、')}`)
-  } finally { rmSync(staging, { recursive: true, force: true }) }
+  // 命令：bin/ 放入口，lib/tokenworks/ 放模块（入口里的 ../lib/ 引用在复制时改写）。
+  console.log(`build-runtime: 共享文件已换成自带副本：${stageCli(out).join('、')}`)
   writeFileSync(join(out, 'bin', 'tokenworks'), launcher())
   chmodSync(join(out, 'bin', 'tokenworks'), 0o755)
   chmodSync(join(out, 'install.sh'), 0o755)
 
   cpSync(join(root, 'edition/runtime/runtime.patch.yml'), join(out, 'share', 'runtime.patch.yml'))
-  const publisher = readJson(join(root, 'edition/publisher/runtime-updates.json'))
+  // 更新源配置默认取仓库里的发行方配置；TOKENWORKS_RUNTIME_UPDATES_CONFIG 让分叉或演练换一份
+  // （与 tools/release/runtime-update-manifest.mjs 用的是同一个变量）。
+  const publisher = readJson(process.env.TOKENWORKS_RUNTIME_UPDATES_CONFIG ?? join(root, 'edition/publisher/runtime-updates.json'))
   writeFileSync(join(out, 'share', 'runtime-updates.json'), `${JSON.stringify(publisher, null, 2)}\n`)
   writeFileSync(join(out, 'share', 'build.json'), `${JSON.stringify({
     schemaVersion: 1, version, dshVersion: campus.dshVersion ?? lock.version, node: lock.node, target: TARGET,
@@ -169,15 +185,18 @@ async function packageArchive(directory, target) {
   console.log(JSON.stringify({ file, bytes: statSync(file).size, sha256, sha512 }, null, 2))
 }
 
-const [action, ...rest] = process.argv.slice(2)
-const names = ['desktop-runtime', 'primary-runtime', 'node', 'media-browser', 'out', 'version']
-const options = parse(rest, names)
-try {
-  if (action === 'assemble') await assemble(options)
-  else if (action === 'manifest') await manifest(options.positional[0] ?? fail('manifest 需要版本目录'))
-  else if (action === 'verify') await verify(options.positional[0] ?? fail('verify 需要版本目录'))
-  else if (action === 'package') await packageArchive(options.positional[0] ?? fail('package 需要版本目录'), options.out)
-  else fail('用法：node tools/build/build-runtime.mjs <assemble|manifest|verify|package> …')
-} catch (error) {
-  fail(error?.message ?? String(error))
+// 只有直接运行时才解析参数；探针（tools/probes/probe-runtime-cli.mjs）导入 stageCli。
+if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  const [action, ...rest] = process.argv.slice(2)
+  const names = ['desktop-runtime', 'primary-runtime', 'node', 'media-browser', 'out', 'version']
+  const options = parse(rest, names)
+  try {
+    if (action === 'assemble') await assemble(options)
+    else if (action === 'manifest') await manifest(options.positional[0] ?? fail('manifest 需要版本目录'))
+    else if (action === 'verify') await verify(options.positional[0] ?? fail('verify 需要版本目录'))
+    else if (action === 'package') await packageArchive(options.positional[0] ?? fail('package 需要版本目录'), options.out)
+    else fail('用法：node tools/build/build-runtime.mjs <assemble|manifest|verify|package> …')
+  } catch (error) {
+    fail(error?.message ?? String(error))
+  }
 }

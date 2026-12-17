@@ -29,29 +29,37 @@ function parseArgs(argv) {
   return options
 }
 
-const options = parseArgs(process.argv.slice(2))
 const layout = resolve()
-const config = await readConfig(layout)
+
+/**
+ * 启动前的失败：分离模式下 stderr 没人接（process.mjs 用 stdio: ignore 拉起监督进程），
+ * 所以除了 stderr 也写进日志，`tokenworks start` 失败时才能把原因打给用户。
+ */
+async function fatal(message, code = 1) {
+  process.stderr.write(`tokenworks: ${message}\n`)
+  try {
+    await mkdir(layout.stateHome, { recursive: true, mode: 0o700 })
+    await appendFile(layout.logFile, `${new Date().toISOString()} 监督进程启动失败：${message}\n`)
+  } catch { /* 日志写不进去就算了，stderr 已经说过。 */ }
+  process.exit(code)
+}
+process.on('uncaughtException', error => { void fatal(`监督进程异常：${error?.stack ?? error}`) })
+
+const options = await (async () => {
+  try { return parseArgs(process.argv.slice(2)) } catch (error) { await fatal(error?.message ?? String(error)) }
+})()
+const config = await readConfig(layout).catch(error => fatal(error?.message ?? String(error)))
 const host = options.host ?? config.host
 const port = Number(options.port ?? config.port)
 const foreground = options.foreground
 
-if (layout.versionRoot === null) {
-  process.stderr.write('tokenworks: 没有找到安装目录（current 符号链接）。先运行安装脚本。\n')
-  process.exit(1)
-}
+if (layout.versionRoot === null) await fatal('没有找到安装目录（current 符号链接）。先运行安装脚本。')
 for (const [label, file] of requiredFiles(layout)) {
   if (file === null) continue
-  try { await stat(file) } catch {
-    process.stderr.write(`tokenworks: 安装不完整，缺少${label}：${file}\n`)
-    process.exit(1)
-  }
+  try { await stat(file) } catch { await fatal(`安装不完整，缺少${label}：${file}`) }
 }
 const { running } = await runningState(layout)
-if (running) {
-  process.stderr.write('tokenworks: 已经在运行。\n')
-  process.exit(3)
-}
+if (running) await fatal('已经在运行。', 3)
 
 await mkdir(layout.dataHome, { recursive: true, mode: 0o700 })
 await mkdir(layout.stateHome, { recursive: true, mode: 0o700 })
@@ -71,8 +79,11 @@ const log = line => {
 await log(`=== ${new Date().toISOString()} tokenworks ${version} start (${host}:${port}${options.safe ? '，安全模式' : ''}) ===`)
 if (host !== '127.0.0.1') await log(`警告：监听地址是 ${host}，不是 127.0.0.1；请确认这是你要的（§8.1）。`)
 
-const args = [layout.dshBin, '--profile', PROFILE_NAME, '--no-open', '--host', host, '--port', String(port)]
+// dsh 的命令行是 `dsh [--profile] <name> [启动器选项] [应用参数]`：启动器选项（--patch）必须排在
+// Web 应用的参数（--no-open/--host/--port）之前，否则后面的参数都当成应用参数，--patch 会报 unknown option。
+const args = [layout.dshBin, '--profile', PROFILE_NAME]
 for (const patch of [layout.policyFile, layout.runtimePatch, ...config.extraPatches]) args.push('--patch', patch)
+args.push('--no-open', '--host', host, '--port', String(port))
 if (config.publicUrl !== null) args.push('--public-url', config.publicUrl)
 for (const trusted of config.trustedHosts) args.push('--trusted-host', trusted)
 if (config.tls !== null) args.push('--tls-cert', config.tls.cert, '--tls-key', config.tls.key)

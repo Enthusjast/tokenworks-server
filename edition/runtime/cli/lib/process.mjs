@@ -2,17 +2,15 @@
 import { spawn } from 'node:child_process'
 import { readFile } from 'node:fs/promises'
 import { createServer } from 'node:net'
-import { fileURLToPath } from 'node:url'
 import { isAlive, runningState } from './state.mjs'
-
-const SUPERVISOR = fileURLToPath(new URL('../bin/supervisor.mjs', import.meta.url))
 
 /**
  * 启动监督进程。分离模式下 start 立刻返回，Host 的 stdout 由监督进程接走（否则管道会断）。
- * @param {{args: string[], env?: NodeJS.ProcessEnv, foreground?: boolean}} options
+ * 入口路径取自安装布局而不是模块相对位置：源码树里模块在 `lib/`，安装后挪到 `lib/tokenworks/`。
+ * @param {{layout: {supervisorBin: string}, args: string[], env?: NodeJS.ProcessEnv, foreground?: boolean}} options
  */
-export function spawnSupervisor({ args, env = {}, foreground = false }) {
-  return spawn(process.execPath, [SUPERVISOR, ...args], {
+export function spawnSupervisor({ layout, args, env = {}, foreground = false }) {
+  return spawn(process.execPath, [layout.supervisorBin, ...args], {
     detached: !foreground,
     stdio: foreground ? 'inherit' : ['ignore', 'ignore', 'ignore'],
     env: { ...process.env, ...env },

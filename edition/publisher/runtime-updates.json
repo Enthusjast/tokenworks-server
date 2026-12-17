@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "baseURL": "https://tokenworks.ustc.edu.cn/runtime",
+  "baseURL": "https://github.com/Enthusjast/tokenworks-server/releases/download",
   "distribution": "tokenworks-runtime",
   "channel": "stable",
-  "publicKey": null,
+  "publicKey": "Lnn18hRPBncfC7++mqOFzwaXgA0RcY7ZqCe0vzFVZWw=",
   "backupPublicKey": null
 }

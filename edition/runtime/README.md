@@ -80,3 +80,18 @@ ${XDG_CONFIG_HOME:-~/.config}/tokenworks/runtime.json  # 用户配置
 - 微信、CUA 自动电脑操作、桌宠、系统原生对话框与托盘不可用。
 - 能读状态文件（0600）的同一用户进程等同于持有启动 token；owner 口令挡住的是「只有网关凭据、没有口令」的人。
 - 无浏览器时，校园配置的确认由监督进程按健康检查完成（配置里 `confirmConfiguration: false` 可关掉，回到「只有渲染器确认才提交」）。
+
+## 更新源与发行
+
+发行走 GitHub Releases（`.github/workflows/release.yml`，标签 `v<版本>` 或手动触发）：构建安装包 → 发布到 `v<版本>` Release → 有签名密钥时更新渠道指针。
+
+- 渠道是 tag 与渠道同名的 Release（`stable`、`development`）：`latest-runtime-linux-x64.json`、`.sig`、当前版本的包与 `.sha256` 都是它的附件；渠道 Release 只留当前与上一版安装包，历史版本在各自的 `v<版本>` Release 里。
+- 清单里的下载地址是 `https://github.com/<仓库>/releases/download/<渠道>/<包名>`，对应 `edition/publisher/runtime-updates.json` 的 `baseURL`。`tools/release/runtime-update-manifest.mjs` 生成清单与签名，写之前用客户端自己的校验（`verifiedSoftwareRelease`）核对一遍；`tools/test/runtime-update.test.mjs` 覆盖这条线。
+- 密钥：Runtime 单独一对 Ed25519，与桌面更新源分开。私钥作为仓库密钥 `RUNTIME_UPDATE_PRIVATE_KEY`（PKCS#8 PEM）放在 runner 上，公钥填进 `edition/publisher/runtime-updates.json` 的 `publicKey`（备用密钥填 `backupPublicKey`）。缺一个时发布照常出安装包，只是不更新渠道指针，`tokenworks update` 会提示更新源没有公钥。
+- 学校更新源那条线（`tools/release/runtime-update-source.mjs` 写 tokenworks-updates 仓库 + 云盘跳转表，`tools/release/verify-published-downloads.mjs` 核对）仍然保留，需要时可用；它不参与 GitHub Releases 的发布。
+
+## 待办
+
+- 更新密钥：生成一对 Ed25519，公钥填进 `edition/publisher/runtime-updates.json`，私钥存成仓库密钥 `RUNTIME_UPDATE_PRIVATE_KEY`（见上一节）。
+- 首个发行：打标签 `v<productVersion>`。
+- 实施计划第 17 节的取法按推荐值实现：Runtime 单独一对更新密钥；owner 确认用口令；无浏览器时由监督进程按健康检查确认校园配置；`ui-sidebar-browser` 与桌面端一致启用；没有做 `tokenworks run` 一次性任务。

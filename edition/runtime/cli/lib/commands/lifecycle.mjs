@@ -43,7 +43,7 @@ export async function start(args) {
   if (options.safe) supervisorArgs.push('--safe')
   if (options.foreground) supervisorArgs.push('--foreground')
   if (options['remote-passphrase-file'] !== undefined) supervisorArgs.push('--remote-passphrase-file', String(options['remote-passphrase-file']))
-  const child = spawnSupervisor({ args: supervisorArgs, foreground: options.foreground === true })
+  const child = spawnSupervisor({ layout, args: supervisorArgs, foreground: options.foreground === true })
   if (options.foreground === true) {
     const [code] = await once(child, 'exit')
     return typeof code === 'number' ? code : 1
@@ -55,6 +55,7 @@ export async function start(args) {
     err(ready.reason === 'supervisor-exited' ? '启动失败，监督进程已退出。日志末尾：' : '等待就绪超时。日志末尾：')
     const tail = await logTail(layout)
     if (tail.length > 0) err(tail)
+    else err('日志是空的：用 tokenworks start --foreground 在前台跑一遍，看监督进程自己的报错。')
     await stopSupervisor(layout, { timeoutMs: 10_000 }).catch(() => {})
     return 1
   }

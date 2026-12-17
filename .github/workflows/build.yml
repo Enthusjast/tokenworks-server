@@ -1,0 +1,177 @@
+name: build
+
+# 完整构建一次安装包（构建、两条探针、Runtime 单测、打包），产物只作为工作流附件，不发布。
+# 合并请求与 main 上各跑一次，用来在打标签之前发现构建回归；release.yml 通过 workflow_call 复用这里。
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 构建版本（留空则用 <productVersion>-test.<日期>.<运行序号>）
+        required: false
+        type: string
+  workflow_call:
+    inputs:
+      version:
+        description: 构建版本
+        required: true
+        type: string
+      release:
+        description: 正式发布构建（不复用校园插件构建缓存）
+        required: false
+        default: false
+        type: boolean
+    outputs:
+      version:
+        description: 构建版本
+        value: ${{ jobs.build.outputs.version }}
+      channel:
+        description: stable 或 development
+        value: ${{ jobs.build.outputs.channel }}
+      file:
+        description: 安装包文件名
+        value: ${{ jobs.build.outputs.file }}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: 构建安装包（Linux x64）
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      channel: ${{ steps.version.outputs.channel }}
+      file: ${{ steps.package.outputs.file }}
+    env:
+      # pnpm 仓库放进工作区，好让 actions/cache 能缓存它。
+      NPM_CONFIG_STORE_DIR: ${{ github.workspace }}/.local/pnpm-store
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 读取锁文件
+        id: lock
+        run: |
+          node -e '
+            const lock = require("./desktop.lock.json")
+            const repository = new URL(lock.repository).pathname.replace(/^\//, "").replace(/\.git$/, "")
+            for (const [key, value] of Object.entries({ node: lock.node, commit: lock.commit, productVersion: lock.productVersion, repository })) {
+              console.log(`${key}=${value}`)
+            }' >> "$GITHUB_OUTPUT"
+
+      - name: 决定构建版本
+        id: version
+        env:
+          REQUESTED: ${{ inputs.version }}
+          PRODUCT_VERSION: ${{ steps.lock.outputs.productVersion }}
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          version="$REQUESTED"
+          if [ -z "$version" ]; then version="$PRODUCT_VERSION-test.$(date -u +%Y%m%d).$RUN_NUMBER"; fi
+          node tools/release/release-version.mjs "$version" >> "$GITHUB_OUTPUT"
+
+      # 锁定的官方提交：Build-Runtime.sh 会核对 HEAD 与 desktop.lock.json 的 commit 一致。
+      - name: 检出锁定的官方源码
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ steps.lock.outputs.repository }}
+          ref: ${{ steps.lock.outputs.commit }}
+          path: .local/dsh-p0
+
+      # 构建要放下上游源码树、pnpm 仓库、校园包、primary runtime、媒体浏览器和约 0.9 GB 的安装包。
+      - name: 腾出磁盘空间
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/share/boost /usr/local/lib/heroku /usr/share/swift /usr/local/share/powershell 2>/dev/null || true
+          df -h /
+
+      - name: 系统依赖
+        run: |
+          if ! command -v zstd >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq --no-install-recommends zstd
+          fi
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ steps.lock.outputs.node }}
+
+      # pnpm 的版本与 integrity 都钉在 desktop.lock.json（tools/build/pinned-toolchain.mjs 核对）。
+      - name: 安装锁定的 pnpm
+        run: |
+          pnpm_bin=$(node tools/build/pinned-toolchain.mjs pnpm --prefix "$PWD/.local/pnpm" --fresh)
+          echo "$pnpm_bin" >> "$GITHUB_PATH"
+
+      - name: 缓存下载与 pnpm 仓库
+        uses: actions/cache@v4
+        with:
+          path: |
+            .local/downloads/node
+            .local/downloads/media
+            .local/pnpm-store
+          key: downloads-${{ runner.os }}-${{ hashFiles('desktop.lock.json', 'edition/desktop/media-browser.lock.json') }}
+
+      # 正式构建不复用校园插件构建缓存（学校真实 OIDC 客户端 ID 不进包）；普通构建可以复用。
+      - name: 缓存校园插件构建
+        if: ${{ inputs.release != true }}
+        uses: actions/cache@v4
+        with:
+          path: .local/campus-cache
+          key: campus-${{ runner.os }}-${{ github.sha }}
+          restore-keys: |
+            campus-${{ runner.os }}-
+
+      # 包里的 share/runtime-updates.json 用本仓库的 Releases 地址，分叉不必改仓库文件。
+      - name: 生成更新源配置
+        run: |
+          mkdir -p .local
+          node -e '
+            const fs = require("node:fs")
+            const config = JSON.parse(fs.readFileSync("edition/publisher/runtime-updates.json", "utf8"))
+            config.baseURL = `https://github.com/${process.env.GITHUB_REPOSITORY}/releases/download`
+            fs.writeFileSync(".local/runtime-updates.json", `${JSON.stringify(config, null, 2)}\n`)'
+
+      - name: 构建、探针与打包
+        env:
+          TOKENWORKS_NODE_CACHE: ${{ github.workspace }}/.local/downloads/node
+          TOKENWORKS_MEDIA_CACHE: ${{ github.workspace }}/.local/downloads/media
+          TOKENWORKS_RUNTIME_UPDATES_CONFIG: ${{ github.workspace }}/.local/runtime-updates.json
+          HF_ENDPOINT: ${{ vars.TOKENWORKS_HF_ENDPOINT }}
+          RELEASE: ${{ inputs.release }}
+        run: |
+          # 仓库变量没设就不要导出空值：校园构建会把它当成端点用。
+          if [ -n "$HF_ENDPOINT" ]; then export TOKENWORKS_HF_ENDPOINT="$HF_ENDPOINT"; fi
+          if [ "$RELEASE" = "true" ]; then
+            unset TOKENWORKS_CAMPUS_BUILD_CACHE
+          else
+            export TOKENWORKS_CAMPUS_BUILD_CACHE="$PWD/.local/campus-cache"
+          fi
+          bash tools/Build-Runtime.sh .local/dsh-p0 "${{ steps.version.outputs.version }}"
+
+      - name: 归档产物
+        id: package
+        run: |
+          archive=$(node -p "require('./.local/runtime-build.json').archive")
+          echo "file=$(basename "$archive")" >> "$GITHUB_OUTPUT"
+          mkdir -p .local/release/evidence
+          cp "$archive" "$archive.sha256" .local/release/
+          receipts=(.local/src-*/source-receipt.json)
+          if [ "${#receipts[@]}" -ne 1 ] || [ ! -f "${receipts[0]}" ]; then
+            echo "期望恰好一份源码快照回执，实际：${receipts[*]}" >&2
+            exit 1
+          fi
+          cp "${receipts[0]}" desktop.lock.json .local/release/evidence/
+          (cd .local/release && sha256sum -c "$(basename "$archive").sha256")
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: runtime-package
+          path: .local/release
+          retention-days: 7
+          if-no-files-found: error

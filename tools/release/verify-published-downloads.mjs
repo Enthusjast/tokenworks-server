@@ -14,7 +14,7 @@
 //   - 更新清单、迁移清单、签名配置清单剩余有效期不足 --days 天（默认 30）的列出来。
 // 有问题时退出码为 1。--dry-run 只列计划、做本地检查，不联网；--no-download 只查有效期。
 //
-// 只用公开地址，不需要也不要用任何凭据。由负责人在自己的电脑或 nginx 主机上定时运行（见 docs/ops/UPDATES-SERVER.md），
+// 只用公开地址，不需要也不要用任何凭据。由负责人在自己的电脑或 nginx 主机上定时运行（见 edition/runtime/README.md「更新源与发行」），
 // 不要放进 CI：Runner 上有能改写云盘的 rclone 凭据，同一台机器自己查自己没有意义。
 import {createHash, createPublicKey, verify} from 'node:crypto'
 import {existsSync, readFileSync, readdirSync} from 'node:fs'
@@ -27,7 +27,7 @@ const root = fileURLToPath(new URL('../..', import.meta.url))
 const publicOrigin = 'https://id.ustc.edu.cn'
 // 前置代理去掉 /doc 后交给 nginx 的 location ^~ /claude/tokenworks-updates/（部署手册 §7.1）。
 const legacyPrefix = `${publicOrigin}/doc`
-// 新底座更新源的两个公开地址，nginx 都内部改写到 /claude/tokenworks-updates/desktop/（部署手册 §7.6、UPDATES-SERVER.md）：
+// 新底座更新源的两个公开地址，nginx 都内部改写到 /claude/tokenworks-updates/desktop/（部署手册 §7.6）：
 // id 那份给 0.2.205 及更早的客户端，新域名那份给 0.2.206 起的客户端（edition/publisher/desktop-updates.json）。
 export const desktopFeeds = [
   {origin: publicOrigin, publicPath: '/tokenworks/desktop/', dir: 'static/desktop'},

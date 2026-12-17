@@ -61,7 +61,7 @@ if (!PAN_LINK.test(link)) throw Error(`下载地址不是云盘分享地址：${
 const configFile = process.env.TOKENWORKS_RUNTIME_UPDATES_CONFIG ?? fileURLToPath(new URL('../../edition/publisher/runtime-updates.json', import.meta.url))
 const config = JSON.parse(readFileSync(configFile, 'utf8'))
 if (typeof config.publicKey !== 'string' || config.publicKey.length === 0) {
-  console.error(`${configFile} 还没有公钥；按 docs/ops/UPDATES-SERVER.md 生成 Runtime 的 Ed25519 密钥对并填入。`)
+  console.error(`${configFile} 还没有公钥；按 edition/runtime/README.md「更新源与发行」生成 Runtime 的 Ed25519 密钥对并填入。`)
   process.exit(1)
 }
 const backupPublicKey = typeof config.backupPublicKey === 'string' && config.backupPublicKey.length > 0 ? config.backupPublicKey : undefined

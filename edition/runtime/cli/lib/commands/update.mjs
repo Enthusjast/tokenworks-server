@@ -90,7 +90,7 @@ export async function update(args, { fetchImpl = fetch, run = runCli, extract = 
   const publisher = await readJson(path.join(layout.versionRoot, 'share', 'runtime-updates.json'))
   if (publisher === undefined) { err('安装里没有 share/runtime-updates.json。'); return 1 }
   if (typeof publisher.publicKey !== 'string' || publisher.publicKey.length === 0) {
-    err('更新源还没有配置公钥（share/runtime-updates.json 的 publicKey）；按 docs/ops/UPDATES-SERVER.md 生成并填入。')
+    err('更新源还没有配置公钥（share/runtime-updates.json 的 publicKey）；按 edition/runtime/README.md「更新源与发行」生成并填入。')
     return 1
   }
   const channel = typeof publisher.channel === 'string' ? publisher.channel : 'stable'

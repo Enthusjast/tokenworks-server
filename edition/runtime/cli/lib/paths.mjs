@@ -42,6 +42,7 @@ export function resolve(env = process.env) {
     runtimeTree,
     campusPackage,
     node: versionRoot === null ? null : path.join(versionRoot, 'runtime', 'node', 'bin', 'node'),
+    supervisorBin: versionRoot === null ? null : path.join(versionRoot, 'bin', 'supervisor.mjs'),
     dshBin: runtimeTree === null ? null : path.join(runtimeTree, 'node_modules', '@deepseek-ai', 'dsh', 'lib', 'bin.js'),
     dshPackage: runtimeTree === null ? null : path.join(runtimeTree, 'node_modules', '@deepseek-ai', 'dsh', 'package.json'),
     policyFile: campusPackage === null ? null : path.join(campusPackage, 'distribution-policy.json'),
@@ -60,6 +61,7 @@ export function resolve(env = process.env) {
 /** 布局里必须存在的文件（doctor 与 start 的前置检查）。 */
 export function requiredFiles(layout) {
   return [
+    ['监督进程入口', layout.supervisorBin],
     ['DSH 启动器', layout.dshBin],
     ['校园包', layout.campusPackage],
     ['停用清单', layout.policyFile],

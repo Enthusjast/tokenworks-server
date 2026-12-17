@@ -1,0 +1,51 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: 单测、来源审计与脚本语法
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 读取锁定的 Node 版本
+        id: lock
+        run: echo "node=$(node -p "require('./desktop.lock.json').node")" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ steps.lock.outputs.node }}
+
+      - name: 单元测试
+        run: node --test tools/test/runtime-cli.test.mjs tools/test/runtime-update.test.mjs tools/test/runtime-gating.test.mjs tools/test/source-receipt.test.mjs
+
+      # 与构建同一个口径：审计的是导出的源码快照，不是带本机残留文件的工作区。
+      - name: 来源回执、审计与登记
+        run: |
+          snapshot=$(node tools/build/export-desktop-source.mjs .)
+          node tools/upstream/refresh-core-receipt.mjs "$snapshot" --edition tokenworks --snapshot
+          node tools/upstream/audit-eduwork-distribution.mjs --root "$snapshot" --edition tokenworks --verify-receipt
+          node tools/upstream/check-sources.mjs "$snapshot"
+          rm -rf "$snapshot"
+
+      - name: 脚本语法
+        run: |
+          bash -n tools/Build-Runtime.sh
+          sh -n edition/runtime/cli/install.sh
+          git ls-files -- tools edition/runtime/cli | grep '\.mjs$' | while read -r file; do
+            [ -f "$file" ] || continue
+            node --check "$file" || exit 1
+          done

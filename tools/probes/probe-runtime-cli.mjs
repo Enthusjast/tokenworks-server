@@ -13,6 +13,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
+import { stageCli } from '../build/build-runtime.mjs'
 
 const run = promisify(execFile)
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
@@ -40,8 +41,8 @@ try {
   await mkdir(join(version, 'lib', 'tokenworks'), { recursive: true })
   await mkdir(join(version, 'share'), { recursive: true })
   await mkdir(join(version, 'runtime'), { recursive: true })
-  await cp(join(root, 'edition/runtime/cli/bin'), join(version, 'bin'), { recursive: true })
-  await cp(join(root, 'edition/runtime/cli/lib'), join(version, 'lib', 'tokenworks'), { recursive: true })
+  // 与打包时同一套摆法（入口里的 ../lib/ 引用改写成 ../lib/tokenworks/）。
+  stageCli(version)
   await cp(runtimePatch, join(version, 'share', 'runtime.patch.yml'))
   await writeFile(join(version, 'share', 'build.json'), `${JSON.stringify({ schemaVersion: 1, version: '0.0.0-probe', dshVersion: 'probe', node: process.versions.node })}\n`)
   await writeFile(join(version, 'share', 'runtime-updates.json'), `${JSON.stringify({ schemaVersion: 1, baseURL: 'https://tokenworks.ustc.edu.cn/runtime', distribution: 'tokenworks', channel: 'stable', publicKey: null })}\n`)
@@ -105,7 +106,6 @@ try {
 } catch (error) {
   console.error(error)
   console.error(`Runtime CLI probe failed; prefix retained at ${prefix}`)
-  await rm(prefix, { recursive: true, force: true }).catch(() => {})
   process.exit(1)
 }
 await rm(prefix, { recursive: true, force: true })
