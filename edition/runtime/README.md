@@ -4,6 +4,16 @@
 
 ## 安装
 
+一键安装（Linux x64，装最新正式版）：
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/Enthusjast/tokenworks-server/main/install.sh | bash
+```
+
+管道里带不了参数，用环境变量改行为：`TOKENWORKS_VERSION=0.3.3`、`TOKENWORKS_CHANNEL=development`（测试包）、`TOKENWORKS_PREFIX=/opt/tokenworks`。脚本挑版本、下载包与 `.sha256`、核对后调用包里的安装脚本；需要普通用户、Linux x86_64、`tar --zstd` 与 `zstd`、约 2.6 GB 磁盘。
+
+已经下载好包的话手动安装：
+
 ```sh
 sh install.sh tokenworks-runtime-<版本>-linux-x64.tar.zst          # 默认前缀 ~/.local/tokenworks
 TOKENWORKS_PREFIX=/opt/tokenworks sh install.sh <包>                # 自定义前缀

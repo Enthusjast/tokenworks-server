@@ -2,6 +2,14 @@
 
 词元工坊的无头 Runtime：用户态、无显示器的词元工坊，用浏览器访问。源码来自 MIT 协议的 tokenworks 仓库（`main`），这里只保留构建与运行 Runtime 需要的部分。
 
+## 安装
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/Enthusjast/tokenworks-server/main/install.sh | bash
+```
+
+Linux x64，装最新正式版；`TOKENWORKS_VERSION` / `TOKENWORKS_CHANNEL` / `TOKENWORKS_PREFIX` 可以改版本、渠道与前缀。装完 `tokenworks doctor && tokenworks start && tokenworks login`，更多说明见 `edition/runtime/README.md`。
+
 ## 目录
 
 | 目录 | 内容 |
