@@ -32,6 +32,7 @@ jobs:
         uses: ./.github/actions/build-runtime
         with:
           version: ${{ inputs.version }}
+          hf-endpoint: ${{ vars.TOKENWORKS_HF_ENDPOINT }}
 
       # 安装包约 0.9 GB，超过 GitHub Actions 附件的免费额度（500 MB），所以默认只传校验与证据；
       # 要完整包就把仓库变量 UPLOAD_PACKAGE_ARTIFACT 设成 true。附件上传失败不算构建失败。

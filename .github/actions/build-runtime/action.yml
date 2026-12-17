@@ -10,6 +10,10 @@ inputs:
     description: 正式发布构建（不复用校园插件构建缓存）
     required: false
     default: 'false'
+  hf-endpoint:
+    description: 模型下载端点（工作流把仓库变量 TOKENWORKS_HF_ENDPOINT 传进来；留空则用默认端点）
+    required: false
+    default: ''
 
 outputs:
   version:
@@ -38,6 +42,8 @@ runs:
           for (const [key, value] of Object.entries({ node: lock.node, commit: lock.commit, productVersion: lock.productVersion, repository })) {
             console.log(`${key}=${value}`)
           }' >> "$GITHUB_OUTPUT"
+        # 缓存键用锁文件的摘要：复合动作里不依赖 hashFiles。
+        echo "lock=$(cat desktop.lock.json edition/desktop/media-browser.lock.json | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
 
     - name: 决定构建版本
       id: version
@@ -93,7 +99,7 @@ runs:
           .local/downloads/node
           .local/downloads/media
           .local/pnpm-store
-        key: downloads-${{ runner.os }}-${{ hashFiles('desktop.lock.json', 'edition/desktop/media-browser.lock.json') }}
+        key: downloads-${{ runner.os }}-${{ steps.lock.outputs.lock }}
 
     # 正式构建不复用校园插件构建缓存（学校真实 OIDC 客户端 ID 不进包）；普通构建可以复用。
     - name: 缓存校园插件构建
@@ -124,7 +130,8 @@ runs:
         TOKENWORKS_RUNTIME_UPDATES_CONFIG: ${{ github.workspace }}/.local/runtime-updates.json
         # pnpm 仓库放进工作区，好让 actions/cache 能缓存它。
         NPM_CONFIG_STORE_DIR: ${{ github.workspace }}/.local/pnpm-store
-        HF_ENDPOINT: ${{ vars.TOKENWORKS_HF_ENDPOINT }}
+        # 复合动作里没有 vars 上下文：端点由工作流通过输入传进来。
+        HF_ENDPOINT: ${{ inputs.hf-endpoint }}
         RELEASE: ${{ inputs.release }}
       run: |
         # 仓库变量没设就不要导出空值：校园构建会把它当成端点用。
