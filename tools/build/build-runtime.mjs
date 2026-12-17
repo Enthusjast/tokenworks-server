@@ -65,6 +65,14 @@ const launcher = () => `#!/bin/sh
 set -eu
 self=$(readlink -f -- "$0")
 root=$(CDPATH= cd -- "$(dirname -- "$self")/.." && pwd)
+# 命令实现按 TOKENWORKS_PREFIX 解析布局：自定义前缀安装时启动器自己带上，免得跑到默认前缀去。
+case "$root" in
+  */versions/*) prefix=\${root%/versions/*} ;;
+  */current) prefix=$(dirname -- "$root") ;;
+  *) prefix=$root ;;
+esac
+TOKENWORKS_PREFIX=\${TOKENWORKS_PREFIX:-$prefix}
+export TOKENWORKS_PREFIX
 node="$root/runtime/node/bin/node"
 [ -x "$node" ] || node=node
 exec "$node" "$root/bin/tokenworks.mjs" "$@"

@@ -28,6 +28,10 @@ if ! command -v tar >/dev/null 2>&1 || ! tar --help 2>/dev/null | grep -q -- --z
   exit 1
 fi
 
+# 前缀给成相对路径时，current 与启动器会变成相对自身的符号链接：先换成绝对路径。
+mkdir -p "$prefix"
+prefix=$(cd "$prefix" && pwd)
+
 versions="$prefix/versions"
 staging="$versions/.staging-$$"
 mkdir -p "$staging" "$prefix"

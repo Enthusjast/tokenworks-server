@@ -8,7 +8,7 @@
 curl -fsSL https://raw.githubusercontent.com/Enthusjast/tokenworks-server/main/install.sh | bash
 ```
 
-Linux x64，装最新正式版；`TOKENWORKS_VERSION` / `TOKENWORKS_CHANNEL` / `TOKENWORKS_PREFIX` 可以改版本、渠道与前缀。装完 `tokenworks doctor && tokenworks start && tokenworks login`，更多说明见 `edition/runtime/README.md`。
+Linux x64，装最新正式版；`TOKENWORKS_VERSION` / `TOKENWORKS_CHANNEL` / `TOKENWORKS_PREFIX` 可以改版本、渠道与前缀。装完 `tokenworks start && tokenworks login`，更多说明见 `edition/runtime/README.md`。
 
 ## 目录
 

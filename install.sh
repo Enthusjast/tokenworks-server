@@ -137,6 +137,9 @@ tar --zstd -xf "$work/$file" -C "$work" ./install.sh 2>/dev/null || tar --zstd -
 [ -f "$work/install.sh" ] || die "包里没有 install.sh：$file 不是词元工坊 Runtime 包。"
 
 prefix=${PREFIX:-$HOME/.local/tokenworks}
+# 前缀给成相对路径时，包里的安装脚本会把 current 与启动器建成相对自身的符号链接：先换成绝对路径。
+mkdir -p "$prefix"
+prefix=$(cd "$prefix" && pwd)
 sh "$work/install.sh" "$work/$file" "$prefix"
 
 bin="$HOME/.local/bin"
@@ -153,5 +156,8 @@ case ":$PATH:" in
 esac
 
 say ""
+if [ "$prefix" != "$HOME/.local/tokenworks" ]; then
+  say "装到了自定义前缀 $prefix：运行命令时带上 TOKENWORKS_PREFIX=$prefix。"
+fi
 say "检查安装：tokenworks doctor（PATH 没配好就先用 $HOME/.local/bin/tokenworks）"
 say "装过旧版并正在运行的话，先 tokenworks restart 切到新版本。"
