@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Request concurrency",
+    "description": "Limits concurrent requests to the model service to avoid server-side rate limits."
+  }
+}

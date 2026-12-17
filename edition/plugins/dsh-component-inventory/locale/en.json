@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Component inventory service",
+    "description": "Collects read-only platform, component and capability information for the About page."
+  }
+}

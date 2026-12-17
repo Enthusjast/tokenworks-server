@@ -1,0 +1,27 @@
+{
+  "name": "@ustc/tokenworks-mail-guard",
+  "version": "0.0.0-dev",
+  "description": "School mail for the mail assistant: asks before every email it sends, even with Full Access, and refuses mail tools without school sign-in and a school mailbox; Settings → Mail assistant presets the USTC server, fills your address from sign-in and takes a client password.",
+  "private": true,
+  "type": "module",
+  "main": "lib/index.js",
+  "license": "MIT",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js",
+    "./locale/*": "./locale/*",
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "peerDependencies": {
+    "react": "^18.2.0 || ^19.3.1"
+  },
+  "dsh": {
+    "client": {
+      "platform": "web",
+      "immediately": true
+    }
+  }
+}

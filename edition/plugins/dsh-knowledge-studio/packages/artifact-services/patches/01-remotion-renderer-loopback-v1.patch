@@ -1,0 +1,66 @@
+Patch-Id: remotion-renderer-loopback-v1
+Package: @remotion/renderer
+Version: 4.0.520
+File: dist/port-config.js
+Before-SHA256: a49a03c0844885280b93643a399729b3d4b6024c60fd2403a05977beec93d7eb
+After-SHA256: 9529d43936f1e2bcc2ed2422cc085ccf2dcdf768689f98e6eb38dcc9c06fac8c
+File: dist/get-port.js
+Before-SHA256: d9359929eb9238bb055d64dc6002ff636ac12b63d7f6aedde6dd8b6e0c77389c
+After-SHA256: 1113e0292ee61bcaee88cf3cb45fca54f31ae72850dc8b27fbde25e42c401838
+
+Remotion serves the bundle being rendered on every interface, and its port
+probe listens on them too. That exposes the bundle to the local network and
+makes Windows ask to let the bundled Node through the firewall. Keep both on
+loopback. A listener on another address still answers localhost on that port,
+so the probe also connects; a probe that gets no answer in time counts the
+port as taken and moves on. Retire this patch with a Remotion release that
+binds the render server to loopback.
+
+This patches @remotion/renderer installed under dsh-artifact-services'
+node_modules (tools/build-campus.mjs), not a file in this repository.
+
+diff --git a/dist/get-port.js b/dist/get-port.js
+index bc5a1f1dbeec1832c964e239050be3e63edb4779..3138752f998af8cf1e8de26e94cc669cbdbd7f22 100644
+--- a/dist/get-port.js
++++ b/dist/get-port.js
+@@ -15,7 +15,14 @@ const isPortAvailableOnHost = ({ portToTry, host, }) => {
+         });
+         server.listen({ port: portToTry, host }, () => {
+             server.close(() => {
+-                resolve('available');
++                const socket = net_1.default.connect({ port: portToTry, host });
++                const settle = (result) => {
++                    socket.destroy();
++                    resolve(result);
++                };
++                socket.setTimeout(1000, () => settle('unavailable'));
++                socket.on('connect', () => settle('unavailable'));
++                socket.on('error', () => settle('available'));
+             });
+         });
+     });
+diff --git a/dist/port-config.js b/dist/port-config.js
+index f362c89e724ea7d29f7976698726bea303338fe2..c19b0b335309ca55b20a6f8e7f054f23549ce716 100644
+--- a/dist/port-config.js
++++ b/dist/port-config.js
+@@ -21,18 +21,13 @@ const getPortConfig = (preferIpv4) => {
+ };
+ exports.getPortConfig = getPortConfig;
+ const getHostToBind = (flattened, preferIpv4) => {
+-    if (preferIpv4 || !(0, exports.isIpV6Supported)(flattened)) {
+-        return '0.0.0.0';
+-    }
+-    return '::';
++    return '127.0.0.1';
+ };
+ exports.getHostToBind = getHostToBind;
+ const getHostsToTry = (flattened) => {
+     return [
+         (0, exports.hasIPv6LoopbackAddress)(flattened) ? '::1' : null,
+-        (0, exports.hasIpv4LoopbackAddress)(flattened) ? '127.0.0.1' : null,
+-        (0, exports.isIpV6Supported)(flattened) ? '::' : null,
+-        '0.0.0.0',
++        '127.0.0.1',
+     ].filter(truthy_1.truthy);
+ };
+ exports.getHostsToTry = getHostsToTry;

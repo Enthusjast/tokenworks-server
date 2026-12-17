@@ -1,0 +1,37 @@
+{
+  "name": "@chatecnu-work/dsh-skill-control-native",
+  "version": "0.1.0-dev",
+  "description": "DSH-native live skill enablement and enterprise capability gating",
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./core": "./lib/core.js",
+    "./workspace-approval": "./lib/workspace-approval.js",
+    "./workspace-scan": "./lib/workspace-scan.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib/**/*.js",
+    "README.md"
+  ],
+  "scripts": {
+    "test": "node --test"
+  },
+  "peerDependencies": {
+    "@chatecnu-work/dsh-skill-settings-native": "0.1.0-dev",
+    "@deepseek-ai/cordis": "4.0.2",
+    "@deepseek-ai/dsh-credentials": ">=0.3.0-rc.2 <0.4.0-0",
+    "@deepseek-ai/dsh-settings": ">=0.3.0-rc.2 <0.4.0-0",
+    "@deepseek-ai/dsh-skill": ">=0.3.0-rc.2 <0.4.0-0",
+    "@deepseek-ai/dsh-skill-filesystem": ">=0.3.0-rc.2 <0.4.0-0",
+    "@deepseek-ai/schemastery": "3.18.2",
+    "@ustc/tokenworks-desktop": "0.0.0-dev"
+  },
+  "license": "MulanPSL-2.0 AND MIT",
+  "private": true,
+  "engines": {
+    "node": ">=24.9",
+    "dsh": ">=0.3.0-rc.2 <0.4.0-0"
+  }
+}

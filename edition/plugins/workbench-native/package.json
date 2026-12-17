@@ -1,0 +1,57 @@
+{
+  "name": "@eduwork/workbench-native",
+  "version": "0.1.0-dev.20260910.1",
+  "private": true,
+  "description": "Bundled legacy session merge for TokenWorks on the official DeepSeek runtime",
+  "type": "module",
+  "license": "MulanPSL-2.0 AND MIT",
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./package.json": "./package.json",
+    "./client": "./lib/client.js",
+    "./typert": "./lib/typert.host.js",
+    "./remote": "./lib/typert.remote-client.js"
+  },
+  "files": [
+    "lib",
+    "README.md",
+    "README_EN.md",
+    "LICENSE",
+    "LICENSE-MIT",
+    "LICENSING.md",
+    "NOTICE"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "4.0.2",
+    "@deepseek-ai/dsh-session-format-catalog": ">=0.3.0-rc.2 <0.4.0-0",
+    "@deepseek-ai/dsh-session-persistence-jsonl": ">=0.3.0-rc.2 <0.4.0-0",
+    "@deepseek-ai/dsh-typert-protocol": ">=0.3.0-rc.2 <0.4.0-0",
+    "@deepseek-ai/dsh-client-ui-primitives": ">=0.3.0-rc.2 <0.4.0-0",
+    "@deepseek-ai/dsh-client-store": ">=0.3.0-rc.2 <0.4.0-0",
+    "yaml": "2.9.0",
+    "zod": "^4.4.3",
+    "react": "^18.2.0 || ^19.3.1"
+  },
+  "engines": {
+    "node": ">=24.9",
+    "dsh": ">=0.3.0-rc.2 <0.4.0-0"
+  },
+  "dsh": {
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-settings",
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-renderer",
+        "@deepseek-ai/dsh-api-remotes",
+        "@deepseek-ai/dsh-api-session-controller",
+        "@deepseek-ai/dsh-client-ui-workspace",
+        "@deepseek-ai/dsh-client-ui-file-actions"
+      ]
+    }
+  }
+}

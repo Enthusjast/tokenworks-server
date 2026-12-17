@@ -1,0 +1,35 @@
+{
+  "name": "@chatecnu-work/dsh-tool-artifact-publish",
+  "version": "0.1.0-dev",
+  "description": "Register successful generated files with official durable deliverables",
+  "type": "module",
+  "main": "lib/native.js",
+  "exports": {
+    ".": "./lib/native.js",
+    "./native": "./lib/native.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib/**/*.js",
+    "README.md",
+    "LICENSE",
+    "LICENSE-MIT",
+    "LICENSING.md",
+    "NOTICE"
+  ],
+  "scripts": {
+    "test": "node --test"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "4.0.2",
+    "@deepseek-ai/dsh-fs": ">=0.3.0-rc.2 <0.4.0-0",
+    "@deepseek-ai/dsh-tools": ">=0.3.0-rc.2 <0.4.0-0",
+    "@deepseek-ai/dsh-agent": ">=0.3.0-rc.2 <0.4.0-0"
+  },
+  "license": "MulanPSL-2.0 AND MIT",
+  "private": true,
+  "engines": {
+    "node": ">=24.9",
+    "dsh": ">=0.3.0-rc.2 <0.4.0-0"
+  }
+}

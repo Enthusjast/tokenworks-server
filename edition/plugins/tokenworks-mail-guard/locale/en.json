@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "School mail and send confirmation",
+    "description": "Presets the mail assistant for the USTC mail server and fills in your school address after sign-in; you only paste a client password. Asks before every email the mail assistant sends, even with Full Access; the prompt lists recipients, subject, attachments and the first 2000 characters of the body."
+  }
+}

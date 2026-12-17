@@ -1,0 +1,6 @@
+{
+  "schemaVersion": 1,
+  "publicKey": "RQvX20GN6cGtdYFx1yGK32jV8HApAZuE1TLs6zFvQuQ=",
+  "manifestURL": "https://id.ustc.edu.cn/tokenworks/updates/stable/latest-linux-x64.json",
+  "zsyncURL": "https://id.ustc.edu.cn/tokenworks/updates/stable/TokenWorks-x86_64.AppImage.zsync"
+}

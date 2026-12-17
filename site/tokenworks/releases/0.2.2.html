@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>词元工坊 0.2.2</title>
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="../icon.png">
+<style>
+:root { color-scheme: light; --bg:#f5f8fd; --panel:#fff; --soft:rgba(30,60,130,.05); --fg:#0b1530; --muted:#4a566e; --faint:#5f6a82; --line:rgba(30,60,130,.12); --line-2:rgba(30,60,130,.22);
+  --link:#1d5fd1; --cyan-text:#0e7490; --nav-bg:rgba(245,248,253,.8); --code-bg:rgba(40,90,200,.08); --tint-fg:#1f3f80; --cyan:#22d3ee; --blue:#3d8bff;
+  --grad-text:linear-gradient(90deg,#0891b2 0%,#2563eb 38%,#6d4fe0 70%,#db2777 100%); --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace; }
+@media (prefers-color-scheme: dark) { :root { color-scheme: dark; --bg:#05070d; --panel:rgba(255,255,255,.035); --soft:rgba(255,255,255,.05); --fg:#eef2ff; --muted:#97a3bd; --faint:#5f6b85; --line:rgba(160,185,255,.12); --line-2:rgba(160,185,255,.22);
+  --link:#7fb4ff; --cyan-text:#22d3ee; --nav-bg:rgba(5,7,13,.7); --code-bg:rgba(120,160,255,.12); --tint-fg:#cfe0ff; --grad-text:linear-gradient(90deg,#22d3ee 0%,#3d8bff 38%,#8b7bff 70%,#ff6fb1 100%); } }
+* { box-sizing: border-box; }
+html { background:var(--bg); }
+body { margin:0; background:var(--bg); color:var(--fg); line-height:1.7; -webkit-font-smoothing:antialiased; font-family:-apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",system-ui,sans-serif; }
+a { color:var(--link); text-decoration:none; } a:hover { text-decoration:underline; }
+.wrap { max-width:820px; margin:0 auto; padding:0 22px; }
+.nav { position:sticky; top:0; z-index:10; background:var(--nav-bg); backdrop-filter:saturate(1.6) blur(18px); -webkit-backdrop-filter:saturate(1.6) blur(18px); border-bottom:1px solid var(--line); }
+.nav .wrap { max-width:1120px; display:flex; align-items:center; gap:22px; height:52px; font-size:14px; }
+.nav .brand { display:flex; align-items:center; gap:9px; color:var(--fg); font-weight:600; font-size:15px; margin-right:auto; }
+.nav .brand img { width:22px; height:22px; }
+.nav a { color:var(--muted); } .nav a:hover { color:var(--fg); text-decoration:none; }
+.nav .get { color:#04121f; background:linear-gradient(90deg,var(--cyan),var(--blue)); padding:5px 16px; border-radius:99px; font-weight:600; }
+.nav .get:hover { color:#04121f; }
+main { padding-bottom:20px; }
+.kicker { margin:48px 0 0; font-family:var(--mono); font-size:13px; letter-spacing:.16em; color:var(--cyan-text); }
+h1 { font-size:36px; line-height:1.2; margin:10px 0 6px; letter-spacing:-.005em; }
+h1 .grad { background:var(--grad-text); -webkit-background-clip:text; background-clip:text; color:transparent; }
+h2 { font-size:22px; margin:36px 0 8px; padding-bottom:8px; border-bottom:1px solid var(--line); } h3 { font-size:17px; margin:24px 0 6px; }
+p, li { color:var(--muted); } strong { color:var(--fg); }
+ul, ol { padding-left:22px; } li { margin:6px 0; } li.sub { margin-left:22px; list-style:circle; }
+code { font-family:var(--mono); font-size:.88em; background:var(--code-bg); border:1px solid var(--line); padding:1px 6px; border-radius:6px; color:var(--tint-fg); word-break:break-all; }
+blockquote { margin:14px 0; padding:12px 18px; border:1px solid var(--line-2); border-left:3px solid var(--cyan-text); background:var(--panel); border-radius:12px; color:var(--muted); }
+.table { overflow-x:auto; } table { border-collapse:collapse; width:100%; font-size:14px; margin:12px 0; } th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; color:var(--muted); } th { background:var(--soft); color:var(--fg); }
+.list { list-style:none; padding:0; margin:24px 0 0; border-top:1px solid var(--line); }
+.list li { margin:0; padding:14px 4px; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; gap:16px; }
+.list a { font-weight:600; } .list span { color:var(--faint); font-family:var(--mono); font-size:13px; white-space:nowrap; }
+footer { margin:64px 0 0; padding:24px 0 40px; border-top:1px solid var(--line); color:var(--faint); font-size:14px; }
+@media (max-width:760px) { .wrap { padding:0 16px; } .nav .wrap { gap:16px; } .nav .hide-s { display:none; } h1 { font-size:27px; } .kicker { margin-top:32px; } }
+</style>
+</head>
+<body>
+<nav class="nav"><div class="wrap"><a class="brand" href="../"><img src="../icon.png" alt="">词元工坊</a><a class="hide-s" href="./">全部更新说明</a><a href="../guide/">使用教程</a><a class="get" href="../#downloads">下载</a></div></nav>
+<main class="wrap">
+<div class="kicker">RELEASE NOTES · 更新说明</div>
+<h1>词元工坊 0.2.2</h1>
+<p>运行时仍为 DeepSeek Harness 0.2.0-rc.2、EduWork 0.4.1。</p>
+<h2 id="下载">下载</h2>
+<p>见本页附件：</p>
+<div class="table"><table><thead><tr><th>系统</th><th>安装包</th></tr></thead><tbody><tr><td>Windows 10/11 x64</td><td><code>TokenWorks-Setup.exe</code>（尚未代码签名，SmartScreen 提示时选「更多信息」→「仍要运行」）</td></tr><tr><td>macOS 15 及以上，Apple 芯片</td><td><code>TokenWorks-0.2.2-macos-arm64.dmg</code>（已签名、公证）</td></tr></tbody></table></div>
+<p>每个安装包附有 <code>.sha256</code> 校验文件。</p>
+<h2 id="变化">变化</h2>
+<ul>
+<li>支持图片输入：能看图的模型（DeepSeek Flash、GLM 5.3 Flash、Qwen 3.8 Flash Next 等）可直接发送图片。</li>
+<li>可选择思考强度：在模型菜单中选择关闭 / 低 / 中 / 高 / 超高（各模型可选档位不同）。</li>
+<li>模型能力（看图、工具、思考档位）改由学校统一下发，按实测结果配置，后续调整无需更新客户端。</li>
+<li>Windows 安装程序：</li>
+<li class="sub">安装后出现在开始菜单，并可在「设置 → 应用 → 已安装的应用」中卸载；卸载时可选择保留或删除会话。</li>
+<li class="sub">选择已安装的目录即可原地升级，会话与设置保留；应用正在运行时会提示先退出。</li>
+<li class="sub">新安装默认位置改为 <code>%LOCALAPPDATA%\Programs\TokenWorks</code>。</li>
+<li>Windows 会话、浏览器数据和日志移到 <code>%LOCALAPPDATA%\tokenworks-electron</code>，与程序分开存放。首次启动时自动接管旧版会话：装回原目录，或新装到其他位置而旧版仍在用户主目录下的 TokenWorks 文件夹，都会迁移，完成后弹窗提示（跨磁盘时保留原位置；旧版仍在运行时不迁移，请先退出旧版）。</li>
+<li>安装后同时在桌面创建快捷方式；卸载完成后弹窗提示。</li>
+<li>修复自动更新被关闭的问题：0.2.0、0.2.1 部分 Windows 安装与全部 Mac 安装未检查更新。升级到本版后启动时会询问是否启用自动更新。</li>
+<li>「关于」页增加「检查更新」按钮；应用菜单的 Exit 改为「退出」。</li>
+<li>更新面板支持英文界面，关闭按钮与设置页风格一致。</li>
+<li>支持思考的模型默认使用「中」档思考强度。</li>
+<li>Windows 在线更新清单改为 Ed25519 签名，客户端验签通过才会下载安装（与 Mac 的 Sparkle 签名同一把密钥）。</li>
+</ul>
+<h2 id="版本号说明">版本号说明</h2>
+<p>前两位跟随 DeepSeek Harness；第三位 = Harness 修订号 × 100 + 本版序号。基于 Harness 0.2.0 的版本为 0.2.1、0.2.2……，基于 Harness 0.2.1 的版本将从 0.2.101 开始。</p>
+<h2 id="从旧版本升级">从旧版本升级</h2>
+<p>0.2.0、0.2.1 大多收不到应用内更新，请下载本版安装包：</p>
+<ul>
+<li>Windows：先从托盘退出旧版，再运行安装程序。安装程序会默认选中原安装目录，直接安装即可升级；改装到其他位置也会在首次启动时接管旧版会话。</li>
+<li>Mac：将新版拖入「应用程序」替换旧版，会话保留。</li>
+</ul>
+<p>此后版本可在应用内自动更新。</p>
+</main>
+<footer><div class="wrap">下载最新版：<a href="../#downloads">tokenworks.ustc.edu.cn</a>。已安装的用户在应用内更新即可。</div></footer>
+</body>
+</html>

@@ -1,0 +1,119 @@
+Patch-Id: archive-local-security-v1
+Package: @michengai/dsh-archive-manager
+Version: 1.8.2
+File: lib/index.js
+Before-SHA256: 5a9b61cb5acd5244821de7c08e142476763413699efe70bf40b864717cbd5c27
+After-SHA256: 5eb6d3c38c4dcd3299110cf49f4915bcfcb75357adb904463de1d681206b54db
+
+Local HTTP route hardening: strict loopback IP validation (no 127.evil.com
+prefix bypass, IPv6 zone ids stripped, IPv4-mapped loopback in dotted and hex
+form) and a bounded JSON body reader that rejects payloads over 64 KiB instead
+of parsing a truncated prefix, detaching its listeners once settled.
+
+diff --git a/lib/index.js b/lib/index.js
+index 40aa999e7615ef2ecf95706d57b27ffea4a658ab..7859b00d68dc9d1e8643a4baa36e02c87ec4da8b 100644
+--- a/lib/index.js
++++ b/lib/index.js
+@@ -12,9 +12,26 @@ function header(request, name) {
+   const value = request.headers?.[name];
+   return Array.isArray(value) ? value[0] : value;
+ }
++const LOOPBACK_IPV4 = /^127\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)$/;
+ function isLoopbackAddress(value) {
+-  const address = value?.toLowerCase().replace(/^\[|\]$/g, "");
+-  return address === "localhost" || address === "localhost." || address === "::1" || address?.startsWith("127.") === true || address?.startsWith("::ffff:127.") === true;
++  if (typeof value !== "string") return false;
++  let address = value.toLowerCase();
++  if (address.startsWith("[") && address.endsWith("]")) {
++    address = address.slice(1, -1);
++  }
++  if (address.includes(":")) {
++    const zoneIndex = address.indexOf("%");
++    if (zoneIndex !== -1) address = address.slice(0, zoneIndex);
++  }
++  if (address === "localhost" || address === "localhost." || address === "::1") return true;
++  if (LOOPBACK_IPV4.test(address)) return true;
++  if (address.startsWith("::ffff:")) {
++    const mapped = address.slice(7);
++    if (LOOPBACK_IPV4.test(mapped)) return true;
++    const hexMatch = /^([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(mapped);
++    if (hexMatch !== null && (Number.parseInt(hexMatch[1], 16) >> 8) === 127) return true;
++  }
++  return false;
+ }
+ function isTrustedLocalRequest(request) {
+   if (header(request, TRUSTED_MUTATION_HEADER) !== "1") return false;
+@@ -26,7 +43,8 @@ function isTrustedLocalRequest(request) {
+   const origin = header(request, "origin");
+   if (origin === void 0 || origin === "") {
+     try {
+-      return isLoopbackAddress(new URL(`http://${host}`).hostname);
++      const parsed = new URL(`http://${host}`);
++      return parsed.username === "" && parsed.password === "" && parsed.pathname === "/" && parsed.search === "" && parsed.hash === "" && isLoopbackAddress(parsed.hostname);
+     } catch {
+       return false;
+     }
+@@ -68,22 +86,55 @@ function readJsonBody(request) {
+   return new Promise((resolve) => {
+     const chunks = [];
+     let bytes = 0;
+-    request.on("data", (chunk) => {
++    let overflow = false;
++    let settled = false;
++    const detach = () => {
++      const off = request.off ?? request.removeListener;
++      if (typeof off !== "function") return;
++      off.call(request, "data", onData);
++      off.call(request, "end", onEnd);
++      off.call(request, "aborted", onAbort);
++      off.call(request, "close", onAbort);
++      off.call(request, "error", onAbort);
++    };
++    const done = (value) => {
++      if (settled) return;
++      settled = true;
++      detach();
++      resolve(value);
++    };
++    const onData = (chunk) => {
++      if (overflow) return;
+       const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+       bytes += buffer.length;
+-      if (bytes > 64 * 1024) return;
++      if (bytes > 64 * 1024) {
++        overflow = true;
++        chunks.length = 0;
++        request.pause?.();
++        done(null);
++        return;
++      }
+       chunks.push(buffer);
+-    });
+-    request.on("end", () => {
++    };
++    const onEnd = () => {
++      if (overflow) {
++        done(null);
++        return;
++      }
+       try {
+         const raw = Buffer.concat(chunks).toString("utf8");
+         const parsed = JSON.parse(raw);
+-        resolve(parsed !== null && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : null);
++        done(parsed !== null && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : null);
+       } catch {
+-        resolve(null);
++        done(null);
+       }
+-    });
+-    request.on("error", () => resolve(null));
++    };
++    const onAbort = () => done(null);
++    request.on("data", onData);
++    request.on("end", onEnd);
++    request.on("aborted", onAbort);
++    request.on("close", onAbort);
++    request.on("error", onAbort);
+   });
+ }
+ function registerSettingsRoutes(ctx) {

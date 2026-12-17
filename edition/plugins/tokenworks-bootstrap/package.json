@@ -1,0 +1,48 @@
+{
+  "name": "@ustc/tokenworks-bootstrap",
+  "version": "0.0.0-dev",
+  "description": "Signs in with USTC unified identity and fetches the school model service, with campus network checks, error reports and quota queries.",
+  "private": true,
+  "type": "module",
+  "main": "lib/index.js",
+  "files": [
+    "lib",
+    "README.md",
+    "locale"
+  ],
+  "license": "MIT",
+  "scripts": {
+    "build": "node ../../../tools/build/build-client-bundles.mjs",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "node --test test/*.test.mjs"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/dsh-typert-protocol": ">=0.3.0-rc.2 <0.4.0-0",
+    "@deepseek-ai/schemastery": "3.18.2",
+    "react": "^18.2.0 || ^19.3.1",
+    "zod": "4.4.3"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.31",
+    "typescript": "^5.9.3"
+  },
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js",
+    "./typert": "./lib/typert.host.js",
+    "./remote": "./lib/typert.remote-client.js",
+    "./locale/*": "./locale/*",
+    "./package.json": "./package.json"
+  },
+  "dsh": {
+    "client": {
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-renderer",
+        "@deepseek-ai/dsh-api-remotes",
+        "@deepseek-ai/dsh-client-ui-layout"
+      ],
+      "platform": "web",
+      "immediately": true
+    }
+  }
+}

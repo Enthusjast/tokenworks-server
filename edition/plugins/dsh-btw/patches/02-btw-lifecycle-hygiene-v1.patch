@@ -1,0 +1,167 @@
+Patch-Id: btw-lifecycle-hygiene-v1
+Package: @michengai/dsh-btw
+Version: 1.4.7
+File: lib/index.js
+Before-SHA256: 35c018e4c222d5f09646ac217a86ee217199153fe7365786b9c5bc60c73dc15e
+After-SHA256: 4d0419505822726f701244e22c90a5b04d06dbfeacc492fe88bdf84765effe1e
+File: lib/client.js
+Before-SHA256: 8e8904c13e85450fac53a234372c36d702d5c928895fa19ebc1a5a111562756e
+After-SHA256: 817e903b545d31883e54b960342ac390c93d9b484f164bac4410ae4014ec8e5f
+
+Lifecycle hygiene on top of the tools lock: do not repopulate completed results
+for retired/closed jobs, clear them on dispose, cap the global snapshot list,
+remove the native ask buttons on teardown, make the settings scope disposable
+(retry timer, describe subscription, listeners), and register
+attachOfficialBtw's and the settings scope's disposers on scope.effect.
+
+/btw 1.3.10 starts its side question with the activation shape of the locked
+official Harness on its own (it checks subagents.rootOf), so the former
+activation rewrite is retired. Re-checked on 1.4.6 (2026-12-12; 1.4.7 has the
+same lib files): SideJobs and the commandUi hook are unchanged upstream, and
+none of this is fixed upstream yet.
+
+diff --git a/lib/client.js b/lib/client.js
+index ebb53c21d768dc4d09d86c30fae587d70669a931..671b0f115040ce7de02d97d10305af4110b88c8f 100644
+--- a/lib/client.js
++++ b/lib/client.js
+@@ -1309,6 +1309,11 @@ var BubbleStore = class {
+     if (this.disposed) throw new Error(this.t("error.stopped"));
+     if (this.snapshot.filter((item) => item.sessionId === sessionId).length >= MAX_BUBBLES_PER_SESSION) throw new Error(this.t("error.bubbleCapacity"));
+     if (this.active.size >= 8) throw new Error(this.t("error.capacity"));
++    while (this.snapshot.length >= 60) {
++      const oldestGlobal = this.snapshot.find((item) => item.sessionId !== sessionId && !this.active.has(item.id) && !this.closing.has(item.id) && !item.closeFailed);
++      if (!oldestGlobal) break;
++      this.remove(oldestGlobal.id);
++    }
+     const id = newRequestId();
+     const controller = new AbortController();
+     this.active.set(id, controller);
+@@ -14746,6 +14751,7 @@ function attachNativeAskButton(scope, sessionId, t) {
+     observer?.disconnect();
+     doc.removeEventListener("selectionchange", sync);
+     doc.removeEventListener("mouseup", sync);
++    for (const btn of doc.querySelectorAll(".btw-native-ask-button")) btn.remove();
+   };
+ }
+ function NativeBtwAskAction({
+@@ -15403,9 +15409,13 @@ function pickNamespace(forms) {
+ function createSettingsScope(forms) {
+   let current;
+   let currentOff;
++  let describeOff;
++  let retryTimer;
++  let disposed = false;
+   let attempts = 0;
+   const listeners = /* @__PURE__ */ new Set();
+   const notify = () => {
++    if (disposed) return;
+     for (const listener of listeners) listener();
+   };
+   const UNBOUND = { status: "unavailable", writable: false };
+@@ -15425,6 +15435,7 @@ function createSettingsScope(forms) {
+     return cached2;
+   };
+   const rebind = () => {
++    if (disposed) return;
+     const namespace = pickNamespace(forms);
+     let next;
+     if (namespace !== void 0) {
+@@ -15442,22 +15453,25 @@ function createSettingsScope(forms) {
+     notify();
+   };
+   const scheduleLoad = () => {
+-    if (attempts >= MIRROR_LOAD_ATTEMPTS) return;
++    if (disposed || attempts >= MIRROR_LOAD_ATTEMPTS) return;
+     attempts += 1;
+     try {
+       const mirror = forms.describe();
+       void Promise.resolve(mirror.load?.()).catch(() => void 0).then(() => {
+-        if (current !== void 0) return;
++        if (disposed || current !== void 0) return;
+         if (attempts >= MIRROR_LOAD_ATTEMPTS) return;
+-        if (typeof setTimeout === "function") setTimeout(rebind, MIRROR_LOAD_DELAY_MS);
+-        else rebind();
++        if (typeof setTimeout === "function") {
++          clearTimeout(retryTimer);
++          retryTimer = setTimeout(() => { retryTimer = void 0; rebind(); }, MIRROR_LOAD_DELAY_MS);
++        } else rebind();
+       });
+     } catch {
+     }
+   };
+   rebind();
+   try {
+-    forms.describe().subscribe?.(() => {
++    describeOff = forms.describe().subscribe?.(() => {
++      if (disposed) return;
+       rebind();
+       if (current === void 0) scheduleLoad();
+     });
+@@ -15487,6 +15501,18 @@ function createSettingsScope(forms) {
+     },
+     bound() {
+       return current !== void 0;
++    },
++    dispose() {
++      if (disposed) return;
++      disposed = true;
++      clearTimeout(retryTimer);
++      retryTimer = void 0;
++      describeOff?.();
++      describeOff = void 0;
++      currentOff?.();
++      currentOff = void 0;
++      current = void 0;
++      listeners.clear();
+     }
+   };
+ }
+@@ -15883,7 +15909,10 @@ function apply(ctx) {
+     return void 0;
+   };
+   if (typeof ctx.inject === "function") {
+-    ctx.inject(["commandUi"], (scope) => attachOfficialBtw(scope.get("commandUi"), (sessionId) => claim(sessionId), t, isSubagent));
++    ctx.inject(["commandUi"], (scope) => {
++      const off = attachOfficialBtw(scope.get("commandUi"), (sessionId) => claim(sessionId), t, isSubagent);
++      if (typeof off === "function") scope.effect(() => off);
++    });
+     ctx.inject(["inputTriggers"], (scope) => {
+       const off = registerTriggerSource(scope.get("inputTriggers"));
+       if (typeof off === "function") scope.effect(() => off);
+@@ -15975,6 +16004,7 @@ function apply(ctx) {
+     const forms = scope.get("configForms");
+     if (!forms) return;
+     const settingsScope = createSettingsScope(forms);
++    scope.effect(() => () => settingsScope.dispose());
+     const face = { scope: settingsScope };
+     const loose = slots;
+     const cards = [
+diff --git a/lib/index.js b/lib/index.js
+index 4f1293e3e4782e141215a11eac4119e17530bdf9..94afc3d490fd8f4701a17925213353573c393bb7 100644
+--- a/lib/index.js
++++ b/lib/index.js
+@@ -863,7 +863,7 @@ var SideJobs = class {
+     const timer = this.timeoutMs > 0 ? setTimeout(() => job.controller.abort(new Error(t("error.timeout"))), this.timeoutMs) : void 0;
+     timer?.unref?.();
+     job.finished = this.execute(job, { scope, id, question, signal: job.controller.signal, context, locale }).then((result) => {
+-      this.completed.set(key, { result, time: Date.now() });
++      if (!job.closed && !this.disposed) this.completed.set(key, { result, time: Date.now() });
+       return result;
+     }).finally(() => {
+       if (timer) clearTimeout(timer);
+@@ -886,6 +886,7 @@ var SideJobs = class {
+     this.completed.delete(key);
+     const job = this.jobs.get(key);
+     if (!job) return { kind: "success", text: "" };
++    job.closed = true;
+     job.controller.abort(new Error(job.t("error.cancelled")));
+     try {
+       await this.cleanup(job);
+@@ -897,6 +898,7 @@ var SideJobs = class {
+   }
+   async dispose() {
+     this.disposed = true;
++    this.completed.clear();
+     await Promise.all([...this.jobs.values()].map(async (job) => {
+       job.controller.abort(new Error(job.t("error.cancelled")));
+       try {

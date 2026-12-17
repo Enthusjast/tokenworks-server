@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Image and speech services",
+    "description": "Generates images and speech through OpenAI-compatible APIs for the artifact skills."
+  }
+}

@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 1,
+  "$comment": "自动电脑操作（CUA）原生助手的学校名称。改显示名、bundle id、Info.plist 本地化和版本信息这类元数据；应用包文件名和权限请求行为在 deepseek.patch 里改。tools/build/cua-rebrand.mjs 应用前核对每项官方原值，对不上就让构建失败：升级底座时先对照官方新版本更新这里的 upstream 值。",
+  "upstreamCommit": "181d6850adc0aee018af2e4d66def7f42f23e3be",
+  "displayName": "TokenWorks Computer Use",
+  "applicationName": "TokenWorks Computer Use.app",
+  "localizations": [
+    {
+      "language": "en",
+      "displayName": "TokenWorks Computer Use"
+    },
+    {
+      "language": "zh-Hans",
+      "displayName": "词元工坊电脑操作",
+      "windowsLanguage": 2052
+    }
+  ],
+  "localizationRoot": "packages/computer-use/cua-macos/native/Resources",
+  "companyName": "中国科学技术大学",
+  "legalCopyright": "基于 DeepSeek Harness（MIT 许可）",
+  "plist": [
+    {
+      "file": "packages/computer-use/cua-macos/native/Info.plist",
+      "key": "CFBundleIdentifier",
+      "upstream": "com.deepseek.harness.computer-use",
+      "school": "cn.edu.ustc.tokenworks.computer-use"
+    },
+    {
+      "file": "packages/computer-use/cua-macos/native/Info.plist",
+      "key": "CFBundleName",
+      "upstream": "DSH Computer Use",
+      "school": "TokenWorks Computer Use"
+    },
+    {
+      "file": "packages/computer-use/cua-macos/native/Info.plist",
+      "key": "CFBundleDisplayName",
+      "upstream": "DSH Computer Use",
+      "school": "TokenWorks Computer Use"
+    }
+  ],
+  "msbuild": [
+    {
+      "$comment": "官方没有设这几项，Windows 文件属性和任务管理器显示的是程序集名。加在 AssemblyName 这一行后面。",
+      "file": "packages/computer-use/cua-windows/native/entry/CuaWindows.csproj",
+      "anchor": "<AssemblyName>dsh-cua-windows</AssemblyName>"
+    },
+    {
+      "file": "packages/computer-use/cua-animations/native/windows/animator/CuaAnimator.csproj",
+      "anchor": "<AssemblyName>dsh-cua-animator</AssemblyName>"
+    }
+  ],
+  "versionResource": [
+    {
+      "$comment": "C++ 程序，官方由 native/build.mjs 直接编译，没有版本资源。补丁里 package-target.ts 在编译之后调用 tools/build/cua-rebrand.mjs stamp-app-cast 写入，并同步更新旁边构建记录里的 sha256（prepare-dsh 的 verifyAppCastHelper 核对它）。",
+      "file": "packages/computer-use/app-cast/native/bin/win32-<arch>/dsh-app-cast-helper.exe",
+      "record": "packages/computer-use/app-cast/native/bin/win32-<arch>/dsh-app-cast-helper.json"
+    }
+  ],
+  "unchanged": [
+    { "what": "app.manifest 的 assemblyIdentity（DeepSeek.Cua.Windows、DeepSeek.Cua.Animations）", "why": "用户看不到" },
+    { "what": "图标 DSHComputerUse.icns", "why": "有单独许可证 LICENSE.computer-use-icon" }
+  ]
+}

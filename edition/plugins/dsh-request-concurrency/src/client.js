@@ -1,0 +1,58 @@
+import { createElement as h, useEffect } from 'react'
+import { Input, SettingsFormModel, settingsNumberField } from '@deepseek-ai/dsh-client-ui-primitives'
+
+export const inject = ['slots', 'locale', 'configForms']
+const NS = 'settings.tokenworksConcurrency'
+const FIELD = 'maxConcurrentRequests'
+const messages = {
+  zh: {
+    title: '模型请求总并发', description: '主会话、子智能体及辅助模型请求共用此上限，超出的请求排队。修改后立即生效，已运行的请求正常完成。',
+    saving: '保存中…', invalid: '请输入 1–64 的整数。', failed: '设置未保存，已保留输入，请检查后重试。',
+    readOnly: '当前设置为只读。', unavailable: '正在读取并发设置…',
+  },
+  en: {
+    title: 'Concurrent model requests', description: 'Main sessions, subagents and auxiliary model requests share this limit. Excess requests wait in a queue. Changes apply immediately; active requests finish normally.',
+    saving: 'Saving…', invalid: 'Enter a whole number from 1 to 64.', failed: 'Settings were not saved. Your input has been kept; check it and try again.',
+    readOnly: 'These settings are read-only.', unavailable: 'Loading request limits…',
+  },
+}
+const note = { fontSize: 12, lineHeight: '18px', color: 'var(--dsw-alias-label-secondary)', margin: '4px 0 0' }
+
+// 通用设置里的其他行都是改了就生效，这一行也一样：离开输入框或按回车时保存，没有单独的保存按钮。
+function ConcurrencySettings({ t, useConcurrency, edit, save, discard }) {
+  const state = useConcurrency(value => value)
+  useEffect(() => discard, [discard])
+  const commit = () => { if (state.available && state.writable && state.dirty && !state.invalid && !state.saving) save() }
+  return h('section', { 'data-tokenworks-concurrency': true, style: { padding: '16px 0', borderBottom: '.5px solid var(--dsw-alias-border-l2)' } },
+    h('div', { style: { display: 'flex', gap: 24, alignItems: 'center' } },
+      h('div', { style: { flex: 1, minWidth: 0 } },
+        h('label', { htmlFor: 'tw-request-limit', style: { fontSize: 14, lineHeight: '22px' } }, t('title')),
+        h('p', { style: note }, t('description'))),
+      h(Input, { id: 'tw-request-limit', 'aria-label': t('title'), type: 'number', min: 1, max: 64, step: 1,
+        value: state.limit.text, disabled: !state.available || !state.writable || state.saving, style: { width: 76 },
+        onChange: event => edit(FIELD, event.target.value), onBlur: commit,
+        onKeyDown: event => { if (event.key === 'Enter') event.currentTarget.blur() } })),
+    !state.available ? h('p', { role: 'status', style: note }, t('unavailable')) : null,
+    state.available && !state.writable ? h('p', { role: 'status', style: note }, t('readOnly')) : null,
+    state.saving ? h('p', { role: 'status', style: note }, t('saving')) : null,
+    state.invalid || state.failed ? h('p', { role: 'alert', style: { ...note, color: 'var(--dsw-alias-state-error-primary)' } }, t(state.invalid ? 'invalid' : 'failed')) : null)
+}
+
+export function apply(ctx) {
+  ctx.effect(() => ctx.locale.register(NS, messages))
+  const numeric = settingsNumberField(FIELD)
+  const form = new SettingsFormModel(ctx.configForms.get('eduwork-concurrency'), [{
+    ...numeric,
+    parse(text) {
+      const value = numeric.parse(text)
+      if (value?.kind !== 'set') return value
+      return Number.isSafeInteger(value.value) && value.value >= 1 && value.value <= 64 ? value : undefined
+    },
+  }])
+  ctx.effect(() => () => form.dispose())
+  const state = form.bind(() => ({ ...form.shell(), limit: form.field(FIELD) }))
+  const face = { hooks: { concurrency: state }, ...form.actions() }
+  ctx.effect(() => ctx.configForms.whileServed(['eduwork-concurrency'], () => ctx.slots.inject('settings.general.item', () => ctx.slots.register({
+    name: 'settings.general.item', id: 'tokenworks-concurrency', order: 29, locale: NS, inject: () => face,
+  }, ConcurrencySettings))))
+}

@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "name": "@michengai/dsh-archive-manager",
+  "version": "1.8.2",
+  "repository": "https://github.com/MichengAI/dsh-archive-manager",
+  "commit": "73862c7a9233bc587f9f5bc2c6b56913b7ef1cbf",
+  "license": "Apache-2.0",
+  "tarballSHA256": "6b875656d07e40a58768f25c8ea22c6b061fe68104dc3b06fe6a65a920e1ce9a",
+  "npm": {
+    "tarball": "https://registry.npmjs.org/@michengai/dsh-archive-manager/-/dsh-archive-manager-1.8.2.tgz",
+    "integrity": "sha512-rqBuXwz+6XE1s48Y/kPjr3q4/Rhky6G+BOgrg5VmpK6lL3GkApsnoEQ3lUXBNpCgSwmiZ3F100/MrP9ruf926A==",
+    "shasum": "5464280f5e822689a2032f1dd3dee44d94f813c2",
+    "provenance": "https://registry.npmjs.org/-/npm/v1/attestations/@michengai%2fdsh-archive-manager@1.8.2"
+  },
+  "publicationStatus": "published",
+  "baseline": {
+    "dshVersion": "0.3.0-rc.3",
+    "commit": "181d6850adc0aee018af2e4d66def7f42f23e3be"
+  }
+}

@@ -1,0 +1,34 @@
+Patch-Id: rewind-client-cache-cap-v1
+Package: dsh-rewind-plugin
+Version: 0.28.0
+File: lib/client.js
+Before-SHA256: 0a711715e2c25c2de1efbc512c6e0521535688643e13b88cc5316b9b0435ec51
+After-SHA256: 397062ef438d369a3fdfee9023e0192bfe863b5a0e6b699bb30d2610e959c2f5
+
+Cap the client's per-session host candidate cache at 32 sessions; a refreshed
+session moves to the end and the least recently refreshed one is dropped.
+
+diff --git a/lib/client.js b/lib/client.js
+index b08b5a4b62d529ae2773ebca2a412ebb91cdecfd..19eb35e840bee28ec5997c67caa6095fec6a51e1 100644
+--- a/lib/client.js
++++ b/lib/client.js
+@@ -2756,12 +2756,19 @@ function apply(ctx) {
+         if (current !== void 0 && String(sessionId) === current) void conflicts.check(current);
+       });
+     }
++    const MAX_HOST_CANDIDATES = 32;
+     const hostCandidates = /* @__PURE__ */ new Map();
+     const fetchHostCandidates = async (face) => {
+       const cached = hostCandidates.get(face.sessionId);
+       const next = await candidatesOverApi(face.sessionId);
+       if (next === void 0) return cached ?? [];
++      hostCandidates.delete(face.sessionId);
+       hostCandidates.set(face.sessionId, next);
++      while (hostCandidates.size > MAX_HOST_CANDIDATES) {
++        const oldest = hostCandidates.keys().next();
++        if (oldest.done) break;
++        hostCandidates.delete(oldest.value);
++      }
+       return next;
+     };
+     const composerAnchor = (sessionId) => {

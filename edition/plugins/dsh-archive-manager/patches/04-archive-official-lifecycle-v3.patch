@@ -1,0 +1,462 @@
+Patch-Id: archive-official-lifecycle-v3
+Package: @michengai/dsh-archive-manager
+Version: 1.8.2
+File: lib/session-move.js
+Before-SHA256: 80a548c9b51eb18a6c99094909fd8d18dff1614055e3266329b748cf63da3da4
+After-SHA256: 9e41f27f6774050824fd5a6affad581c51229532cac8c5ef0f4ed3232f64b408
+File: lib/workspace.js
+Before-SHA256: a7ad2dc1553cd473ecb60b9096bd7f57efd221eb38174c7b003a7081ddc89f5c
+After-SHA256: c4006dba60d85640039871c8260840c8b15d77210ec8dde4f74041cb3b6c7324
+
+Session teardown through the owning agent loop. 1.4.1 refuses a
+cross-directory move while the host still holds the session; this retires an
+idle held session through the loop's own disposer first and leaves upstream's
+check in place as the postcondition. 1.8.0 (lifecycle v3) wraps the move in
+upstream's own withReleasedSession, which releases only Agents whose handles
+the plugin saw being created; our release runs inside that callback, re-reads
+what the host still holds (an Agent upstream already released is gone; an
+untracked one is retired by us), and covers the Agents upstream did not track.
+Cross-directory moves only; the same-directory path rewrites workspace
+accounting and needs no release.
+
+The physical move keeps our symlink/root checks and calls upstream's
+refreshMovedSessionCache (0.2.x coldSnapshot, 0.3 sessionData.open(read) +
+cache.write). Cold deletion no longer goes through publishColdSessionRemoval:
+0.2.2-rc.5 has no persistence.prepare (no-op), and 0.3.0-rc.1's prepare() is
+the legacy-history API returning { commit }, so the call would decode the
+whole log and then fail on sessions.enter(undefined). 1.8.2 (#142) removed
+publishColdSessionRemoval upstream and batches deletion bookkeeping through a
+`deferred` buffer; our cascade replacement threads that buffer through to
+deleteSessionCore so a batch still writes once. 1.7.0+ callers
+(cleanDeletedWorkspaces, cleanup results) read the returned ids of deleted
+descendants.
+
+Archive manager 1.3.3 finds the official session menu (contextMenu.content)
+and registers its settings icon through settings.section.icon on its own, so
+those two earlier adaptations are retired.
+
+diff --git a/lib/session-move.js b/lib/session-move.js
+index 350bf121c3d17699c1e7663d6fe8168562e682e0..5244ec59abc8e4b5262e0eeb4761157023101efa 100644
+--- a/lib/session-move.js
++++ b/lib/session-move.js
+@@ -1,5 +1,6 @@
+-import { mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
+-import { dirname, join, normalize, resolve } from "node:path";
++import { randomUUID } from "node:crypto";
++import { cp, lstat, mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
++import { basename, dirname, isAbsolute, join, normalize, relative, resolve, sep } from "node:path";
+ import zlib from "node:zlib";
+ import { withReleasedSession } from "./session-lifecycle.js";
+ const ZSTD_MAGIC = 4247762216;
+@@ -114,7 +115,8 @@ function rewriteSessionArtifactCwd(sourceBuffer, targetCwd, isZstd) {
+     const headerLine = nlIndex >= 0 ? decompressedHeader.slice(0, nlIndex) : decompressedHeader;
+     const headerObj = JSON.parse(headerLine);
+     headerObj.cwd = targetCwd;
+-    const newFrame0 = zlib.zstdCompressSync(Buffer.from(JSON.stringify(headerObj) + "\n", "utf8"), CHECKSUM_OPTS);
++    const frameRest = nlIndex >= 0 ? decompressedHeader.slice(nlIndex + 1) : "";
++    const newFrame0 = zlib.zstdCompressSync(Buffer.from(JSON.stringify(headerObj) + "\n" + frameRest, "utf8"), CHECKSUM_OPTS);
+     const rest = sourceBuffer.subarray(frame0Boundary.end);
+     return Buffer.concat([newFrame0, rest]);
+   } else {
+@@ -250,6 +252,14 @@ async function moveSessionToWorkspace(ctx, sessionId, targetWorkspaceId) {
+           throw new Error("\u8BE5\u4F1A\u8BDD\u4ECD\u88AB\u5BBF\u4E3B\u6301\u6709\uFF0C\u65E0\u6CD5\u8DE8\u76EE\u5F55\u79FB\u52A8\u3002\u8BF7\u5148\u5173\u95ED\u8BE5\u4F1A\u8BDD\u518D\u91CD\u8BD5\u3002");
+         }
+       };
++      const heldAgent = ctx.agents?.get?.(cleanSessionId);
++      const heldSession = ctx.sessions?.get?.(cleanSessionId);
++      if (heldAgent !== undefined) {
++        await ctx.disposeAgent(heldAgent);
++      } else if (heldSession !== undefined) {
++        await ctx.sessions.flush(heldSession);
++        ctx.sessions.detachEntered(ctx.sessions.liveEntryFor(heldSession));
++      }
+       requireReleasedSession();
+       if (!persistence || typeof persistence.locate !== "function") {
+         throw new Error("\u5F53\u524D\u6301\u4E45\u5316\u540E\u7AEF\u4E0D\u652F\u6301\u7269\u7406\u5B9A\u4F4D\uFF0C\u65E0\u6CD5\u8DE8\u5DE5\u4F5C\u533A\u79FB\u52A8\u4F1A\u8BDD\u3002");
+@@ -259,30 +269,133 @@ async function moveSessionToWorkspace(ctx, sessionId, targetWorkspaceId) {
+       if (!sourceLoc || !targetLoc || !sourceLoc.path || !targetLoc.path) {
+         throw new Error("\u6301\u4E45\u5316\u540E\u7AEF\u65E0\u6CD5\u5B9A\u4F4D\u4F1A\u8BDD\u5DE5\u4EF6\u8DEF\u5F84\u3002");
+       }
+-      const sourceLogPath = sourceLoc.path;
+-      const targetLogPath = targetLoc.path;
++      const sourceLogPath = resolve(sourceLoc.path);
++      const targetLogPath = resolve(targetLoc.path);
+       const sourceSessionDir = dirname(sourceLogPath);
+       const targetSessionDir = dirname(targetLogPath);
++      const isStrictlyInside = (rootDir, candidate) => {
++        const rel = relative(resolve(rootDir), resolve(candidate));
++        return rel !== "" && rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel);
++      };
++      const assertNoSymlink = async (targetPathToCheck, kind, allowMissing = false) => {
++        let info;
++        try {
++          info = await lstat(targetPathToCheck);
++        } catch (err) {
++          if (allowMissing && err?.code === "ENOENT") return null;
++          throw err;
++        }
++        if (info.isSymbolicLink()) {
++          throw new Error(`\u62D2\u7EDD\u901A\u8FC7\u7B26\u53F7\u94FE\u63A5\u79FB\u52A8\u4F1A\u8BDD\u5DE5\u4EF6: ${targetPathToCheck}`);
++        }
++        if (kind === "file" && !info.isFile()) {
++          throw new Error(`\u4F1A\u8BDD\u5DE5\u4EF6\u4E0D\u662F\u666E\u901A\u6587\u4EF6: ${targetPathToCheck}`);
++        }
++        if (kind === "dir" && !info.isDirectory()) {
++          throw new Error(`\u4F1A\u8BDD\u5B58\u50A8\u8DEF\u5F84\u4E0D\u662F\u76EE\u5F55: ${targetPathToCheck}`);
++        }
++        return info;
++      };
++      const assertNoSymlinkSubtree = async (dirPath) => {
++        const entries = await readdir(dirPath, { withFileTypes: true });
++        for (const entry of entries) {
++          const entryPath = join(dirPath, entry.name);
++          const info = await lstat(entryPath);
++          if (info.isSymbolicLink()) {
++            throw new Error(`\u62D2\u7EDD\u901A\u8FC7\u7B26\u53F7\u94FE\u63A5\u79FB\u52A8\u4F1A\u8BDD\u5DE5\u4EF6: ${entryPath}`);
++          }
++          if (info.isDirectory()) {
++            await assertNoSymlinkSubtree(entryPath);
++          }
++        }
++      };
++      const assertNoSymlinkChainFromRoot = async (rootDir, targetDir, allowMissing = false) => {
++        const resolvedRoot = resolve(rootDir);
++        await assertNoSymlink(resolvedRoot, "dir", false);
++        const rel = relative(resolvedRoot, resolve(targetDir));
++        if (rel === "") return null;
++        let current = resolvedRoot;
++        let lastInfo = null;
++        for (const part of rel.split(sep)) {
++          if (!part) continue;
++          current = join(current, part);
++          lastInfo = await assertNoSymlink(current, "dir", allowMissing);
++          if (lastInfo === null) return null;
++        }
++        return lastInfo;
++      };
++      const moveEntry = async (fromPath, toPath, isDir) => {
++        try {
++          await rename(fromPath, toPath);
++        } catch (err) {
++          if (err?.code !== "EXDEV") throw err;
++          await cp(fromPath, toPath, { recursive: isDir, verbatimSymlinks: true, force: false, errorOnExist: true });
++          await rm(fromPath, { recursive: isDir, force: true });
++        }
++      };
++      const rawPersistenceRoot = persistence.root ?? persistence.config?.root;
++      const persistenceRoot = typeof rawPersistenceRoot === "string" && rawPersistenceRoot.trim() !== "" ? resolve(rawPersistenceRoot) : null;
++      if (persistenceRoot !== null) {
++        if (!isStrictlyInside(persistenceRoot, sourceLogPath) || !isStrictlyInside(persistenceRoot, targetLogPath)) {
++          throw new Error("\u4F1A\u8BDD\u5DE5\u4EF6\u8DEF\u5F84\u8D85\u51FA\u6301\u4E45\u5316\u5B58\u50A8\u6839\u76EE\u5F55\uFF0C\u62D2\u7EDD\u79FB\u52A8\u3002");
++        }
++      }
++      await assertNoSymlink(sourceLogPath, "file", false);
++      if (persistenceRoot !== null && isStrictlyInside(persistenceRoot, sourceSessionDir)) {
++        await assertNoSymlinkChainFromRoot(persistenceRoot, sourceSessionDir, false);
++      } else {
++        await assertNoSymlink(sourceSessionDir, "dir", false);
++        await assertNoSymlink(dirname(sourceSessionDir), "dir", false);
++      }
+       let targetOccupied = false;
+       try {
+-        await stat(targetLogPath);
++        await lstat(targetLogPath);
+         targetOccupied = true;
+-      } catch {
++      } catch (err) {
++        if (err?.code !== "ENOENT") throw err;
+       }
+       if (targetOccupied) {
+         throw new Error(`\u76EE\u6807\u5DE5\u4F5C\u533A\u5DF2\u5B58\u5728\u540C\u540D\u4F1A\u8BDD\u5DE5\u4EF6\uFF0C\u62D2\u7EDD\u8986\u76D6: ${targetLogPath}`);
+       }
+-      const persistenceRoot = persistence.root ?? persistence.config?.root;
+-      const backupRoot = persistenceRoot ? join(dirname(resolve(persistenceRoot)), "dsham-move-backup") : join(dirname(sourceSessionDir), ".dsham-move-backup");
++      let targetDirInfo;
++      if (persistenceRoot !== null && isStrictlyInside(persistenceRoot, targetSessionDir)) {
++        targetDirInfo = await assertNoSymlinkChainFromRoot(persistenceRoot, targetSessionDir, true);
++      } else {
++        targetDirInfo = await assertNoSymlink(targetSessionDir, "dir", true);
++        await assertNoSymlink(dirname(targetSessionDir), "dir", true);
++      }
++      const encodeSessionSegment = (text) => text === "." ? "~002E" : text === ".." ? "~002E~002E" : text.replace(/[^A-Za-z0-9._-]/g, (ch) => `~${ch.charCodeAt(0).toString(16).toUpperCase().padStart(4, "0")}`);
++      const expectedSegment = encodeSessionSegment(cleanSessionId);
++      const safeRawSessionName = cleanSessionId !== "." && cleanSessionId !== ".." && !/[\\/]/.test(cleanSessionId);
++      const sourceBase = basename(sourceSessionDir);
++      const targetBase = basename(targetSessionDir);
++      const dedicatedArtifactFile = /^session(?:\.v[1-9][0-9]*)?\.jsonl(?:\.zstd)?$/i.test(basename(sourceLogPath));
++      const dedicatedSessionDir = dedicatedArtifactFile
++        && normalizePath(sourceSessionDir) !== normalizePath(targetSessionDir)
++        && sourceBase === targetBase
++        && (sourceBase === expectedSegment || (safeRawSessionName && sourceBase === cleanSessionId))
++        && (persistenceRoot === null || (isStrictlyInside(persistenceRoot, sourceSessionDir) && isStrictlyInside(persistenceRoot, targetSessionDir)));
++      if (dedicatedSessionDir) {
++        if (targetDirInfo !== null) {
++          throw new Error(`\u76EE\u6807\u4F1A\u8BDD\u76EE\u5F55\u5DF2\u5B58\u5728\uFF0C\u62D2\u7EDD\u8986\u76D6: ${targetSessionDir}`);
++        }
++        await assertNoSymlinkSubtree(sourceSessionDir);
++      }
++      const backupRoot = persistenceRoot !== null ? join(dirname(persistenceRoot), "dsham-move-backup") : join(dirname(sourceSessionDir), ".dsham-move-backup");
++      await assertNoSymlink(dirname(backupRoot), "dir", true);
++      await assertNoSymlink(backupRoot, "dir", true);
+       await mkdir(backupRoot, { recursive: true });
+-      const safeSessionName = encodeURIComponent(cleanSessionId).replace(/%/g, "~");
+-      const backupDir = join(backupRoot, `${safeSessionName}-${process.pid}-${Date.now()}`);
++      const safeSessionName = encodeURIComponent(cleanSessionId).replace(/%/g, "~").slice(0, 64);
++      const backupDir = join(backupRoot, `${safeSessionName}-${randomUUID()}`);
+       const isZstd = sourceLogPath.endsWith(".zstd");
+       const sourceBytes = await readFile(sourceLogPath);
+       const newBytes = rewriteSessionArtifactCwd(sourceBytes, targetPath, isZstd);
+       if (isZstd) {
+-        const f0 = zlib.zstdDecompressSync(newBytes);
+-        const f0Obj = JSON.parse(f0.toString("utf8").split("\n")[0]);
++        const f0Boundary = scanFirstZstdFrame(newBytes);
++        const f0 = zlib.zstdDecompressSync(newBytes.subarray(0, f0Boundary.end));
++        const f0Text = f0.toString("utf8");
++        const f0Nl = f0Text.indexOf("\n");
++        const f0Obj = JSON.parse(f0Nl >= 0 ? f0Text.slice(0, f0Nl) : f0Text);
+         if (f0Obj.id !== cleanSessionId || f0Obj.cwd !== targetPath) {
+           throw new Error("\u8FC1\u79FB\u524D\u6821\u9A8C\u5931\u8D25\uFF1A\u6570\u636E\u6539\u5199\u9A8C\u8BC1\u672A\u901A\u8FC7\u3002");
+         }
+@@ -293,19 +406,46 @@ async function moveSessionToWorkspace(ctx, sessionId, targetWorkspaceId) {
+       const previousInvalidPath = getInvalidSessionState(registry.invalidSessionPaths, cleanSessionId);
+       const wasMissing = registry.missingSessionPaths?.has(cleanSessionId) ?? false;
+       const attemptedSources = [];
+-      let targetAttached = false;
+       let stageFile = null;
+       let sourceDirMoved = false;
++      let sourceFileMoved = false;
++      let backupDirCreated = false;
++      let targetDirCreated = false;
++      let targetFileCreated = false;
++      const backupLogPath = join(backupDir, basename(sourceLogPath));
+       try {
+-        await rename(sourceSessionDir, backupDir);
+-        sourceDirMoved = true;
+-        await mkdir(targetSessionDir, { recursive: true });
+-        stageFile = join(targetSessionDir, `.stage-${process.pid}-${Date.now()}`);
+-        await writeFile(stageFile, newBytes);
+-        await rename(stageFile, targetLogPath);
+-        stageFile = null;
+-        const readbackBytes = await readFile(targetLogPath);
+-        if (readbackBytes.length === 0) throw new Error("\u76EE\u6807\u5199\u5165\u5DE5\u4EF6\u4E3A\u7A7A");
++        if (dedicatedSessionDir) {
++          await moveEntry(sourceSessionDir, backupDir, true);
++          sourceDirMoved = true;
++          await mkdir(dirname(targetSessionDir), { recursive: true });
++          targetDirCreated = true;
++          await cp(backupDir, targetSessionDir, { recursive: true, verbatimSymlinks: true, force: false, errorOnExist: true });
++          stageFile = join(targetSessionDir, `.stage-${randomUUID()}`);
++          await writeFile(stageFile, newBytes, { flag: "wx" });
++          await rename(stageFile, targetLogPath);
++          stageFile = null;
++          const srcLogName = basename(sourceLogPath);
++          const dstLogName = basename(targetLogPath);
++          const sameLogName = process.platform === "win32" || process.platform === "darwin"
++            ? srcLogName.toLowerCase() === dstLogName.toLowerCase()
++            : srcLogName === dstLogName;
++          if (!sameLogName) {
++            await rm(join(targetSessionDir, srcLogName), { force: true });
++          }
++        } else {
++          await mkdir(backupDir, { recursive: true });
++          backupDirCreated = true;
++          await moveEntry(sourceLogPath, backupLogPath, false);
++          sourceFileMoved = true;
++          await mkdir(targetSessionDir, { recursive: true });
++          stageFile = join(targetSessionDir, `.stage-${randomUUID()}`);
++          await writeFile(stageFile, newBytes, { flag: "wx" });
++          await rename(stageFile, targetLogPath);
++          stageFile = null;
++          targetFileCreated = true;
++        }
++        const readbackInfo = await lstat(targetLogPath);
++        if (!readbackInfo.isFile() || readbackInfo.size === 0) throw new Error("\u76EE\u6807\u5199\u5165\u5DE5\u4EF6\u4E3A\u7A7A");
+         const targetHeader = { ...header, cwd: targetPath };
+         registry.sessionPaths?.set(cleanSessionId, targetPath);
+         registry.headers?.set(cleanSessionId, targetHeader);
+@@ -314,25 +454,44 @@ async function moveSessionToWorkspace(ctx, sessionId, targetWorkspaceId) {
+         if (!rawWorkspaceSessionIds(targetWorkspace).includes(cleanSessionId)) {
+           throw new Error("\u76EE\u6807\u5DE5\u4F5C\u533A\u672A\u4FDD\u7559\u4F1A\u8BDD\u5173\u8054\uFF0C\u5DF2\u53D6\u6D88\u79FB\u52A8\u3002");
+         }
+-        targetAttached = true;
+         for (const ws of sourceWorkspaces) {
+           attemptedSources.push(ws);
+           await ws.detachSession(cleanSessionId);
+         }
++        // Upstream 1.8.0 helper: 0.2.x coldSnapshot, 0.3 sessionData.open(read) + cache.write.
+         await refreshMovedSessionCache(ctx, cleanSessionId, targetHeader);
+       } catch (error) {
+         const rollbackErrors = [];
+-        if (stageFile) await rm(stageFile, { force: true }).catch(() => {
+-        });
+-        await rm(targetSessionDir, { recursive: true, force: true }).catch(() => {
+-        });
++        if (stageFile) {
++          await rm(stageFile, { force: true }).catch((cleanupErr) => {
++            if (cleanupErr?.code !== "ENOENT") rollbackErrors.push(cleanupErr);
++          });
++        }
++        if (targetDirCreated) {
++          await rm(targetSessionDir, { recursive: true, force: true }).catch((cleanupErr) => {
++            if (cleanupErr?.code !== "ENOENT") rollbackErrors.push(cleanupErr);
++          });
++        } else if (targetFileCreated) {
++          await rm(targetLogPath, { force: true }).catch((cleanupErr) => {
++            if (cleanupErr?.code !== "ENOENT") rollbackErrors.push(cleanupErr);
++          });
++        }
+         if (sourceDirMoved) {
+           try {
+             await mkdir(dirname(sourceSessionDir), { recursive: true });
+-            await rename(backupDir, sourceSessionDir);
++            await moveEntry(backupDir, sourceSessionDir, true);
++          } catch (restoreErr) {
++            rollbackErrors.push(restoreErr);
++          }
++        } else if (sourceFileMoved) {
++          try {
++            await moveEntry(backupLogPath, sourceLogPath, false);
++            await rm(backupDir, { recursive: true, force: true }).catch(() => {});
+           } catch (restoreErr) {
+             rollbackErrors.push(restoreErr);
+           }
++        } else if (backupDirCreated) {
++          await rm(backupDir, { recursive: true, force: true }).catch(() => {});
+         }
+         if (header) {
+           registry.headers?.set(cleanSessionId, header);
+@@ -353,7 +512,7 @@ async function moveSessionToWorkspace(ctx, sessionId, targetWorkspaceId) {
+             rollbackErrors.push(restoreError);
+           }
+         }
+-        if (!rollbackErrors.length && targetAttached && !targetHadSession && rawWorkspaceSessionIds(targetWorkspace).includes(cleanSessionId)) {
++        if (!rollbackErrors.length && !targetHadSession && rawWorkspaceSessionIds(targetWorkspace).includes(cleanSessionId)) {
+           try {
+             await targetWorkspace.detachSession(cleanSessionId);
+           } catch (restoreError) {
+@@ -365,8 +524,7 @@ async function moveSessionToWorkspace(ctx, sessionId, targetWorkspaceId) {
+         }
+         throw error;
+       }
+-      await rm(backupDir, { recursive: true, force: true }).catch(() => {
+-      });
++      await rm(backupDir, { recursive: true, force: true }).catch(() => {});
+       return {
+         ok: true,
+         moved: true,
+diff --git a/lib/workspace.js b/lib/workspace.js
+index 92269e28b56e6ca97524f3959cc6019546afff79..07ed9d316ce0326e63e8758cc8aa71fb36c7d9dc 100644
+--- a/lib/workspace.js
++++ b/lib/workspace.js
+@@ -971,25 +971,13 @@ var ArchiveWorkspaceRegistry = class extends WorkspaceRegistry {
+     }
+     const sessions = this.ctx.get("sessions");
+     const live = sessions?.get(sessionId);
+-    if (live !== void 0) {
+-      if (live.header !== void 0) {
+-        this.headers?.set(sessionId, live.header);
+-      }
+-      try {
+-        await sessions.flush(live);
+-      } catch (error) {
+-        this.ctx.logger.warn(
+-          `archive-manager: could not flush live session "${sessionId}" before deletion: ${String(error)}`
+-        );
+-      }
+-      try {
+-        const entry = sessions.liveEntryFor(live);
+-        sessions.detachEntered(entry);
+-      } catch (error) {
+-        this.ctx.logger.warn(
+-          `archive-manager: could not detach live session "${sessionId}" before deletion: ${String(error)}`
+-        );
+-      }
++    if (live?.header !== undefined) this.headers?.set(sessionId, live.header);
++    const agent = this.ctx.get("agents")?.get(sessionId);
++    if (agent !== undefined) {
++      await this.ctx.get("agentLoop").disposeAgent(agent);
++    } else if (live !== undefined) {
++      await sessions.flush(live);
++      sessions.detachEntered(sessions.liveEntryFor(live));
+     }
+     const projCache = this.ctx.get("sessionProjectionCache");
+     if (projCache !== void 0) await projCache.requireTable().delete(sessionId);
+@@ -1022,6 +1010,7 @@ var ArchiveWorkspaceRegistry = class extends WorkspaceRegistry {
+     this.headers.delete(sessionId);
+     this.sessionPaths.delete(sessionId);
+     this.invalidSessionPaths.delete(sessionId);
++    missingCacheSources.get(Reflect.get(this, symbols.original) ?? this)?.delete(sessionId);
+   }
+   /** 官方 JSONL 已知布局清理会话专属目录；其他后端只删除定位到的工件。 */
+   async removeTranscriptDirectory(sessionId) {
+@@ -1110,48 +1099,23 @@ var ArchiveWorkspaceRegistry = class extends WorkspaceRegistry {
+       if (entity !== void 0) entity.record = next;
+     }
+   }
+-  /** 尽力而为的级联删除：删除 `sessionId` 的 SUBAGENT 子会话。
+-   * 仅头部标记 `origin: "subagent"` 的会话参与：单凭 `parentSession` 有歧义
+-   *（fork 分支也携带它），而 fork 分支是独立的用户会话，绝不能被级联删除。 */
++  /** Delete subagent descendants before the parent; failures retain the parent transcript. Returns deleted descendant ids. */
+   async deleteDescendants(sessionId, storedHeaders, deferred) {
+     const deletedIds = [];
+-    try {
+-      const descendants = [];
+-      const collected = /* @__PURE__ */ new Set();
+-      const sessions = this.ctx.get("sessions");
+-      if (sessions !== void 0)
+-        for (const session of sessions.list()) {
+-          if (session.header.parentSession === sessionId && session.header.origin === "subagent") {
+-            descendants.push(session.id);
+-            collected.add(session.id);
+-          }
+-        }
+-      for (const header of storedHeaders ?? await this.listStoredHeaders()) {
+-        if (header.parentSession === sessionId && header.origin === "subagent" && !collected.has(header.id)) {
+-          descendants.push(header.id);
+-          collected.add(header.id);
+-        }
+-      }
+-      for (const childId of descendants) {
+-        try {
+-          if (!await this.sessionKnown(childId)) continue;
+-          const result = await this.deleteSessionCore(childId, storedHeaders, deferred);
+-          if (!result.skipped) {
+-            deletedIds.push(childId);
+-            if (result.deletedDescendantIds.length > 0) {
+-              deletedIds.push(...result.deletedDescendantIds);
+-            }
+-          }
+-        } catch (error) {
+-          this.ctx.logger.warn(
+-            `archive-manager: cascade delete of subagent session "${childId}" (child of "${sessionId}") failed: ${String(error)}`
+-          );
+-        }
++    const descendants = new Set();
++    const sessions = this.ctx.get("sessions");
++    if (sessions !== undefined) {
++      for (const session of sessions.list()) {
++        if (session.header.parentSession === sessionId && session.header.origin === "subagent") descendants.add(session.id);
+       }
+-    } catch (error) {
+-      this.ctx.logger.warn(
+-        `archive-manager: descendant enumeration for deleted session "${sessionId}" failed: ${String(error)}`
+-      );
++    }
++    for (const header of storedHeaders ?? await this.listStoredHeaders()) {
++      if (header.parentSession === sessionId && header.origin === "subagent") descendants.add(header.id);
++    }
++    for (const childId of descendants) {
++      if (!await this.sessionKnown(childId)) continue;
++      const result = await this.deleteSessionCore(childId, storedHeaders, deferred);
++      if (!result.skipped) deletedIds.push(childId, ...(result.deletedDescendantIds ?? []));
+     }
+     return deletedIds;
+   }
+@@ -1543,6 +1507,7 @@ var ArchiveWorkspaceRegistry = class extends WorkspaceRegistry {
+           sessionData: this.ctx.get("sessionData"),
+           sessions: this.ctx.get("sessions"),
+           agents: this.ctx.get("agents"),
++          disposeAgent: agent => this.ctx.get("agentLoop").disposeAgent(agent),
+           sessionController: this.ctx.get("sessionController"),
+           workingDirectory: this.ctx.get("workingDirectory"),
+           logger: this.ctx.logger

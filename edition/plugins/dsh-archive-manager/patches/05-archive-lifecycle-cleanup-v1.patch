@@ -1,0 +1,32 @@
+Patch-Id: archive-lifecycle-cleanup-v1
+Package: @michengai/dsh-archive-manager
+Version: 1.8.2
+File: lib/session-lifecycle.js
+Before-SHA256: a2ba05f8097d20d567b5ec04bee4e2c5b1156f4033787b364af3a3262e99b29b
+After-SHA256: f55fcc4be1696950709224482cf9125a624c4c4503a7f7c0d4a3579783479133
+
+Keep the agent/disposed listener's unsubscribe function and call it when the
+plugin's session lifecycle is torn down, so a reloaded plugin does not leave
+the old listener on the host.
+
+diff --git a/lib/session-lifecycle.js b/lib/session-lifecycle.js
+index 9c17e804932d181954f626c3f1463e6f2b3ff71b..25901cec9c0790130960b2990af4a690e001103e 100644
+--- a/lib/session-lifecycle.js
++++ b/lib/session-lifecycle.js
+@@ -59,7 +59,7 @@ function installSessionLifecycle(owner) {
+       if (rawAgents[method] === wrapped) rawAgents[method] = originalMethod;
+     });
+   }
+-  owner.on?.("agent/disposed", (payload) => {
++  const offDisposed = owner.on?.("agent/disposed", (payload) => {
+     const agent = getRaw(payload?.agent);
+     if (agent?.id) {
+       const entry = runtime.handles.get(agent.id);
+@@ -69,6 +69,7 @@ function installSessionLifecycle(owner) {
+     }
+   });
+   return () => {
++    if (typeof offDisposed === "function") offDisposed();
+     for (const entry of runtime.handles.values()) {
+       for (const undo of entry.guards) undo();
+     }

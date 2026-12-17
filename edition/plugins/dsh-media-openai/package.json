@@ -1,0 +1,20 @@
+{
+  "name": "@eduwork/dsh-media-openai",
+  "version": "0.1.0-dev",
+  "description": "Generates images and speech through OpenAI-compatible APIs for the artifact skills.",
+  "type": "module",
+  "main": "lib/index.js",
+  "files": [
+    "lib",
+    "README.md",
+    "LICENSE",
+    "locale",
+    "LICENSE-MIT",
+    "LICENSING.md"
+  ],
+  "license": "MulanPSL-2.0 AND MIT",
+  "private": true,
+  "peerDependencies": {
+    "@deepseek-ai/dsh-tools": ">=0.3.0-rc.2 <0.4.0-0"
+  }
+}

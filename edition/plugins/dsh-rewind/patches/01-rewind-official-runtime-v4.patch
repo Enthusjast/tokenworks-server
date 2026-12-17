@@ -1,0 +1,529 @@
+Patch-Id: rewind-official-runtime-v4
+Package: dsh-rewind-plugin
+Version: 0.28.0
+File: lib/index.js
+Before-SHA256: 58c1e76e85ec4b0dfac92f988824edec0cbc332bb3031d5e7308791d6e6e77c2
+After-SHA256: e18162a504f20016a59758c97a6a797d5250041bb90495ba994174eb7b590e5e
+
+Require recoverable file restoration: keep a copy of each current file before
+a restore replaces or deletes it (<session>/pre-restore/<time>-<nonce>/ with
+an index.jsonl of original paths, last 10 sets kept), and leave the
+conversation untouched when a file could not be restored.
+
+0.23.0 moved execution into RewindEngine.commit (reached through the
+authenticated POST /api/dsh-rewind/v1/commit route), which appends the marker
+before restoring files; 0.28.0 keeps that order (it now reads the log
+asynchronously and resolves the target message id before the marker). Restore
+first and refuse the marker when a file failed, so the selected message stays
+available for retry. Files that were restored before the refusal still refresh
+their observations.
+
+Also keeps the 11-26 restore/prune hardening: exact canonical parent check and
+directory validation (no symlink/sibling/non-dir escape when the parent is
+recreated); no mtime < version.mtimeMs shortcuts, so backdated or same-size
+edits are always byte-checked; all live sessions are protected and
+pruneStale / forgetMissingSessions synchronize with a deferred-eviction
+withLock; the automatic sweep runs at most once a day.
+
+0.28.0 removed the /snapshot-auto-cleanup command (handleSnapshotCleanup,
+clearSession), so the three replacements that passed live session ids into its
+manual run are retired; the automatic sweep is the only pruneStale caller. The
+cleanup-switch fix is retired with 0.28.0 too; tools/upstream/
+patch-rewind-cleanup-runtime.mjs fails the build if upstream brings back the
+writer that dropped "auto-cleanup off".
+
+diff --git a/lib/index.js b/lib/index.js
+index b78f3b0b069535a2b68e96ace808ce75a4de3bec..7722e01c1cfb4bdca1db81564e16cf0c8c23f641 100644
+--- a/lib/index.js
++++ b/lib/index.js
+@@ -264,17 +264,18 @@ async function parentStillMatches(path, recorded) {
+   if (recorded === void 0) return false;
+   const dir = dirname(path);
+   try {
+-    return await realpath(dir) === recorded;
++    const realDir = await realpath(dir);
++    if (realDir !== recorded) return false;
++    return (await stat(realDir)).isDirectory();
+   } catch (error) {
+     if (!isEnoent(error)) return false;
+   }
+   const ancestor = await nearestExistingAncestor(dir);
+   if (ancestor === void 0) return false;
+   try {
+-    const real = await realpath(ancestor);
+-    const inside = relative(real, recorded);
+-    const escapes = inside === ".." || inside.startsWith(`..${sep}`) || isAbsolute2(inside);
+-    return inside !== "" && !escapes;
++    const realAncestor = await realpath(ancestor);
++    if (!(await stat(realAncestor)).isDirectory()) return false;
++    return join(realAncestor, relative(ancestor, dir)) === recorded;
+   } catch {
+     return false;
+   }
+@@ -313,6 +314,9 @@ async function dirSizeAndLastActive(dir) {
+ var SNAPSHOT_DIR_NAME = "rewind-snapshots";
+ var DEFAULT_MAX_FILE_BYTES = 8 * 1024 * 1024;
+ var RETAINED_CHECKPOINTS = 100;
++var PRE_RESTORE_DIR = "pre-restore";
++var PRE_RESTORE_SETS = 10;
++var PRE_RESTORE_SEQ = 0;
+ var SnapshotStore = class {
+   /** Resolved store root (absolute). */
+   root;
+@@ -407,11 +411,14 @@ var SnapshotStore = class {
+       state.lastTime = lastTime;
+       state.current = created.at(-1);
+       state.tracked = new Set(Object.keys(state.current.files));
++      const evictedCount = Math.max(0, state.order.length - RETAINED_CHECKPOINTS);
+       this.trimRetained(state);
+-      try {
+-        warnings.push(...await this.gc(sessionId, state));
+-      } catch (error) {
+-        warnings.push(`checkpoint GC failed: ${messageOf(error)}`);
++      if (evictedCount > 0) {
++        try {
++          warnings.push(...await this.gc(sessionId, state));
++        } catch (error) {
++          warnings.push(`checkpoint GC failed: ${messageOf(error)}`);
++        }
+       }
+       return { warnings };
+     });
+@@ -506,6 +513,7 @@ var SnapshotStore = class {
+       if (plan.noCheckpoint) {
+         return { restored, deleted, skipped, failed, noCheckpoint: true };
+       }
++      const preserveDir = join2(this.sessionDir(sessionId), PRE_RESTORE_DIR, `${new Date().toISOString().replace(/[:.]/g, "-")}-${(++PRE_RESTORE_SEQ).toString(36)}`);
+       for (const action of plan.actions) {
+         if (!await parentStillMatches(action.path, action.parent)) {
+           skipped.push({ path: action.path, reason: "parent" });
+@@ -515,6 +523,12 @@ var SnapshotStore = class {
+           skipped.push({ path: action.path, reason: "unsafe" });
+           continue;
+         }
++        try {
++          await this.preserveCurrent(preserveDir, action.path);
++        } catch (error) {
++          failed.push({ path: action.path, message: `cannot preserve current file before restore: ${messageOf(error)}` });
++          continue;
++        }
+         if (action.action === "delete") {
+           try {
+             await unlink(action.path);
+@@ -531,9 +545,41 @@ var SnapshotStore = class {
+           failed.push({ path: action.path, message: messageOf(error) });
+         }
+       }
++      await this.trimPreserved(sessionId);
+       return { restored, deleted, skipped, failed, noCheckpoint: false };
+     });
+   }
++  /** Keep the current file before a restore replaces or deletes it. */
++  async preserveCurrent(dir, path) {
++    let live;
++    try {
++      live = await lstat2(path);
++    } catch (error) {
++      if (isEnoent(error)) return;
++      throw error;
++    }
++    if (live.isSymbolicLink() || !live.isFile()) {
++      throw new Error("refusing to preserve non-regular target");
++    }
++    await mkdir(dir, { recursive: true });
++    const name2 = `${pathHash(path)}-${safeFileId(basename(path)).slice(-120)}`;
++    const dest = join2(dir, name2);
++    await copyFile(path, dest, constants.COPYFILE_EXCL);
++    const copied = await stat2(dest);
++    if (copied.size !== live.size) {
++      await rm2(dest, { force: true }).catch(() => void 0);
++      throw new Error("current file changed while it was being preserved");
++    }
++    await writeFile(join2(dir, "index.jsonl"), `${JSON.stringify({ path, file: name2, size: live.size })}\n`, { encoding: "utf8", flag: "a" });
++  }
++  /** Keep only the newest pre-restore sets. */
++  async trimPreserved(sessionId) {
++    const root = join2(this.sessionDir(sessionId), PRE_RESTORE_DIR);
++    const names = (await readdir2(root).catch(() => [])).sort();
++    for (const name2 of names.slice(0, Math.max(0, names.length - PRE_RESTORE_SETS))) {
++      await rm2(join2(root, name2), { recursive: true, force: true }).catch(() => void 0);
++    }
++  }
+   /** Read the store format marker, or `null` when absent/unreadable. */
+   async readStoreVersion(sessionId) {
+     try {
+@@ -543,13 +589,42 @@ var SnapshotStore = class {
+       return null;
+     }
+   }
+-  /** Remove idle session directories, keeping the active one. */
++  /** Remove idle session directories, keeping all active sessions and locking in-memory sessions. */
+   async pruneStale(opts) {
+-    const { keepActiveId, dryRun = false } = opts;
++    const { keepActiveId, keepActiveIds, activeSessionIds, dryRun = false } = opts;
+     const maxAgeDays = opts.maxAgeDays;
+     if (!Number.isFinite(maxAgeDays) || maxAgeDays <= 0) {
+       throw new RangeError("pruneStale: maxAgeDays must be a positive finite number");
+     }
++    const staticProtectedDirs = new Set();
++    if (typeof keepActiveId === "string" && keepActiveId !== "") staticProtectedDirs.add(safeSessionId(keepActiveId));
++    if (keepActiveIds !== void 0) {
++      for (const activeId of keepActiveIds) {
++        if (typeof activeId === "string" && activeId !== "") staticProtectedDirs.add(safeSessionId(activeId));
++      }
++    }
++    const isProtectedDir = (dirName) => {
++      if (staticProtectedDirs.has(dirName)) return true;
++      if (typeof activeSessionIds === "function") {
++        try {
++          const liveIds = activeSessionIds();
++          if (liveIds != null && typeof liveIds[Symbol.iterator] === "function") {
++            for (const activeId of liveIds) {
++              if (typeof activeId === "string" && activeId !== "" && safeSessionId(activeId) === dirName) return true;
++            }
++          }
++        } catch {
++        }
++      }
++      return false;
++    };
++    const loadedSessionIdsForDir = (dirName) => {
++      const ids = [];
++      for (const loadedId of this.sessions.keys()) {
++        if (safeSessionId(loadedId) === dirName) ids.push(loadedId);
++      }
++      return ids.sort();
++    };
+     const cutoffMs = Date.now() - maxAgeDays * 864e5;
+     let scanned = 0;
+     let deleted = 0;
+@@ -558,6 +633,61 @@ var SnapshotStore = class {
+     let skippedActive = 0;
+     let remainingBytes = 0;
+     const report = () => ({ scanned, deleted, freedBytes, kept, remainingBytes, skippedActive, dryRun });
++    const withLocksForIds = async (ids, idx, collectedStates, action) => {
++      if (idx >= ids.length) return await action(collectedStates);
++      const id = ids[idx];
++      const ran = await this.withExistingLock(id, async (state) => {
++        collectedStates.push(state);
++        await withLocksForIds(ids, idx + 1, collectedStates, action);
++      });
++      if (!ran) await withLocksForIds(ids, idx + 1, collectedStates, action);
++    };
++    const evaluateAndPruneLocked = async (name2, full, initialIds) => {
++      let currentIds = initialIds;
++      while (currentIds.length > 0) {
++        let rerunIds = null;
++        await withLocksForIds(currentIds, 0, [], async (lockedStates) => {
++          const liveIds = loadedSessionIdsForDir(name2);
++          const idSet = new Set(currentIds);
++          if (liveIds.some((id) => !idSet.has(id))) {
++            rerunIds = liveIds;
++            return;
++          }
++          const lockedSt = await lstat2(full).catch(() => void 0);
++          if (lockedSt === void 0 || lockedSt.isSymbolicLink() || !lockedSt.isDirectory()) return;
++          if (isProtectedDir(name2)) {
++            scanned++;
++            skippedActive++;
++            remainingBytes += (await dirSizeAndLastActive(full)).size;
++            return;
++          }
++          const stats = await dirSizeAndLastActive(full);
++          if (stats.lastActiveMs === 0) {
++            const stillThere = await lstat2(full).catch(() => void 0);
++            if (stillThere === void 0) return;
++            scanned++;
++            kept++;
++            remainingBytes += stats.size;
++            return;
++          }
++          scanned++;
++          if (stats.lastActiveMs < cutoffMs) {
++            await rm2(full, { recursive: true, force: true });
++            for (const state of lockedStates) {
++              this.resetState(state);
++              state.evict = true;
++            }
++            deleted++;
++            freedBytes += stats.size;
++          } else {
++            kept++;
++            remainingBytes += stats.size;
++          }
++        });
++        if (rerunIds === null) return;
++        currentIds = rerunIds;
++      }
++    };
+     let names;
+     try {
+       names = await readdir2(this.root);
+@@ -568,14 +698,41 @@ var SnapshotStore = class {
+     for (const name2 of names) {
+       const full = join2(this.root, name2);
+       const st = await lstat2(full).catch(() => void 0);
+-      if (st === void 0 || !st.isDirectory()) continue;
+-      scanned++;
+-      if (keepActiveId !== void 0 && safeSessionId(keepActiveId) === name2) {
++      if (st === void 0 || st.isSymbolicLink() || !st.isDirectory()) continue;
++      if (isProtectedDir(name2)) {
++        scanned++;
+         skippedActive++;
+         remainingBytes += (await dirSizeAndLastActive(full)).size;
+         continue;
+       }
++      const loadedIds = loadedSessionIdsForDir(name2);
++      if (!dryRun && loadedIds.length > 0) {
++        await evaluateAndPruneLocked(name2, full, loadedIds);
++        continue;
++      }
+       const { size, lastActiveMs } = await dirSizeAndLastActive(full);
++      if (lastActiveMs === 0) {
++        const stillThere = await lstat2(full).catch(() => void 0);
++        if (stillThere === void 0) continue;
++        scanned++;
++        kept++;
++        remainingBytes += size;
++        continue;
++      }
++      if (!dryRun) {
++        if (isProtectedDir(name2)) {
++          scanned++;
++          skippedActive++;
++          remainingBytes += size;
++          continue;
++        }
++        const newlyLoaded = loadedSessionIdsForDir(name2);
++        if (newlyLoaded.length > 0) {
++          await evaluateAndPruneLocked(name2, full, newlyLoaded);
++          continue;
++        }
++      }
++      scanned++;
+       if (lastActiveMs < cutoffMs) {
+         deleted++;
+         freedBytes += size;
+@@ -585,7 +742,7 @@ var SnapshotStore = class {
+         remainingBytes += size;
+       }
+     }
+-    if (!dryRun) await this.forgetMissingSessions();
++    if (!dryRun) await this.forgetMissingSessions(isProtectedDir);
+     return report();
+   }
+   /** Store directories for one session. */
+@@ -668,7 +825,7 @@ var SnapshotStore = class {
+     const versionPath = join2(this.versionsDir(sessionId), previous.blob);
+     const version = await lstat2(versionPath).catch(() => void 0);
+     if (version === void 0 || !version.isFile() || version.size !== previous.size) return false;
+-    if (live.size === previous.size && live.mtimeMs < version.mtimeMs) return true;
++    if (live.size !== previous.size) return false;
+     try {
+       return await sameFileBytes(versionPath, path);
+     } catch {
+@@ -749,10 +906,7 @@ var SnapshotStore = class {
+         skipped.push({ path, reason: "oversized" });
+         continue;
+       }
+-      if (live !== void 0 && live.isFile() && live.size === row.size && live.mtimeMs < version.mtimeMs) {
+-        continue;
+-      }
+-      if (live !== void 0 && live.isFile()) {
++      if (live !== void 0 && live.isFile() && live.size === row.size) {
+         let same;
+         try {
+           same = await sameFileBytes(source, path);
+@@ -971,14 +1125,27 @@ var SnapshotStore = class {
+     state.tracked.clear();
+     state.lastTime = 0;
+   }
++  /** Unload one session's in-memory manifests once its agent is disposed (safe reload on demand). */
++  async unloadSession(sessionId, shouldUnload) {
++    await this.withExistingLock(sessionId, async (state) => {
++      if (typeof shouldUnload === "function" && !shouldUnload()) return;
++      this.resetState(state);
++      state.evict = true;
++    });
++  }
+   /** Drop state for sessions whose directory disappeared out of band. */
+-  async forgetMissingSessions() {
+-    for (const [sessionId, state] of this.sessions) {
+-      const present = await this.exists(this.sessionDir(sessionId)).catch(() => true);
+-      if (!present) {
+-        this.resetState(state);
+-        this.sessions.delete(sessionId);
+-      }
++  async forgetMissingSessions(isProtectedDir) {
++    for (const sessionId of [...this.sessions.keys()]) {
++      if (typeof isProtectedDir === "function" && isProtectedDir(safeSessionId(sessionId))) continue;
++      await this.withExistingLock(sessionId, async (state) => {
++        if (typeof isProtectedDir === "function" && isProtectedDir(safeSessionId(sessionId))) return;
++        if (state.order.length === 0 && state.checkpoints.size === 0) return;
++        const present = await this.exists(this.sessionDir(sessionId)).catch(() => true);
++        if (!present) {
++          this.resetState(state);
++          state.evict = true;
++        }
++      });
+     }
+   }
+   /** Throw the stored unavailable error, if any. */
+@@ -986,12 +1153,40 @@ var SnapshotStore = class {
+     if (!state.loaded) throw new Error("checkpoint store session is not loaded");
+     if (state.unavailable !== void 0) throw state.unavailable;
+   }
+-  /** Run `fn` after every earlier mutation of this session. */
++  /** Run `fn` after every earlier mutation of this session, deferring eviction until no waiters remain. */
+   async withLock(sessionId, fn) {
+     const state = this.stateOf(sessionId);
++    state.pending = (state.pending ?? 0) + 1;
++    state.evict = false;
+     const run = state.lock.then(() => fn(state));
+     state.lock = run.then(() => void 0, () => void 0);
+-    return await run;
++    try {
++      return await run;
++    } finally {
++      state.pending--;
++      if (state.pending === 0 && state.evict === true && !state.loaded && this.sessions.get(sessionId) === state) {
++        this.sessions.delete(sessionId);
++      }
++    }
++  }
++  /** Run `fn` under the per-session lock only if the session is already present in `this.sessions`. */
++  async withExistingLock(sessionId, fn) {
++    const existing = this.sessions.get(sessionId);
++    if (existing === void 0) return false;
++    existing.pending = (existing.pending ?? 0) + 1;
++    const run = existing.lock.then(() => {
++      if (this.sessions.get(sessionId) !== existing) return false;
++      return Promise.resolve(fn(existing)).then(() => true);
++    });
++    existing.lock = run.then(() => void 0, () => void 0);
++    try {
++      return await run;
++    } finally {
++      existing.pending--;
++      if (existing.pending === 0 && existing.evict === true && !existing.loaded && this.sessions.get(sessionId) === existing) {
++        this.sessions.delete(sessionId);
++      }
++    }
+   }
+   stateOf(sessionId) {
+     let state = this.sessions.get(sessionId);
+@@ -1191,6 +1386,15 @@ var RewindEngine = class {
+         const plan = planOf(events, session, input.seq);
+         const messageId = targetMessageIdOf(events, plan.targetSeq);
+         dropPendingSteering(agent);
++        const files = mode === "conversation" ? void 0 : await this.commitFiles(session, messageId);
++        if (files?.applied === true && files.failed.length > 0) {
++          return {
++            ok: false,
++            code: "internal",
++            message: `${files.failed.length} file(s) could not be restored, so the conversation was not rewound: ${files.failed.map((f) => `${f.path} (${f.message})`).join(", ")}`,
++            files
++          };
++        }
+         session.append("user/message", buildMarker(), {
+           surfaceOp: {
+             op: "replace",
+@@ -1201,7 +1405,7 @@ var RewindEngine = class {
+         });
+         const value = {
+           conversation: { rewound: true },
+-          ...mode === "conversation" ? {} : { files: await this.commitFiles(session, messageId) }
++          ...files === void 0 ? {} : { files }
+         };
+         return { ok: true, value };
+       } finally {
+@@ -1292,7 +1496,8 @@ async function runAutoCleanupCheck(deps, sessionId) {
+     }
+     if (!loaded.config.enabled) return;
+     if (isAborted(deps.signal)) return;
+-    await deps.pruner.pruneStale({ keepActiveId: sessionId, maxAgeDays: loaded.config.maxAgeDays });
++    const keepActiveIds = typeof deps.activeSessionIds === "function" ? deps.activeSessionIds() : void 0;
++    await deps.pruner.pruneStale({ keepActiveId: sessionId, ...keepActiveIds === void 0 ? {} : { keepActiveIds, activeSessionIds: deps.activeSessionIds }, maxAgeDays: loaded.config.maxAgeDays });
+   } catch (error) {
+     deps.log(`[dsh-rewind] snapshot auto-cleanup failed: ${error instanceof Error ? error.message : String(error)}`);
+   }
+@@ -1519,6 +1724,7 @@ function createContractHandlers(deps) {
+     }
+     const result = await deps.engine.commit({ agent, seq, headSeq, mode });
+     if (!result.ok) {
++      if (result.files !== void 0) await deps.syncFiles(agent, result.files);
+       if (result.code === "internal") deps.logError(`[dsh-rewind] commit failed: ${result.message}`);
+       return contractFailure(result.code, result.message);
+     }
+@@ -1580,12 +1786,43 @@ async function syncCommittedFiles(ctx, fs, agent, files) {
+     noCheckpoint: false
+   });
+ }
++function collectActiveSessionIds(ctx, currentId) {
++  const ids = new Set();
++  if (typeof currentId === "string" && currentId !== "") ids.add(currentId);
++  try {
++    const sessions = ctx?.get?.("sessions");
++    const listedSessions = typeof sessions?.list === "function" ? sessions.list() : void 0;
++    if (listedSessions != null && typeof listedSessions[Symbol.iterator] === "function") {
++      for (const s of listedSessions) {
++        if (typeof s?.id === "string" && s.id !== "") ids.add(s.id);
++      }
++    }
++  } catch {
++  }
++  try {
++    const agents = ctx?.get?.("agents");
++    const listedAgents = typeof agents?.list === "function" ? agents.list() : void 0;
++    if (listedAgents != null && typeof listedAgents[Symbol.iterator] === "function") {
++      for (const a of listedAgents) {
++        const id = a?.session?.id ?? a?.id;
++        if (typeof id === "string" && id !== "") ids.add(id);
++      }
++    }
++  } catch {
++  }
++  return [...ids];
++}
++const AUTO_CLEANUP_INTERVAL_MS = 24 * 60 * 60 * 1000;
+ async function maybeRunAutoCleanup(ctx, store, sessionId, config, signal, gate) {
+-  if (gate.checked || signal?.aborted === true) return;
++  const now = Date.now();
++  if (gate.running || (gate.lastRunAt !== void 0 && now - gate.lastRunAt < AUTO_CLEANUP_INTERVAL_MS) || signal?.aborted === true) return;
++  gate.running = true;
++  gate.lastRunAt = now;
+   gate.checked = true;
+   try {
+     await runAutoCleanupCheck({
+       pruner: store,
++      activeSessionIds: () => collectActiveSessionIds(ctx, sessionId),
+       readConfig: () => readCleanupPolicy(config),
+       log: (msg) => ctx.logger.warn(msg),
+       ...signal === void 0 ? {} : { signal }
+@@ -1595,6 +1832,8 @@ async function maybeRunAutoCleanup(ctx, store, sessionId, config, signal, gate)
+       ctx.logger.warn(`[dsh-rewind] snapshot auto-cleanup failed: ${error instanceof Error ? error.message : String(error)}`);
+     } catch {
+     }
++  } finally {
++    gate.running = false;
+   }
+ }
+ async function readCleanupPolicy(config) {
+@@ -1640,6 +1879,17 @@ function apply(ctx, config) {
+       ctx.logger.warn(`[dsh-rewind] checkpoint store load failed for ${session.id}: ${error instanceof Error ? error.message : String(error)}`);
+     }
+   }, { global: true });
++  ctx.on("agent/disposed", ({ agent }) => {
++    const session = agent?.session;
++    const id = session?.id;
++    if (typeof id !== "string" || id === "" || isSubagentSession(session)) return;
++    const isStillSafeToUnload = () => {
++      const live = ctx.get?.("agents")?.get?.(id);
++      return live === void 0 || live === agent;
++    };
++    if (!isStillSafeToUnload()) return;
++    void store.unloadSession(id, isStillSafeToUnload).catch(() => void 0);
++  }, { global: true });
+   ctx.on("agent/pre-step", async ({ agent }, next) => {
+     const decision = await next();
+     if (decision.kind !== "enter" || lifecycle.signal.aborted) return decision;

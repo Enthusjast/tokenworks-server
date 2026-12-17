@@ -1,0 +1,25 @@
+{
+  "id": "archive-settings-links-hidden-v1",
+  "package": "@michengai/dsh-archive-manager",
+  "version": "1.8.2",
+  "description": [
+    "The archive manager's settings page links to the author's GitHub project and issue tracker.",
+    "Users of a school deployment report problems to their own service desk, so the two buttons are dropped.",
+    "Retire when the plugin can hide them by configuration.",
+    "lib/client.js is one minified bundle (lines of 46k and 158k characters), so this is a replace list rather than a diff.",
+    "1.8.0 rebuilt the bundle: the JSX runtime binding is now `s` (was `n` up to 1.4.1); 1.8.1 and 1.8.2 ship the same lib/client.js."
+  ],
+  "files": [
+    {
+      "file": "lib/client.js",
+      "beforeSHA256": "cfda6caaf3c289461d40163e1c6de30db6715993dd3658a425afd7ce56d3c6c4",
+      "afterSHA256": "9c22408f73a1c0208a0f2d46a174a617593b72c4919e83320e791099c8790f46",
+      "replace": [
+        {
+          "find": "(0,s.jsxs)(\"div\",{className:\"dsham_settingsLinks\",",
+          "with": "false&&(0,s.jsxs)(\"div\",{className:\"dsham_settingsLinks\","
+        }
+      ]
+    }
+  ]
+}

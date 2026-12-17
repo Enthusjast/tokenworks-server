@@ -1,0 +1,11 @@
+{
+  "name": "tokenworks-client-bundles",
+  "private": true,
+  "description": "Pinned toolchain for the self-built plugin client bundles; see tools/build/build-client-bundles.mjs.",
+  "type": "module",
+  "dependencies": {
+    "@deepseek-ai/dsh-typert-protocol": "0.3.0-rc.2",
+    "esbuild": "0.25.0",
+    "zod": "4.6.6"
+  }
+}

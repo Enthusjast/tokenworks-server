@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Mermaid 图表",
+    "description": "在对话里把 Mermaid 代码块渲染成流程图、时序图等图表，可放大查看。"
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "name": "dsh-rewind-plugin",
+  "version": "0.28.0",
+  "repository": "https://github.com/SiriLee/dsh-rewind",
+  "commit": "1d6a9cad70b8ef2f835df529cd4a4a5335a516e4",
+  "license": "MIT",
+  "tarballSHA256": "124dfe5171df006d4c36d432b2345a091784a17d4194e49ec4bc1699c1619f69",
+  "npm": {
+    "tarball": "https://registry.npmjs.org/dsh-rewind-plugin/-/dsh-rewind-plugin-0.28.0.tgz",
+    "integrity": "sha512-vtfmZyoDFGgnX8rO+4CI+kVU/SsKbRJks44TIVBLEmQkdTtk6QXz9Z2bxF4pTZ9ygpDV2XUtoplkQaGds5TJBw==",
+    "shasum": "347ed93616de06d0b610f73948fc4740f9d70583",
+    "provenance": "https://registry.npmjs.org/-/npm/v1/attestations/dsh-rewind-plugin@0.28.0"
+  },
+  "publicationStatus": "published",
+  "baseline": {
+    "dshVersion": "0.3.0-rc.3",
+    "commit": "181d6850adc0aee018af2e4d66def7f42f23e3be"
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "name": "@chatecnu-work/dsh-tool-browser",
+  "version": "0.1.0-dev",
+  "description": "DSH-native managed browser tool for ChatECNU Work",
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./core": "./lib/core.js",
+    "./search-provider": "./lib/search-provider.js",
+    "./search-auto": "./lib/search-auto.js",
+    "./locale/*": "./locale/*"
+  },
+  "files": [
+    "lib/**/*.js",
+    "README.md",
+    "locale"
+  ],
+  "scripts": {
+    "test": "node --test"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "4.0.2",
+    "@deepseek-ai/dsh-fs": ">=0.3.0-rc.2 <0.4.0-0",
+    "@deepseek-ai/dsh-permission-presets": ">=0.3.0-rc.2 <0.4.0-0",
+    "@deepseek-ai/dsh-tools": ">=0.3.0-rc.2 <0.4.0-0",
+    "@deepseek-ai/dsh-web": ">=0.3.0-rc.2 <0.4.0-0",
+    "@deepseek-ai/dsh-credentials": ">=0.3.0-rc.2 <0.4.0-0",
+    "@deepseek-ai/dsh-launch-environment": ">=0.3.0-rc.2 <0.4.0-0",
+    "@deepseek-ai/dsh-web-search-deepseek": ">=0.3.0-rc.2 <0.4.0-0",
+    "playwright-core": "1.63.0-alpha-2026-08-31",
+    "@deepseek-ai/dsh-browser-use": ">=0.3.0-rc.2 <0.4.0-0"
+  },
+  "license": "MulanPSL-2.0 AND MIT",
+  "private": true,
+  "engines": {
+    "node": ">=24.9",
+    "dsh": ">=0.3.0-rc.2 <0.4.0-0"
+  },
+  "dependencies": {
+    "@eduwork/dsh-artifact-services": "0.3.2"
+  }
+}

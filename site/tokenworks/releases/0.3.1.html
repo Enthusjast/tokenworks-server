@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>词元工坊 0.3.1</title>
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="../icon.png">
+<style>
+:root { color-scheme: light; --bg:#f5f8fd; --panel:#fff; --soft:rgba(30,60,130,.05); --fg:#0b1530; --muted:#4a566e; --faint:#5f6a82; --line:rgba(30,60,130,.12); --line-2:rgba(30,60,130,.22);
+  --link:#1d5fd1; --cyan-text:#0e7490; --nav-bg:rgba(245,248,253,.8); --code-bg:rgba(40,90,200,.08); --tint-fg:#1f3f80; --cyan:#22d3ee; --blue:#3d8bff;
+  --grad-text:linear-gradient(90deg,#0891b2 0%,#2563eb 38%,#6d4fe0 70%,#db2777 100%); --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace; }
+@media (prefers-color-scheme: dark) { :root { color-scheme: dark; --bg:#05070d; --panel:rgba(255,255,255,.035); --soft:rgba(255,255,255,.05); --fg:#eef2ff; --muted:#97a3bd; --faint:#5f6b85; --line:rgba(160,185,255,.12); --line-2:rgba(160,185,255,.22);
+  --link:#7fb4ff; --cyan-text:#22d3ee; --nav-bg:rgba(5,7,13,.7); --code-bg:rgba(120,160,255,.12); --tint-fg:#cfe0ff; --grad-text:linear-gradient(90deg,#22d3ee 0%,#3d8bff 38%,#8b7bff 70%,#ff6fb1 100%); } }
+* { box-sizing: border-box; }
+html { background:var(--bg); }
+body { margin:0; background:var(--bg); color:var(--fg); line-height:1.7; -webkit-font-smoothing:antialiased; font-family:-apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",system-ui,sans-serif; }
+a { color:var(--link); text-decoration:none; } a:hover { text-decoration:underline; }
+.wrap { max-width:820px; margin:0 auto; padding:0 22px; }
+.nav { position:sticky; top:0; z-index:10; background:var(--nav-bg); backdrop-filter:saturate(1.6) blur(18px); -webkit-backdrop-filter:saturate(1.6) blur(18px); border-bottom:1px solid var(--line); }
+.nav .wrap { max-width:1120px; display:flex; align-items:center; gap:22px; height:52px; font-size:14px; }
+.nav .brand { display:flex; align-items:center; gap:9px; color:var(--fg); font-weight:600; font-size:15px; margin-right:auto; }
+.nav .brand img { width:22px; height:22px; }
+.nav a { color:var(--muted); } .nav a:hover { color:var(--fg); text-decoration:none; }
+.nav .get { color:#04121f; background:linear-gradient(90deg,var(--cyan),var(--blue)); padding:5px 16px; border-radius:99px; font-weight:600; }
+.nav .get:hover { color:#04121f; }
+main { padding-bottom:20px; }
+.kicker { margin:48px 0 0; font-family:var(--mono); font-size:13px; letter-spacing:.16em; color:var(--cyan-text); }
+h1 { font-size:36px; line-height:1.2; margin:10px 0 6px; letter-spacing:-.005em; }
+h1 .grad { background:var(--grad-text); -webkit-background-clip:text; background-clip:text; color:transparent; }
+h2 { font-size:22px; margin:36px 0 8px; padding-bottom:8px; border-bottom:1px solid var(--line); } h3 { font-size:17px; margin:24px 0 6px; }
+p, li { color:var(--muted); } strong { color:var(--fg); }
+ul, ol { padding-left:22px; } li { margin:6px 0; } li.sub { margin-left:22px; list-style:circle; }
+code { font-family:var(--mono); font-size:.88em; background:var(--code-bg); border:1px solid var(--line); padding:1px 6px; border-radius:6px; color:var(--tint-fg); word-break:break-all; }
+blockquote { margin:14px 0; padding:12px 18px; border:1px solid var(--line-2); border-left:3px solid var(--cyan-text); background:var(--panel); border-radius:12px; color:var(--muted); }
+.table { overflow-x:auto; } table { border-collapse:collapse; width:100%; font-size:14px; margin:12px 0; } th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; color:var(--muted); } th { background:var(--soft); color:var(--fg); }
+.list { list-style:none; padding:0; margin:24px 0 0; border-top:1px solid var(--line); }
+.list li { margin:0; padding:14px 4px; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; gap:16px; }
+.list a { font-weight:600; } .list span { color:var(--faint); font-family:var(--mono); font-size:13px; white-space:nowrap; }
+footer { margin:64px 0 0; padding:24px 0 40px; border-top:1px solid var(--line); color:var(--faint); font-size:14px; }
+@media (max-width:760px) { .wrap { padding:0 16px; } .nav .wrap { gap:16px; } .nav .hide-s { display:none; } h1 { font-size:27px; } .kicker { margin-top:32px; } }
+</style>
+</head>
+<body>
+<nav class="nav"><div class="wrap"><a class="brand" href="../"><img src="../icon.png" alt="">词元工坊</a><a class="hide-s" href="./">全部更新说明</a><a href="../guide/">使用教程</a><a class="get" href="../#downloads">下载</a></div></nav>
+<main class="wrap">
+<div class="kicker">RELEASE NOTES · 更新说明</div>
+<h1>词元工坊 0.3.1</h1>
+<p>2026-12-13 发布，标签 <code>v0.3.1</code>。这一版把底座从 DeepSeek Harness 0.2.2-rc.5 换到 0.3.0-rc.1，原计划的 0.2.208 的修复也都合在这一版里，所以版本号从 0.2.207 直接到 0.3.1。会话不用迁移；只支持 0.2 的自装插件会被停用，手机远程要同时更新手机 App。新增新邮件提醒、模型拥塞状态和桌宠换形象，修了一批报错提示、Windows 工作区和更新相关的问题，另有多项安全加固。Electron 44.11.5 不变，随包 Node.js 升到 24.24.0。</p>
+<h2 id="升级方式">升级方式</h2>
+<ul>
+<li><strong>0.2.201 到 0.2.207 的用户</strong>：在应用内更新即可。</li>
+<li class="sub"><strong>Mac 用户更新前请先停掉正在跑的长任务</strong>，否则可能报「任务检查超时」（这一步由 0.2.207 的更新程序执行，0.3.1 修不了）。</li>
+<li class="sub">升级后如果再装回 0.2.207，0.3.1 里新建的侧栏对话等会话会暂时看不到，再升回 0.3.1 就会出现；0.2.207 会一直提示更新。</li>
+<li><strong>0.2.109 的用户</strong>：按应用内的迁移提示或从下载页安装，需要完整安装一次，首次启动会自动导入旧会话，自己添加的模型服务也会补回（Key 要重新填）。更早的版本请先更新到 0.2.109。</li>
+<li><strong>用手机远程的用户</strong>：手机 App 也要更新到新版（通道协议第 2 版），旧版 App 连接时会提示需要更新。</li>
+<li><strong>Windows 用户</strong>：桌面、文档、用户主目录等系统文件夹不能再直接作为工作区，请在里面新建一个子文件夹使用；会话原来的文件夹被删掉后，会改在用户主目录下的「词元工坊」文件夹里继续。</li>
+</ul>
+<h2 id="新增">新增</h2>
+<ul>
+<li><strong>桌面宠物可以在弹窗里挑形象、点开插件提醒</strong>：「设置 → 桌面宠物」改成一行「当前形象」加「更换形象」按钮，弹窗里能预览每个形象的各个动作再选；桌宠旁的插件提醒气泡可以点击，直接打开对应的提醒，两行文字也不再被裁掉。</li>
+<li><strong>邮件助手可以提醒新邮件</strong>：「设置 → 邮件助手」新增「新邮件提醒」开关，默认关闭；打开后每 2 分钟只读检查一次收件箱，有新邮件时提醒你，应用在后台时用系统通知，不会标记已读。需要先允许 Agent 读取邮件，只对学校邮箱、登录学校账号时生效。只提醒进了「收件箱」的邮件，被学校邮箱分到垃圾邮件等文件夹的不提醒。</li>
+<li><strong>模型菜单显示学校模型的拥塞状态</strong>：大模型公共服务平台首页检测为「拥塞」的学校模型，在对话框的模型菜单里会多一行提示，可以先换其他模型；「设置 → 模型」的每张卡片上显示平台状态（正常 / 拥塞）和检测时间。状态由学校服务器每分钟从平台取一次，取不到时不显示，不影响选模型。</li>
+</ul>
+<h2 id="变化">变化</h2>
+<ul>
+<li><strong>底座换到 DeepSeek Harness 0.3.0-rc.1</strong>：会话不用迁移，原有会话照常打开；升级后有几处变化需要知道。</li>
+<li class="sub">自己安装的插件如果只支持 0.2，会被停用并列出，不影响新建会话；可在插件页更新或重装支持 0.3 的版本。</li>
+<li class="sub">模型在对话里用 <code>cd</code> 改过目录的旧会话，继续时回到会话最初的项目文件夹。</li>
+<li class="sub">0.3.1 里新建的侧栏对话等会话，退回 0.2.20x 后看不到；再升回 0.3.1 就会出现，内容不受影响。</li>
+<li><strong>归档管理升级到 1.8.1</strong>：支持新版底座；设置里的「归档会话」新增「未关联目录的残留会话」诊断与清理（只清软件数据目录里的会话记录，不动项目文件夹）；侧栏搜索会补充检索正文；撤回消息产生的替代会话也纳入归档与缓存管理；删除当前打开的会话后主界面自动回到新建页。</li>
+<li><strong><code>/btw</code> 旁问升级到 1.4.7</strong>：适配新版 DSH 内核；主任务还在执行时发起旁问，旁问能看到当前这一步在做什么，并只把它当参考、不会去执行。旁问仍只能用文字回答，不能调用任何工具，也不会把内容发回主会话。</li>
+<li><strong>不带新版内核里连外网或依赖 DeepSeek 账号的几项官方功能</strong>：官方远程配置、导入 DeepSeek 对话、对话里的官方插件推荐、从厂商 GitHub 下载 CLI 技能、连接器及其账号授权（飞书、钉钉、企业微信、腾讯会议等）、官方的网页远程连接与设备配对，都没有打开；对话末尾「为你创建界面插件」的卡片也不出现。实验性的语音输入只用本机识别，不会把录音发到 DeepSeek 云端。手机远程照常使用词元工坊自己的配对。</li>
+<li><strong>本地记忆升级到 0.2.3</strong>：「设置 → 记忆」里的管理弹窗、按钮、输入框和开关改用与应用其他页面一致的官方控件；记忆的保存、检索和删除方式不变。</li>
+<li><strong>糯籽的动作换成作者的新版素材</strong>：待机、思考、工作、等待、挥手、跳跃都改为更完整的 8 帧，节奏照作者的设定；跳跃时会随动作离地；往左拖或贴在屏幕右边时用朝左的原画，围巾上的「USTC」不再是反字；张望改为慢慢转头再转回来。</li>
+<li><strong>手机远程审批</strong>：需要越出沙箱的操作（例如联网、访问工作区以外的文件）现在可以在手机上用面容 ID 或指纹允许，手机会明确提示这项操作越出沙箱；完全权限运行的会话、改动设置或权限的操作、含看不见字符的内容仍只能在电脑上允许，手机上会写明是哪一种原因。电脑上发起、跑了 2 分钟以上的任务结束时，也会提醒手机（需要手机上打开「任务结束时提醒我」）。</li>
+<li><strong>校园插件适配新版内核</strong>：微信设置页、手机远程的模型列表、知识工作室打开文件和 Office 导出、AI 出图与朗读、Mermaid 图、使用教程等随新版 DSH 内核调整了接口用法，用法不变。从 0.2.109 导入的会话会在导入时自动打开一次，侧栏里直接显示标题。</li>
+<li><strong>对话回退插件升级到 0.28.0</strong>（随新内核）：消息上的「回退」按钮移到消息下方的操作按钮一排；输入框里的 <code>/rewind</code>、<code>/undo</code> 现在先选要回退到哪条消息，再选只回退对话还是连文件一起还原。用补丁方式改的文件现在也能还原。文件还原失败时对话仍不回退，可以直接重试。</li>
+<li><strong>发给学校大模型公共服务平台的请求重新标明词元工坊版本</strong>：0.2.201 换底座后，模型请求的 User-Agent 只剩官方的 <code>deepseek-harness/0.2.2-rc.5 (…) dsh-profile/desktop</code>，平台分不出是词元工坊哪个版本。现在和 0.2.109 一样以 <code>TokenWorks/&lt;版本&gt;</code> 开头，官方部分原样保留在后面；请求内容、会话 ID 和其他请求头不变。</li>
+</ul>
+<h2 id="修复">修复</h2>
+<ul>
+<li><strong>学校模型额度用完时，只显示一串英文 <code>Budget has been exceeded! … Max budget: 30.0</code>，还出现「提交给学校排查」按钮</strong>：学校网关额度用完的报错有两种写法，客户端只认得按时段的那种（<code>ExceededBudget: Key over 3h budget</code>）。现在两种都会在前面补上「学校模型额度已用完，请等额度恢复后再试；点左下角账户可查看剩余用量和恢复时间」，也不再显示「提交给学校排查」按钮。</li>
+<li><strong>取模型配置超时时提示「请求失败：23」</strong>：23 是超时异常自带的数字编号，用户看不懂。现在显示「学校模型配置暂时取不到（请求超时）」。</li>
+<li><strong>学校模型平台报错时只有一串英文，看不出该怎么办</strong>：平台按状态码报的错（请求无效、凭据失效、无权使用该模型、没有可用节点、内容太大、额度不足、请求太频繁、平台出错）现在都会在原文前补一句中文说明和下一步做法，例如「请求太频繁了（429），学校模型每个账号每分钟最多 20 次请求。大约 20:40 恢复，请等一分钟左右再继续」。凭据失效（401）和无权使用（403）不再显示误导人的「API 密钥无效」；凭据失效时会自动重新获取一次配置。原因明确的几种（401、403、内容太大、额度不足、请求太频繁）不再显示「提交给学校排查」按钮。</li>
+<li><strong>新手引导「技能」一步还是旧说明</strong>：侧栏入口调整后这一步应介绍插件、技能、MCP 与自动化任务，但随包的引导界面没有重新生成，一直显示旧的「技能与插件」文字。现在与教程源码一致。</li>
+<li><strong>Mac 上 shell 配置里有 <code>NODE_OPTIONS=--openssl-legacy-provider</code> 时，词元工坊一打开就崩溃（<code>dsh desktop host exited with 9</code>）</strong>：启动时会读取登录 shell 的环境变量交给后台进程，而 Electron 不接受这个参数（<code>--openssl-shared-config</code>、<code>--secure-heap</code> 同理）。现在启动后台进程前会去掉这几个参数，其余参数原样保留；对话里运行的命令也拿不到这几个参数，老项目需要时可以在命令前临时加上。</li>
+<li><strong>从 0.2.109 及更早版本升级后，自己在「设置 → 模型」添加的模型（个人 API、中转站等）全没了</strong>：0.2.201 换底座时自动导入只带了会话和附件，旧版的模型服务配置没有带过来；旧数据目录一直原样保留，配置还在。现在升级后首次启动会自动把旧版的自定义模型服务补回「设置 → 模型」，新版里已经重新添加过的同名服务不动，学校模型不受影响。旧版的 API Key 存在系统凭据库里，无法迁移，恢复后请在「设置 → 模型」里重新填写 Key。</li>
+<li><strong>文献助手读不出部分 arXiv 论文的源码</strong>：一些老论文的源码是单个压缩的 TeX 文件而不是压缩包，以前取不到正文；现在能直接识别。源码包为空、损坏或只有 PDF 时，改为自动退到 HTML 或 PDF 版本，不再返回空白的「成功」结果。</li>
+<li><strong>较长的对话换模型失败，提示让人「换一个模型」却怎么也换不过去</strong>：对话较长时，继续对话或切换模型前要先用对话原来的模型整理上下文。原来的模型如果已经没有使用权限（403），留在原模型和换模型都会失败。现在会直接说明这个对话无法继续，请新开一个对话。</li>
+<li><strong>学校下线或改名某个模型后，还在用它的旧对话一发送就报英文错误 <code>pi-ai provider &quot;ustc-llm&quot; has no configured model …</code></strong>：现在会提示「这个对话用的模型已经下线或改了名字，不在你现在可用的模型里」，请在输入框下方换一个模型再发送；对话较长、换模型后仍失败时请新开一个对话。</li>
+<li><strong>启动慢时弹出「正在准备学校登录」配置页</strong>：系统弹授权框、杀毒软件扫描新装的文件时启动会慢一些，原来 1.5 秒后就整页显示校园配置，带通道切换和导入配置等按钮。现在只显示转圈和「正在启动…」；配置确实缺失、校验失败、需要重启，或等满 30 秒仍没就绪时，才显示配置页。启动时也不再把刚加载好的学校模型配置撤下重拉，开机后马上发消息不会再看到「正在获取学校模型配置」。</li>
+<li><strong>点「安装并重启」后报 <code>desktop update: task inspection timed out</code>，应用内更新装不上</strong>：安装前要等已经在处理的请求全部结束，而有的插件会一直开着一个事件订阅请求（例如 <code>qoder-subscription</code> 的 <code>sessionTierEvents</code>），等满 10 秒就报错，只要插件还开着就每次都失败（这时退出应用，已下载好的更新会自动装上）。现在最多等 8 秒，还没结束的长连接不再等，日志里记下是哪个接口；正在运行的对话和后台任务仍会照常提示。更新失败的原因也分得更细，安装前检查超时等情况不再统统记成「其他」，便于排查。</li>
+<li><strong>学校模型平台暂时连不上时，用量面板报错或一直显示加载失败</strong>：现在显示「用量查询暂不可用，稍后再试」（平台繁忙时显示「用量查询繁忙，稍后再试」），上次查到的用量照常显示，并按服务端建议的间隔自动重试；额度重置的状态查询也一样。</li>
+<li><strong>Windows 上会话原来的文件夹被删掉后，改在主目录下的「词元工坊」文件夹里继续</strong>：原来会退到用户主目录，而 Windows 沙箱不允许把主目录直接当工作区（会给它加上一直保留的低完整性标签），之后这个会话的每条命令都被拒，只看到报错。现在 Windows 上退到用户主目录下的「词元工坊」子文件夹，不存在就自动建好，和选择工作区时提示新建的是同一个文件夹；Mac 和 Linux 仍然退到主目录。</li>
+<li><strong>Windows：把桌面直接选作工作区后，桌面快捷方式成批变成白色空白图标</strong>：Windows 沙箱会给工作区加上一直保留的可继承低完整性标签，桌面因此连同上面的快捷方式都被当成来自 Internet 的文件，从桌面启动的程序也以低权限运行。现在桌面、文档、下载、图片、音乐、视频、用户主目录、OneDrive 和磁盘根目录（以及包含它们的上级文件夹）不能直接作为工作区：选择文件夹时会提示在里面新建「词元工坊」子文件夹使用，已有的这类工作区运行命令时会被拦下并说明原因，文件夹不会再被修改。已经变白的桌面需要手动恢复一次：在命令提示符里运行 <code>icacls &quot;%USERPROFILE%\Desktop&quot; /setintegritylevel M</code> 和 <code>icacls &quot;%USERPROFILE%\Desktop&quot; /remove:d *S-1-1-0</code>。这不只是图标问题：0.2.201 到 0.2.207 期间被打上这种标签的桌面、文档等文件夹，任何低完整性进程（例如浏览器沙箱里的程序）都能往里写文件，比如放一个伪装的快捷方式；词元工坊不会自动恢复，曾把这些文件夹直接选作工作区的，请对相应文件夹（把命令里的 <code>Desktop</code> 换成 <code>Documents</code> 等）照上面的 <code>icacls</code> 办法恢复。</li>
+</ul>
+<h2 id="安全">安全</h2>
+<ul>
+<li><strong>没有登录学校账号时，邮件助手不再能读信、发信</strong>：前一个人退出登录后，后一个人不登录、直接选「使用个人模型」时，前一个人的邮箱授权码还留在本机，读信默认开启，智能体可以读前一个人的邮箱。现在没有用统一身份认证登录时，邮件助手的五个工具一律拒绝，提示先登录。</li>
+<li><strong>读过邮件或网页之后，用文献工具打开任意网址也要先确认</strong>：文献全文工具接受任意网址并直接请求，原来不在「读过外部内容后打开自拼网址要确认」的范围里，可以借它把邮件或文件内容拼进网址发出去。现在它和网页抓取、浏览器打开网址一样询问；按标题、DOI、arXiv 编号查论文不受影响。另外：应用重启后继续原来的对话、或子智能体读过网页再转述回来，也按读过外部内容处理；只有你确实点过允许的网站才会在本对话里不再询问。</li>
+<li class="sub">文献 PDF 抽取设了页数上限（2000 页），取够正文长度就停，取消任务时在页与页之间停下，超大的 PDF 不再长时间卡住界面。</li>
+<li><strong>插件不再能带进新版官方包、悄悄撤掉词元工坊的安全补丁</strong>：词元工坊给随包的一部分官方包打了补丁，例如网关会话密钥只放在内存里、终端围栏、不能把桌面等系统文件夹直接作为工作区，以及安装插件时的检查本身。原来只拦比随包版本旧的官方包；插件目录里出现同名的同版或新版官方包时，会先于随包版本加载，这些补丁随之失效，安装一个依赖官方包的插件就可能触发。现在，对打过补丁的官方包，安装时不论哪个版本都拒绝；启动时，插件目录里已有的这类副本不论版本都挪到插件目录下的 <code>.tokenworks-outdated-packages</code>（不删除），改用随包版本。其他官方包照旧，只拦比随包版本旧的。</li>
+<li class="sub">Windows 选工作区时，网络共享的根目录（<code>\\服务器\共享</code>）和末尾多带了分隔符的磁盘根目录（如 <code>C:\\</code>）也按磁盘根目录拦下。</li>
+<li><strong>手机远程的几处加固</strong>：手机每批准一次越出沙箱的操作，电脑上都会弹一条系统通知，写明是哪台手机、什么工具；「设置 → 远程控制」每台手机的「最近操作」里，这类批准会标成「⚠ 越出沙箱」并带工具名。审批的标题和理由里看不见的字符在手机上也会显示成 ⟦U+…⟧。判断操作是否改动词元工坊自己的设置时，能认出 <code>~</code>、<code>$HOME</code>、<code>%APPDATA%</code> 等写法和带空格、大小写不同的路径。手机名里带换行符、零宽空格、方向控制符等看不见的字符时，电脑不再接受它的接入请求，确认框里也不会显示出这些字符（组合表情用的零宽连接符不受影响）。电脑上跑得久的任务结束时提醒手机，不再因为上一轮的记录没清掉而误报。安装、启用、停用或移除插件的申请只能在电脑上允许，手机上只能拒绝。</li>
+<li><strong>软件更新更难被悄悄卡住或冒用</strong>：正式版的更新清单读不到（404）时，原来当作「已是最新」，有人只要让清单地址返回 404 就能让所有人一直停在旧版；现在会提示检查更新失败。每夜构建版只在这台电脑从未收到过该通道的版本时，才把 404 当作还没有发布。Windows 安装包的发布者校验同时要求签名证书写明用途、且用途里有代码签名，同一根证书下发给网站、文档等其他用途或没写用途的证书签的文件不再被接受。</li>
+<li><strong>在「插件」页直接启用微信，不再绕过切换确认</strong>：原来在侧边栏「插件」页打开微信插件，会直接把远程控制改成微信并关掉手机远程，不经过「切回微信」的确认。现在这样操作会关掉手机远程、把微信停回去，「远程控制」和「微信控制」页顶部提示「微信在「插件」页被启用」；要用微信，在「设置 → 微信控制」里点「启用微信远程」，确认后切换。</li>
+<li><strong>Mermaid 图表库 12.2.0 → 12.4.1</strong>：内嵌的 HTML 清理库 DOMPurify 从 3.4.12 升到 3.4.17，已知问题从 7 条减到 2 条（剩下两条在 Mermaid 不使用的模式下）；同时修了容器嵌套自身时图表卡死的问题。</li>
+<li><strong>手机接入时的 6 位核对码改为每次由电脑新取一个随机数参与计算</strong>：之前能看到握手数据的人可以预先算出机主手机上的码，再用另一台手机凑出同样的码。现在电脑在验证完接入请求之后才取随机数，经加密通道发给手机，码事先无法算出。手机在电脑弹出确认后自己断开，也和点「拒绝」、超时一样计入连续 3 次，3 次之后 1 小时内不再接受新手机。通道协议升为第 2 版，旧版手机 App 连这台电脑时会提示需要更新。</li>
+<li><strong>手机远程的加密通道换到修了安全问题的版本</strong>：通道库用的 Noise 实现 snow 0.9.6 → 0.9.7，修正握手出错后加密状态没有退回原样的问题（RUSTSEC-2026-0626）。</li>
+<li><strong>随包组件换到修了安全问题的版本</strong>：内置浏览器 Chrome for Testing 158.0.8127.88 → 159.0.8154.59（含多条严重级修复）；随包 Node.js 24.22.3 → 24.24.0（TLS、http2、加密模块的高危修复）；随包 Python 的 lxml 6.1.3 → 6.2.1、pypdf 7.2.0 → 7.3.1（打开构造的文档可能内存破坏或耗尽内存）；pnpm 11.28.13 → 11.29.1；知识工坊的 cross-spawn 7.0.6 → 7.1.1（Windows 下的命令注入）、ws 升到 8.23.1、terser 升到 5.51.3（视频环境模板一并更新）；文献插件的 tar 7.5.22 → 8.1.7（7.x 的 22 条公告要 8.0 才修），并拒绝压了两层的论文源码包，避免绕过解压大小上限。</li>
+</ul>
+<h2 id="其他">其他</h2>
+<ul>
+<li><strong>使用教程：手机版 Android 改为「内部测试中」</strong>：安装包只在内测群里发放，需要 Android 8.0 及以上；这一版还没有推送提醒。</li>
+<li><strong>Mac 从 0.2.207 更新前，请先停掉正在跑的长任务</strong>：否则更新时可能报「任务检查超时」。这一步由 0.2.207 自带的更新程序执行，0.3.1 修不了；先停掉任务或等它跑完再更新即可。</li>
+</ul>
+</main>
+<footer><div class="wrap">下载最新版：<a href="../#downloads">tokenworks.ustc.edu.cn</a>。已安装的用户在应用内更新即可。</div></footer>
+</body>
+</html>

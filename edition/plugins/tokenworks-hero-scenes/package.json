@@ -1,0 +1,29 @@
+{
+  "name": "@ustc/tokenworks-hero-scenes",
+  "version": "0.0.0-dev",
+  "description": "Random USTC scenes behind the New Session home (Hefei Light Source, cherry blossoms, Micius, Jiuzhang, Hanhai Nebula), replacing the official whale.",
+  "private": true,
+  "type": "module",
+  "main": "lib/index.js",
+  "license": "MIT",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js",
+    "./locale/*": "./locale/*",
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "peerDependencies": {
+    "react": "^18.2.0 || ^19.3.1"
+  },
+  "dsh": {
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-conversation"
+      ]
+    }
+  }
+}

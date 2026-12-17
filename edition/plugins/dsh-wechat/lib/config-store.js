@@ -1,0 +1,232 @@
+/**
+ * Editable WeChat configuration, persisted under the selected profile's WeChat directory.
+ *
+ * Merge order (later wins): built-in defaults ← composition `config:` block
+ * ← config.json (edited from the Settings page).
+ */
+import fs from "node:fs";
+import path from "node:path";
+import { isWeixinGatewayUrl } from "./weixin/gateway-url.js";
+import { LEGACY_SURFACE_PROMPTS, normalizeWorkStepsConfig, WORK_STEPS_MODES, } from "./config.js";
+import { ensurePrivateDir, writePrivateFile } from "./utils/secure-fs.js";
+export const EDITABLE_KEYS = [
+    "baseUrl",
+    "cdnBaseUrl",
+    "botType",
+    "cwd",
+    "textChunkLimit",
+    "crossSessionNotify",
+    "notifyTaskEvents",
+    "notifyTaskFullReply",
+    "workSteps",
+    "finalOnlyIdleMs",
+    "finalOnlyCeilingMs",
+    "surfacePromptEnabled",
+    "surfacePrompt",
+    "sendWechatRateLimitPerMinute",
+    "allowedUsers",
+    "allowRemotePermissionEscalation",
+    "allowAnyFilePath",
+    "maxOutgoingFileBytes",
+    "mergeEnabled",
+    "mergeSilenceMs",
+    "mergeMaxMsgs",
+    "mergeSuffixTokens",
+    "mergeForcedReleaseMs",
+    "mediaMergeEnabled",
+    "mediaHoldMs",
+    "mediaAtRefEnabled",
+    "statusMode",
+];
+/** Boolean config keys: a non-boolean from a hand-edited file would be truthy-by-accident. */
+const BOOLEAN_KEYS = new Set([
+    "surfacePromptEnabled",
+    "crossSessionNotify",
+    "notifyTaskEvents",
+    "notifyTaskFullReply",
+    "allowRemotePermissionEscalation",
+    "allowAnyFilePath",
+    "mergeEnabled",
+    "mergeSuffixTokens",
+    "mediaMergeEnabled",
+    "mediaAtRefEnabled",
+]);
+/**
+ * Positive-number config keys. The guard rejects anything that cannot
+ * describe the value at all (non-numeric, non-finite, ≤ 0) so a malformed
+ * file cannot silently disable a bound or a timeout.
+ */
+const POSITIVE_NUMBER_KEYS = new Set([
+    "textChunkLimit",
+    "finalOnlyIdleMs",
+    "finalOnlyCeilingMs",
+    "maxOutgoingFileBytes",
+    "mergeMaxMsgs",
+    "mergeForcedReleaseMs",
+    "mediaHoldMs",
+]);
+/**
+ * Non-negative number keys: `0` is meaningful and must survive the guard.
+ * For `mergeSilenceMs` it means "no merge window" — dispatch immediately,
+ * which is also the escape hatch tests and `merge-averse` installs use.
+ */
+const NON_NEGATIVE_NUMBER_KEYS = new Set(["mergeSilenceMs"]);
+/**
+ * Enum-valued config keys and the exact spellings each accepts.
+ *
+ * Not a boolean: `statusMode` has two meaningful values today and a third
+ * ("stats-only"?) is the obvious next request, while a boolean guard would let
+ * a hand-edited `"no"` (truthy!) through and silently mean `"full"`. A value
+ * outside this set is dropped, so the built-in default applies.
+ */
+const ENUM_KEYS = new Map([
+    ["statusMode", new Set(["brief", "full"])],
+    ["workSteps", new Set(WORK_STEPS_MODES)],
+]);
+export class ConfigStore {
+    filePath;
+    overrides = {};
+    constructor(storageDir) {
+        this.filePath = path.join(storageDir, "config.json");
+        this.overrides = this.load();
+    }
+    load() {
+        try {
+            if (fs.existsSync(this.filePath)) {
+                const parsed = JSON.parse(fs.readFileSync(this.filePath, "utf-8"));
+                if (parsed && typeof parsed === "object") {
+                    // One-time migration of the removed silent/finalOnly switches. A
+                    // valid workSteps wins; otherwise finalOnly=true means minimal,
+                    // silent=true means concise, and silent=false means standard (this fork
+                    // defaulted silent on, so a lone finalOnly=false keeps the concise default).
+                    // The old keys are deleted so they cannot be round-tripped forever.
+                    normalizeWorkStepsConfig(parsed);
+                    // A stored prompt equal to a superseded built-in default was never
+                    // edited by the user: drop it so the current default applies.
+                    if (typeof parsed.surfacePrompt === "string"
+                        && LEGACY_SURFACE_PROMPTS.includes(parsed.surfacePrompt)) {
+                        delete parsed.surfacePrompt;
+                    }
+                    // Keys this version no longer knows are dropped rather than
+                    // round-tripped forever. A switch that a later version removes would
+                    // otherwise keep advertising itself in the only file a user can read
+                    // the effective configuration from, and a future re-add would
+                    // silently resurrect a stale value.
+                    for (const key of Object.keys(parsed)) {
+                        if (!EDITABLE_KEYS.includes(key)) {
+                            delete parsed[key];
+                        }
+                    }
+                    // A hand-edited `config.json` bypasses `update()`'s guards, and the
+                    // inbound allowlist is compared against every message: keeping a
+                    // non-string member would make the list look non-empty (so the
+                    // first-user fallback is off) while never matching anyone.
+                    if (parsed.allowedUsers !== undefined) {
+                        if (Array.isArray(parsed.allowedUsers)) {
+                            parsed.allowedUsers = parsed.allowedUsers.filter((id) => typeof id === "string");
+                        }
+                        else {
+                            delete parsed.allowedUsers;
+                        }
+                    }
+                    // Same reasoning for the typed switches this version added: a
+                    // hand-edited `mergeEnabled: "no"` is a truthy string, and a
+                    // `maxOutgoingFileBytes: "20"` would compare every file as too big.
+                    // A malformed value is dropped, so the built-in default applies.
+                    for (const key of Object.keys(parsed)) {
+                        const value = parsed[key];
+                        if (value === undefined)
+                            continue;
+                        const allowed = ENUM_KEYS.get(key);
+                        if (allowed) {
+                            // A hand-edited `statusMode: "verbose"` would otherwise reach
+                            // `/status` as an unknown mode and be treated as "not brief",
+                            // i.e. silently full.
+                            if (typeof value !== "string" || !allowed.has(value)) {
+                                delete parsed[key];
+                            }
+                        }
+                        else if ((key === "baseUrl" || key === "cdnBaseUrl") && !isWeixinGatewayUrl(value)) {
+                            // TokenWorks: a hand-edited address elsewhere is dropped, so the built-in gateway applies.
+                            delete parsed[key];
+                        }
+                        else if (BOOLEAN_KEYS.has(key) && typeof value !== "boolean") {
+                            delete parsed[key];
+                        }
+                        else if (POSITIVE_NUMBER_KEYS.has(key) && (typeof value !== "number" || !Number.isFinite(value) || value <= 0)) {
+                            delete parsed[key];
+                        }
+                        else if (NON_NEGATIVE_NUMBER_KEYS.has(key) && (typeof value !== "number" || !Number.isFinite(value) || value < 0)) {
+                            delete parsed[key];
+                        }
+                    }
+                    return parsed;
+                }
+            }
+        }
+        catch {
+            // fall through to defaults
+        }
+        return {};
+    }
+    save(overrides) {
+        ensurePrivateDir(path.dirname(this.filePath));
+        // 0o600: this file names the storage layout and can hold a custom surface
+        // prompt, and (from this version) the inbound allowlist.
+        writePrivateFile(this.filePath, JSON.stringify(overrides, null, 2));
+    }
+    /** Resolve the effective config: composition defaults overridden by stored values. */
+    resolve(base) {
+        const out = { ...base };
+        for (const key of EDITABLE_KEYS) {
+            const value = this.overrides[key];
+            if (value !== undefined) {
+                out[key] = value;
+            }
+        }
+        return out;
+    }
+    /** Validate the whole patch before persisting; invalid fields leave disk and memory unchanged. */
+    update(patch) {
+        if (!patch || typeof patch !== "object" || Array.isArray(patch))
+            throw new Error("Configuration must be an object");
+        const next = { ...this.overrides };
+        for (const [key, value] of Object.entries(patch)) {
+            if (value === undefined)
+                continue;
+            if (!EDITABLE_KEYS.includes(key))
+                continue;
+            const allowed = ENUM_KEYS.get(key);
+            if (allowed && (typeof value !== "string" || !allowed.has(value)))
+                throw new Error(`Invalid choice for ${key}`);
+            if (BOOLEAN_KEYS.has(key) && typeof value !== "boolean")
+                throw new Error(`Invalid switch value for ${key}`);
+            if (POSITIVE_NUMBER_KEYS.has(key) && (typeof value !== "number" || !Number.isFinite(value) || value <= 0))
+                throw new Error(`Expected a positive number for ${key}`);
+            if (NON_NEGATIVE_NUMBER_KEYS.has(key) && (typeof value !== "number" || !Number.isFinite(value) || value < 0))
+                throw new Error(`Expected a non-negative number for ${key}`);
+            // 0 is meaningful here (unlimited), so the guard only rejects a value
+            // that cannot describe a rate at all: non-numeric, non-finite or
+            // negative. A negative limit would refuse EVERY push.
+            if (key === "sendWechatRateLimitPerMinute" && (typeof value !== "number" || !Number.isFinite(value) || value < 0))
+                throw new Error("Invalid push rate limit");
+            // The allowlist gates inbound processing, so a malformed value must
+            // not be stored: `["u1", 42]` would compare against a number forever.
+            if (key === "allowedUsers" && (!Array.isArray(value) || value.some((id) => typeof id !== "string")))
+                throw new Error("Invalid user allowlist");
+            if (["surfacePrompt", "cwd", "baseUrl", "cdnBaseUrl", "botType"].includes(key) && typeof value !== "string")
+                throw new Error(`Expected text for ${key}`);
+            // TokenWorks: the bot token and all messages go to these two addresses.
+            if ((key === "baseUrl" || key === "cdnBaseUrl") && !isWeixinGatewayUrl(value))
+                throw new Error(`Expected a weixin.qq.com HTTPS address for ${key}`);
+            next[key] = value;
+        }
+        this.save(next);
+        this.overrides = next;
+        return { ...this.overrides };
+    }
+    /** The raw stored overrides (for display in the settings page). */
+    stored() {
+        return { ...this.overrides };
+    }
+}

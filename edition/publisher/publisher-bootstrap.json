@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "updates": {
+    "provider": "static",
+    "manifestURL": "https://id.ustc.edu.cn/tokenworks/updates/stable/latest-windows-amd64.json"
+  },
+  "contentUpdates": {
+    "publisher": "ustc-tokenworks",
+    "baseURL": "https://id.ustc.edu.cn/doc/claude/tokenworks-content/v2",
+    "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAQaBXGreNtCH3e1iRrPECbtZofjjB/OJefrBKgEpQ5lI=\n-----END PUBLIC KEY-----\n",
+    "configuration": true,
+    "skills": false,
+    "bundled": { "configuration": 0, "skills": 0 }
+  },
+  "migrateFrom": ["https://id.ustc.edu.cn/doc/claude/tokenworks-content"]
+}

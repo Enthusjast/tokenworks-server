@@ -1,0 +1,98 @@
+{
+  "name": "@eduwork/dsh-artifact-services",
+  "version": "0.3.2",
+  "type": "module",
+  "description": "Shared Office, speech and media services for applications and DSH tools",
+  "license": "MulanPSL-2.0 AND MIT",
+  "main": "./lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./office": "./lib/office.js",
+    "./official-office": "./lib/official-office.js",
+    "./office-tools": "./lib/office-tools.js",
+    "./speech": "./lib/speech.js",
+    "./images": "./lib/images.js",
+    "./image-tools": "./lib/image-tools.js",
+    "./media": "./lib/media.js",
+    "./timeline": "./lib/timeline.js",
+    "./providers": "./lib/providers.js",
+    "./video-runner": "./lib/video-runner.js",
+    "./dsh": "./lib/dsh.js",
+    "./office-preview": "./lib/office-preview.js",
+    "./office-preview-client": "./lib/office-preview-client.js",
+    "./office-design": "./lib/office-design.js",
+    "./creation-guidance": "./lib/creation-guidance.js",
+    "./presentation-contract": "./lib/presentation-contract.js",
+    "./music": "./lib/music.js",
+    "./runtime": "./lib/runtime.js",
+    "./remotion": "./lib/remotion.js",
+    "./video-template": "./lib/video-template.js",
+    "./transcription": "./lib/transcription.js",
+    "./transcription-openai": "./lib/transcription-openai.js",
+    "./transcription-whisper": "./lib/transcription-whisper.js",
+    "./transcription-dsh": "./lib/transcription-dsh.js",
+    "./transcription-components": "./lib/transcription-components.js"
+  },
+  "files": [
+    "lib/**/*.js",
+    "lib/*.d.ts",
+    "contracts/*.json",
+    "lib/*.ps1",
+    "python/**/*.py",
+    "python/requirements.txt",
+    "skills/**",
+    "templates/**",
+    "media/**",
+    "README.md",
+    "README_EN.md",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.md",
+    "docs/TRANSCRIPTION.md",
+    "docs/OFFICE_PREVIEW.md",
+    "docs/OFFICE_PROCESSING.md",
+    "docs/OFFICE_PROCESSING_EN.md",
+    "docs/PLATFORMS.md",
+    "LICENSE-MIT",
+    "LICENSING.md"
+  ],
+  "dependencies": {
+    "zod": "4.6.6",
+    "@remotion/bundler": "4.0.520",
+    "@remotion/renderer": "4.0.520",
+    "@remotion/media": "4.0.520",
+    "@remotion/captions": "4.0.520",
+    "mediabunny": "1.55.5",
+    "remotion": "4.0.520",
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": ">=4.0.5 <=4.2.1",
+    "@deepseek-ai/dsh-skill": ">=0.2.1-rc.2 <0.4.0-0 || >=0.3.0-rc.1 <0.4.0-0",
+    "@deepseek-ai/dsh-tools": ">=0.2.1-rc.2 <0.4.0-0 || >=0.3.0-rc.1 <0.4.0-0"
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/dsh-skill": {
+      "optional": true
+    },
+    "@deepseek-ai/cordis": {
+      "optional": true
+    },
+    "@deepseek-ai/dsh-tools": {
+      "optional": true
+    }
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ECNU/EduWork.git",
+    "directory": "packages/dsh-knowledge-studio/packages/artifact-services"
+  },
+  "homepage": "https://github.com/ECNU/EduWork/tree/main/packages/dsh-knowledge-studio/packages/artifact-services#readme",
+  "bugs": {
+    "url": "https://github.com/ECNU/EduWork/issues"
+  },
+  "engines": {
+    "node": ">=24.18.0"
+  },
+  "private": true
+}

@@ -1,0 +1,616 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>词元工坊使用教程</title>
+<style>
+body { margin: 0; }
+
+/* Layout: a reading column (≈40em) beside a sticky contents rail; the rail folds above the text on narrow screens. */
+:root {
+  --ink: #16202e;
+  --ink-soft: #4a5566;
+  --ink-faint: #7a8494;
+  --paper: #fbfcfe;
+  --panel: #f1f4f9;
+  --rule: #dfe4ec;
+  --blue: #034ea1;
+  --blue-wash: #e6eef8;
+  --warn: #9a5b00;
+  --warn-wash: #fbf1e1;
+  --serif: "Noto Serif SC", "Songti SC", "STSong", serif;
+  --sans: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --measure: 40em;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --ink: #e7ebf2; --ink-soft: #b3bccb; --ink-faint: #8792a3; --paper: #12161d; --panel: #1a202a;
+    --rule: #2b3340; --blue: #7fb0f0; --blue-wash: #1b2a40; --warn: #e3b26a; --warn-wash: #2c2417; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --ink: #e7ebf2; --ink-soft: #b3bccb; --ink-faint: #8792a3; --paper: #12161d; --panel: #1a202a;
+  --rule: #2b3340; --blue: #7fb0f0; --blue-wash: #1b2a40; --warn: #e3b26a; --warn-wash: #2c2417; color-scheme: dark;
+}
+
+html { scroll-behavior: smooth; scroll-padding-top: 24px; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body { background: var(--paper); color: var(--ink); font-family: var(--sans); font-size: 16px; line-height: 1.85; padding-inline: 20px; }
+a { color: var(--blue); text-underline-offset: 3px; }
+a:focus-visible, summary:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; border-radius: 3px; }
+
+.shell { max-width: 1120px; margin: 0 auto; display: grid; grid-template-columns: 13.5rem minmax(0, 1fr); gap: 56px; padding-block: 56px 96px; }
+
+/* Contents rail */
+.toc { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 32px); align-self: start; font-size: 14px; line-height: 1.6; }
+.toc .label { font-size: 12px; letter-spacing: .12em; color: var(--ink-faint); margin-bottom: 12px; }
+.toc ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; counter-reset: t; }
+.toc li { counter-increment: t; }
+.toc a { display: grid; grid-template-columns: 1.8em 1fr; color: var(--ink-soft); text-decoration: none; padding: 4px 8px; border-radius: 6px; }
+.toc a::before { content: counter(t); color: var(--ink-faint); font-family: var(--mono); font-size: 12px; padding-top: 1px; }
+.toc a:hover { background: var(--panel); color: var(--ink); }
+
+/* Masthead */
+.mast { border-bottom: 1px solid var(--rule); padding-bottom: 36px; margin-bottom: 8px; display: grid; gap: 14px; }
+.kicker { font-size: 13px; letter-spacing: .14em; color: var(--blue); }
+h1 { font-family: var(--serif); font-weight: 700; font-size: clamp(2.2rem, 4.6vw, 3.1rem); line-height: 1.2; margin: 0; text-wrap: balance; }
+.lede { font-size: 18px; color: var(--ink-soft); max-width: var(--measure); margin: 0; }
+.facts { display: flex; flex-wrap: wrap; gap: 8px 22px; font-size: 13.5px; color: var(--ink-faint); }
+.facts b { color: var(--ink-soft); font-weight: 500; }
+
+main section { max-width: var(--measure); padding-top: 48px; }
+h2 { font-family: var(--serif); font-weight: 700; font-size: 1.75rem; line-height: 1.35; margin: 0 0 18px; text-wrap: balance; display: flex; gap: 14px; align-items: baseline; }
+h2 .no { font-family: var(--mono); font-size: 14px; font-weight: 500; color: var(--blue); }
+h3 { font-size: 1.08rem; font-weight: 700; margin: 30px 0 8px; }
+p { margin: 0 0 14px; }
+ul, ol { margin: 0 0 16px; padding-left: 1.4em; }
+li { margin-bottom: 6px; }
+li::marker { color: var(--ink-faint); }
+
+kbd, code { font-family: var(--mono); font-size: .86em; }
+code { background: var(--panel); border: 1px solid var(--rule); border-radius: 5px; padding: 1px 6px; word-break: break-all; }
+kbd { border: 1px solid var(--rule); border-bottom-width: 2px; border-radius: 5px; padding: 0 6px; background: var(--paper); }
+.ui { font-weight: 500; color: var(--ink); white-space: nowrap; }
+.ui::before { content: "「"; color: var(--ink-faint); }
+.ui::after { content: "」"; color: var(--ink-faint); }
+
+/* Numbered steps: a real sequence */
+.steps { list-style: none; padding: 0; margin: 4px 0 20px; counter-reset: s; display: grid; gap: 14px; }
+.steps > li { counter-increment: s; display: grid; grid-template-columns: 2.1rem minmax(0, 1fr); gap: 12px; margin: 0; }
+.steps > li::before { content: counter(s); font-family: var(--mono); font-size: 13px; color: var(--blue); border: 1px solid var(--blue); border-radius: 50%; width: 1.75rem; height: 1.75rem; display: grid; place-items: center; margin-top: 2px; }
+
+.note { border-left: 3px solid var(--blue); background: var(--blue-wash); padding: 12px 16px; border-radius: 0 8px 8px 0; margin: 18px 0; font-size: 15px; }
+.note.warn { border-color: var(--warn); background: var(--warn-wash); }
+.shots { display: flex; flex-wrap: wrap; gap: 16px; margin: 18px 0; }
+.shots figure { margin: 0; width: 210px; max-width: calc(50% - 8px); font-size: 13px; color: var(--ink-faint); text-align: center; }
+.shots img { display: block; width: 100%; height: auto; border-radius: 22px; border: 1px solid var(--rule); margin-bottom: 6px; }
+.note strong { display: block; margin-bottom: 2px; }
+.note p:last-child { margin: 0; }
+
+.prompt { font-family: var(--serif); font-size: 15.5px; background: var(--panel); border-radius: 8px; padding: 10px 16px; margin: 8px 0 14px; color: var(--ink); }
+.prompt::before { content: "试着说："; font-family: var(--sans); font-size: 12px; letter-spacing: .08em; color: var(--ink-faint); display: block; }
+
+.table-wrap { overflow-x: auto; margin: 10px 0 20px; border: 1px solid var(--rule); border-radius: 8px; }
+table { border-collapse: collapse; width: 100%; font-size: 14.5px; line-height: 1.6; }
+th, td { text-align: left; padding: 9px 14px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+th { font-weight: 500; color: var(--ink-faint); font-size: 12.5px; letter-spacing: .06em; background: var(--panel); }
+tr:last-child td { border-bottom: 0; }
+td:first-child { white-space: nowrap; }
+
+/* Window diagram drawn with layout, matching the real Windows frame */
+.win { border: 1px solid var(--rule); border-radius: 10px; overflow: hidden; background: var(--panel); font-size: 12.5px; line-height: 1.45; margin: 16px 0 6px; }
+.win .bar { display: flex; gap: 16px; padding: 6px 12px; color: var(--ink-faint); }
+.win .bar span:last-child { margin-left: auto; letter-spacing: .4em; }
+.win .body { display: grid; grid-template-columns: 30% minmax(0, 1fr) 24%; min-height: 230px; }
+.win .side { padding: 8px 12px 12px; display: flex; flex-direction: column; gap: 6px; }
+.win .main { background: var(--paper); border-radius: 12px 0 0 0; padding: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; }
+.win .right { background: var(--paper); border-left: 1px solid var(--rule); padding: 12px; display: flex; flex-direction: column; gap: 6px; }
+.win .tag { display: inline-flex; align-items: center; gap: 6px; }
+.win .tag i { font-style: normal; font-family: var(--mono); font-size: 11px; color: var(--paper); background: var(--blue); border-radius: 50%; width: 17px; height: 17px; display: inline-grid; place-items: center; flex-shrink: 0; }
+.win .box { border: 1px solid var(--rule); border-radius: 8px; padding: 8px 10px; width: 100%; box-sizing: border-box; text-align: left; color: var(--ink-faint); background: var(--paper); }
+.win .muted { color: var(--ink-faint); }
+.legend { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 22px; font-size: 14.5px; margin: 12px 0 18px; }
+.legend li { display: grid; grid-template-columns: 1.6rem minmax(0, 1fr); margin: 0; }
+.legend b { font-family: var(--mono); color: var(--blue); font-weight: 500; }
+
+.faq h3 { margin-top: 26px; }
+footer { max-width: var(--measure); margin-top: 64px; padding-top: 22px; border-top: 1px solid var(--rule); font-size: 13.5px; color: var(--ink-faint); }
+
+@media (max-width: 860px) {
+  .shell { grid-template-columns: minmax(0, 1fr); gap: 8px; padding-block: 32px 72px; }
+  .toc { position: static; border: 1px solid var(--rule); border-radius: 10px; padding: 14px 12px; }
+  .toc ol { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .win .body { grid-template-columns: 38% minmax(0, 1fr); }
+  .win .right { display: none; }
+  .legend { grid-template-columns: minmax(0, 1fr); }
+}
+</style>
+</head>
+<body>
+
+<div class="shell">
+<nav class="toc" aria-label="目录">
+  <div class="label">目录</div>
+  <ol>
+    <li><a href="#intro">认识词元工坊</a></li>
+    <li><a href="#install">下载与安装</a></li>
+    <li><a href="#upgrade">从旧版升级</a></li>
+    <li><a href="#login">首次启动与登录</a></li>
+    <li><a href="#network">校园网与 iWAN</a></li>
+    <li><a href="#tour">界面一览</a></li>
+    <li><a href="#first">开始第一次对话</a></li>
+    <li><a href="#sessions">会话与工作区</a></li>
+    <li><a href="#tasks">能做的事</a></li>
+    <li><a href="#skills">插件、技能、MCP 与自动化任务</a></li>
+    <li><a href="#models">模型与额度</a></li>
+    <li><a href="#wechat">在微信里继续</a></li>
+    <li><a href="#mobile">手机版（Beta）</a></li>
+    <li><a href="#mail">邮件助手</a></li>
+    <li><a href="#settings">设置与更新</a></li>
+    <li><a href="#faq">常见问题</a></li>
+    <li><a href="#privacy">数据与隐私</a></li>
+  </ol>
+</nav>
+
+<main>
+<header class="mast">
+  <div class="kicker">中国科学技术大学 · 网络信息中心大模型公共服务平台</div>
+  <h1>词元工坊使用教程</h1>
+  <p class="lede">从下载安装到用好每一项功能。用科大统一身份认证登录，不需要自己准备 API Key；资料留在你电脑上的工作区里，通过对话完成写作、编程、数据处理和文献整理。</p>
+  <div class="facts"><span>适用版本 <b>0.2.201 及以上</b></span><span>平台 <b>Windows 10/11 · macOS 15+（Apple 芯片）· Linux x64 · 手机版 Beta（iPhone 内测）</b></span><span>交流 QQ 群 <b>1137321441</b></span></div>
+</header>
+
+<section id="intro">
+  <h2><span class="no">01</span>认识词元工坊</h2>
+  <p>词元工坊是一个桌面 AI 助手。它不只是聊天窗口：你给它一个文件夹（叫<span class="ui">工作区</span>），它就能在里面读取和修改文件、运行脚本、生成 Word 和 PPT，并把过程一步步展示给你。模型由学校的大模型公共服务平台提供，额度按平台规则分配。</p>
+  <p>安装包已经带好 Python、Node.js、浏览器、FFmpeg 和本地语音识别，不用另外装开发环境。不过模型回答、文献检索和网页访问都需要联网。</p>
+  <p>0.2.201 起，词元工坊直接基于 DeepSeek 官方桌面构建，界面、会话、技能和插件跟随官方版本。从 0.2.109 及更早版本升级的同学请先看第 3 节。</p>
+  <div class="note"><strong>公测版</strong><p>底层运行时 DeepSeek Harness 仍是候选版。遇到问题请到<a href="https://git.ustc.edu.cn/wangfeng/tokenworks/-/work_items/new" target="_blank" rel="noopener noreferrer">问题反馈</a>提交，交流可加入 QQ 群 1137321441。</p></div>
+</section>
+
+<section id="install">
+  <h2><span class="no">02</span>下载与安装</h2>
+  <p>下面三个地址始终指向最新正式版：</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>系统</th><th>安装包</th><th>安装方式</th></tr></thead>
+    <tbody>
+      <tr><td>Windows 10/11</td><td><a href="https://id.ustc.edu.cn/tokenworks/download/TokenWorks-windows-x64-setup.exe" target="_blank" rel="noopener noreferrer">TokenWorks-windows-x64-setup.exe</a></td><td>双击安装</td></tr>
+      <tr><td>macOS 15 及以上</td><td><a href="https://id.ustc.edu.cn/tokenworks/download/TokenWorks-macos-arm64.dmg" target="_blank" rel="noopener noreferrer">TokenWorks-macos-arm64.dmg</a></td><td>打开后把「USTC TokenWorks」拖进「应用程序」；仅支持 Apple 芯片</td></tr>
+      <tr><td>Linux x64</td><td><a href="https://id.ustc.edu.cn/tokenworks/download/TokenWorks-linux-x64.AppImage" target="_blank" rel="noopener noreferrer">TokenWorks-linux-x64.AppImage</a></td><td>赋予执行权限后直接运行，启动时会创建桌面入口</td></tr>
+    </tbody>
+  </table></div>
+  <p>历次版本和更新说明见<a href="https://id.ustc.edu.cn/tokenworks/releases/" target="_blank" rel="noopener noreferrer">更新说明</a>。</p>
+
+  <h3>Windows 上的安全提示</h3>
+  <p>安装程序和程序文件由中国科学技术大学签名。新版本刚发布时，系统还没有积累到下载记录，可能出现提示：</p>
+  <ul>
+    <li>Edge 提示「通常不会下载此文件」：在下载栏点<span class="ui">…</span>→<span class="ui">保留</span>→<span class="ui">仍然保留</span>。</li>
+    <li>蓝色的 SmartScreen 窗口：点<span class="ui">更多信息</span>→<span class="ui">仍要运行</span>，确认发布者是「中国科学技术大学」。之后系统可能会扫描几分钟，桌面暂时没反应属于正常，等一会儿就好。</li>
+  </ul>
+  <div class="note warn"><strong>装了 360、火绒、卡巴斯基？</strong><p>请把词元工坊的安装目录，以及数据目录 <code>%APPDATA%\tokenworks-desktop-harness</code> 和 <code>%APPDATA%\tokenworks-desktop</code> 加入信任区或排除项，并在拦截记录里恢复被拦的项目。个别电脑上 360 的防护驱动会在启动时引起蓝屏：先把 360 更新到最新版再加信任；仍然蓝屏的话，使用词元工坊期间请退出 360。</p></div>
+
+  <h3>macOS 补充</h3>
+  <p>安装包里的应用文件名是「USTC TokenWorks」，打开后界面上显示「词元工坊」。「应用程序」里已有旧版时，拖入后选<span class="ui">替换</span>。</p>
+
+  <h3>Linux 补充</h3>
+  <p>已在 Ubuntu 22.04、24.04 的 GNOME 和 MATE 桌面上测试。登录信息保存在系统密钥环里，需要 gnome-keyring 等密钥环处于解锁状态。在虚拟机、WSL 和没有显卡的机器上，词元工坊默认关闭硬件加速，避免窗口空白。</p>
+</section>
+
+<section id="upgrade">
+  <h2><span class="no">03</span>从旧版升级</h2>
+  <p>0.2.201 换了底座，需要完整安装一次，之后的更新都在应用内完成。</p>
+  <ol class="steps">
+    <li><div><b>先升到 0.2.109。</b>更早的版本请先在应用里更新到 0.2.109，它会提示升级到新版。</div></li>
+    <li><div><b>安装新版。</b>Windows 在应用内下载安装程序并运行；macOS 和 Linux 按提示打开下载页，退出旧版后安装。名称和图标不变，装好后旧版自动被替换。Windows 请保持安装程序给出的默认位置，或选一个空文件夹；不要选旧版的安装文件夹，否则会提示「请选择空文件夹」。旧程序在会话导入完成后自动清理。</div></li>
+    <li><div><b>重新登录。</b>新版第一次启动要重新做一次统一身份认证登录。</div></li>
+    <li><div><b>等待旧会话导入。</b>登录后会自动把原来的会话导入新版，不需要手动操作，完成后右下角有提示。</div></li>
+  </ol>
+  <div class="table-wrap"><table>
+    <thead><tr><th>内容</th><th>升级后</th></tr></thead>
+    <tbody>
+      <tr><td>会话与工作区</td><td>自动导入。旧数据原样保留，不会被改动</td></tr>
+      <tr><td>账号登录</td><td>需要重新登录</td></tr>
+      <tr><td>邮件助手的专用密码</td><td>需要重新填写（见第 14 节）</td></tr>
+      <tr><td>微信绑定</td><td>需要重新扫码（见第 12 节）</td></tr>
+      <tr><td>回退用的文件快照</td><td>不迁移：升级前的文件改动不能再通过「回退」还原，对话记录不受影响</td></tr>
+      <tr><td>任务栏上固定的旧图标（Windows）</td><td>会失效，请取消固定后重新固定新版</td></tr>
+    </tbody>
+  </table></div>
+  <h3>和旧版不一样的地方</h3>
+  <ul>
+    <li><b>「自动继续」不再内置。</b>限流、超时、连接中断等情况现在由应用在同一轮里自动重试，最多 5 次。</li>
+    <li><b>「批注」改成「引用文本」。</b>选中回复里的文字后点<span class="ui">引用文本</span>。以前发送过的批注仍能正常显示。</li>
+    <li><b>插件页与「自动审查」。</b>侧栏<span class="ui">插件</span>页可以安装其他插件，权限菜单里多了实验性的<span class="ui">自动审查</span>，两者都可以关闭（见第 7、10 节）。</li>
+    <li><b>Windows 上旧程序会被自动清理。</b>旧会话导入完成后，旧版的程序文件和快捷方式会被移除，「已安装的应用」里只留一个词元工坊；旧版的数据文件夹保留。</li>
+  </ul>
+</section>
+
+<section id="login">
+  <h2><span class="no">04</span>首次启动与登录</h2>
+  <ol class="steps">
+    <li><div>打开词元工坊。第一次启动会从学校服务器下载并校验配置，一般几秒钟就结束。</div></li>
+    <li><div>点<span class="ui">登录中国科大统一身份认证</span>。系统浏览器会打开学校登录页，在那里登录。不需要填写 DeepSeek 官方账号或 API Key。</div></li>
+    <li><div>登录成功后回到词元工坊。应用会自动取得学校模型的配置，左下角显示你的账户和网络状态。</div></li>
+    <li><div>在输入框右下角选一个模型，就可以开始了。</div></li>
+  </ol>
+  <p>第一次登录后会出现一段新手引导，依次介绍新会话、工作区、输入框、权限与模型、技能、文件栏和账户入口。想再看一遍，打开本教程，点面板下方的<span class="ui">重新播放引导</span>。</p>
+  <p>启动页提示配置或网络错误时，先检查网络（校外要连 iWAN），解决后重试即可，不用删除任何文件。</p>
+</section>
+
+<section id="network">
+  <h2><span class="no">05</span>校园网与 iWAN</h2>
+  <p>学校模型网关只对校园网 IP 开放。左下角账户旁的小圆点告诉你当前所在网络：</p>
+  <ul>
+    <li><b>绿点「校园网」</b>：可以直接使用。</li>
+    <li><b>非校园网</b>：请先连接 <a href="https://mail.ustc.edu.cn/notice/iwan/" target="_blank" rel="noopener noreferrer">iWAN 校园网隧道</a>，再回来使用。不连的话，请求会超时或连接失败。</li>
+  </ul>
+  <div class="note"><strong>Linux 用户注意</strong><p>如果 iWAN 用的是代理模式，并且只在终端里设置了代理，从桌面图标启动的词元工坊读不到这个设置。请在系统设置的「网络代理」里手动填写代理。</p></div>
+</section>
+
+<section id="tour">
+  <h2><span class="no">06</span>界面一览</h2>
+  <p>以 macOS 为例（Windows 和 Linux 上窗口按钮在右上角，其余一致）：</p>
+  <figure style="margin:0">
+    <div class="win" role="img" aria-label="词元工坊窗口：左侧栏有新会话、插件、技能、MCP、自动化任务和工作区列表，中间是欢迎页与输入框，右侧是可展开的文件栏">
+      <div class="bar"><span>●  ●  ●</span><span>词元工坊</span><span>◧</span></div>
+      <div class="body">
+        <div class="side">
+          <span class="tag"><i>1</i>中国科大 词元工坊</span>
+          <span class="box" style="text-align:center">⊕ 新会话</span>
+          <span class="tag"><i>2</i>插件 · 技能 · MCP · 自动化任务</span>
+          <span class="tag"><i>3</i>工作区</span>
+          <span class="muted" style="padding-left:12px">实验报告润色</span>
+          <span class="muted" style="padding-left:12px">新会话</span>
+          <span style="flex:1"></span>
+          <span class="tag"><i>4</i>账户 · ● 校园网</span>
+        </div>
+        <div class="main">
+          <span class="tag"><i>5</i>今天想一起完成什么？</span>
+          <span class="tag"><i>6</i>默认工作区 ⌄　标准模式 ⌄</span>
+          <span class="box">描述你想要构建的内容，/ 调用指令，@ 文件或对话<br><span class="tag" style="margin-top:6px"><i>7</i>＋　工作区内修改 ⌄　·　模型 ⌄　↑</span></span>
+        </div>
+        <div class="right">
+          <span class="tag"><i>8</i>文件</span>
+          <span class="muted">▾ 默认工作区</span>
+          <span class="muted" style="padding-left:12px">report.md</span>
+          <span class="muted" style="padding-left:12px">data.csv</span>
+        </div>
+      </div>
+    </div>
+  </figure>
+  <ol class="legend">
+    <li><b>1</b><span>新会话：开始一个新任务</span></li>
+    <li><b>2</b><span>插件、技能、MCP 与自动化任务：扩展和安排智能体能做的事（见第 10 节）</span></li>
+    <li><b>3</b><span>工作区：按文件夹分组的会话</span></li>
+    <li><b>4</b><span>账户入口：剩余用量、设置、使用教程、网络状态</span></li>
+    <li><b>5</b><span>对话区：任务过程与结果</span></li>
+    <li><b>6</b><span>新会话用的工作区与任务模式</span></li>
+    <li><b>7</b><span>附件、权限、模型与推理等级、发送</span></li>
+    <li><b>8</b><span>右侧文件栏：右上角按钮展开</span></li>
+  </ol>
+</section>
+
+<section id="first">
+  <h2><span class="no">07</span>开始第一次对话</h2>
+  <ol class="steps">
+    <li><div><b>选工作区。</b>在<span class="ui">默认工作区 ⌄</span>里选择一个文件夹，或新建工作区。词元工坊只在这个文件夹里读写文件，建议每个项目用一个独立的文件夹。</div></li>
+    <li><div><b>选权限。</b>输入框左下角的权限菜单决定它能做什么，见下表。拿不准时用默认的<span class="ui">工作区内修改</span>。</div></li>
+    <li><div><b>选模型。</b>输入框右下角选择模型和推理等级（如 <code>Medium</code>）。推理等级越高，想得越久，适合难题；日常问题用中等即可。</div></li>
+    <li><div><b>说清楚任务。</b>写明要做什么、相关文件在哪、怎样算完成。可以用<span class="ui">＋</span>添加附件，输入 <kbd>@</kbd> 引用工作区里的文件或其他对话，输入 <kbd>/</kbd> 调用指令和技能。</div></li>
+  </ol>
+  <div class="prompt">把 data 文件夹里的三份问卷 CSV 合并，按学院统计平均分，画一张柱状图，结果存成 summary.xlsx。</div>
+
+  <h3>三种权限</h3>
+  <div class="table-wrap"><table>
+    <thead><tr><th>权限</th><th>能做什么</th><th>适合</th></tr></thead>
+    <tbody>
+      <tr><td>仅可查看</td><td>读取文件、回答问题，不修改任何东西</td><td>先了解一个陌生项目</td></tr>
+      <tr><td>工作区内修改</td><td>在工作区里新建、修改文件和运行命令</td><td>日常使用（默认）</td></tr>
+      <tr><td>完全权限</td><td>可以访问工作区以外的位置，选择时需要再次确认</td><td>你清楚任务会碰到哪些文件时</td></tr>
+    </tbody>
+  </table></div>
+  <div class="note warn"><strong>慎用完全权限</strong><p>完全权限下它能改工作区以外的文件，甚至系统设置。处理来历不明或打不开的文件（加密备份、二进制文件等）时，请用<span class="ui">工作区内修改</span>，不要为了让它“想办法打开”而放开权限。</p></div>
+  <p>权限菜单里还有一项带实验标记的<span class="ui">自动审查</span>：每次工具调用前由模型对照你的要求检查，获准的直接运行，被拒绝的再请你审批。它只对当前会话生效，不需要时可以在侧栏<span class="ui">插件</span>页关掉「自动授权审查」。</p>
+  <p>在输入框里切换只影响当前会话；以后新会话的默认值在<span class="ui">设置 → 通用设置</span>里改。</p>
+
+  <h3>任务模式</h3>
+  <p>输入框上方可以切换四个词元工坊模式：<span class="ui">标准模式</span>、<span class="ui">科研模式</span>、<span class="ui">教学模式</span>和<span class="ui">学习模式</span>。标准模式适合绝大多数任务。DeepSeek 官方的其他模式在<span class="ui">设置 → Agent 预设</span>里查看和开关。想先让它出方案、你确认后再动手，输入 <code>/plan</code> 进入计划模式。</p>
+
+  <h3>它正在忙时</h3>
+  <p>任务进行中也可以继续输入，新消息会排到当前任务之后或作为插话送达，具体行为在<span class="ui">设置 → 通用设置</span>里选择。想停下来，点输入框里的停止按钮。</p>
+
+  <h3>网络出错时</h3>
+  <p>遇到限流、超时或连接中断，应用会在同一轮里自动重试，最多 5 次，不需要你手动点「继续」。重试都失败时才会显示错误。</p>
+
+  <h3>一个会话做一件事</h3>
+  <p>每次继续对话，都要把这个会话的全部历史发给模型。会话聊得越久越慢、越费额度，跑了几百步之后还可能发不出去。一个阶段做完，就新开会话，用一两句话交代进度再接着做；也可以输入 <code>/compact</code> 把前面的历史压缩成摘要。</p>
+</section>
+
+<section id="sessions">
+  <h2><span class="no">08</span>会话与工作区</h2>
+  <ul>
+    <li><b>归属规则：</b>会话属于哪个工作区，由它创建时所在的文件夹决定。</li>
+    <li><b>整理会话：</b>在侧栏会话上可以置顶、分叉（从这里另起一条分支继续）和归档。归档后历史仍然保留；在<span class="ui">设置 → 归档会话</span>里可以恢复或永久删除。</li>
+    <li><b>回退：</b>每条你发的消息都有一个检查点，消息旁有<span class="ui">回退</span>按钮，也可以输入 <code>/rewind</code>。可以只回退对话，也可以把这之后改过的文件一起还原；回退前能预览会还原、删除哪些文件，还原前会先保留一份当前文件。只能还原模型用编辑工具改动的文件，通过命令行改动的不会还原。</li>
+    <li><b>引用文本：</b>选中回复里的一段文字，点<span class="ui">引用文本</span>，可以针对这段内容继续提问。</li>
+    <li><b>移除工作区：</b>只是从列表里移除登记，不会删除文件夹、文件或会话。</li>
+    <li><b>附件：</b>附件适合文本、表格、文档、PDF 和图片。体积很大或程序专用格式的文件（如 QQ 聊天备份 <code>.bak</code>）它读不懂，先用原软件导出成 txt、CSV 等通用格式再上传。</li>
+    <li><b>文件栏：</b>右侧文件栏可以浏览工作区，点文件就能预览；右键可以复制路径。</li>
+  </ul>
+  <div class="note"><strong>不要随意移动工作区文件夹</strong><p>工作区文件夹被移动、改名或删除后，原来的会话可能找不到对应的工作区。</p></div>
+</section>
+
+<section id="tasks">
+  <h2><span class="no">09</span>能做的事</h2>
+  <p>下面每一项都只需在对话里描述需求，不用记命令。</p>
+
+  <h3>写作与编程</h3>
+  <p>润色论文、翻译、写代码、调试脚本。它会直接在工作区里修改文件，每一步都会显示出来。</p>
+  <div class="prompt">读一下 src 里的代码，找出导致测试失败的原因并修好，改完运行一遍测试。</div>
+
+  <h3>Word、Excel、PowerPoint 与 PDF</h3>
+  <p>读取、生成和预览 Office 文档与 PDF。生成的文件可以用 Office 原生应用继续编辑。复杂排版、宏和动画请在交付前用原生应用核对一遍。</p>
+  <div class="prompt">根据 notes.md 做一份 10 页的组会汇报 PPT，配色用科大蓝，最后一页列参考文献。</div>
+
+  <h3>知识工作室</h3>
+  <p>围绕工作区里的资料生成报告、演示文稿、数据表、思维导图、测验、闪卡和音视频概览，并保留引用出处，方便追问和核对。</p>
+
+  <h3>文献</h3>
+  <p>在 DBLP、arXiv 上检索，获取 BibTeX，并尝试下载能访问到的全文。付费全文不一定能拿到。</p>
+  <div class="prompt">在 arXiv 上找 2025 年以来关于扩散模型加速采样的 5 篇代表性论文，整理成表格，附 BibTeX。</div>
+
+  <h3>网页操作</h3>
+  <p>用内置浏览器打开网页、点击、输入、截图。</p>
+  <div class="prompt">用浏览器打开 https://www.ustc.edu.cn ，告诉我首页的头条新闻标题。</div>
+
+  <h3>生成和修改图片</h3>
+  <p>学校为你开通了生图模型（Qwen Image）时，直接在对话里说要什么图，模型会调用生图服务，图片保存在当前工作区。要改已有的图，把图片放进工作区，告诉模型改哪张、怎么改：原图保留，改好的另存一份。每次生成或修改前会先请你确认。没有开通生图的，看不到这两项功能。</p>
+  <div class="prompt">把工作区里的 cat.png 背景换成浅蓝色，猫不要动。</div>
+
+  <h3>语音、视频与图表</h3>
+  <ul>
+    <li>本地 Whisper 转写录音，不用上传音频。</li>
+    <li>对话中的 Mermaid 代码会直接画成流程图、时序图等。</li>
+    <li>图片理解要选标有支持图片的模型。云端语音需要另配服务，学校额度不一定包含。</li>
+  </ul>
+
+  <h3>CAD 图纸</h3>
+  <p>CAD 图纸技能默认不自动调用。输入 <kbd>/</kbd> 并选择 <code>cad-drawings</code>，可以读取、统计或转换 DWG/DXF 图纸；首次使用可能需要下载 Python 组件。它不操作正在运行的 AutoCAD。</p>
+</section>
+
+<section id="skills">
+  <h2><span class="no">10</span>插件、技能、MCP 与自动化任务</h2>
+  <p>侧栏前四个入口都用来扩展或安排智能体能做的事。前三个决定它<b>会做什么</b>，最后一个决定它<b>什么时候做</b>。</p>
+  <h3>插件：加一整块新功能</h3>
+  <p>插件是装进词元工坊的程序，可以带自己的页面、设置、工具和技能。邮件助手、微信、文献检索和桌面宠物都是插件。在侧栏的<span class="ui">插件</span>页可以开关官方提供的可选插件，也可以安装其他插件，或者让智能体帮你写一个。插件的权限和词元工坊本身相同，请只安装你信任的；不需要安装和创建插件时，在<span class="ui">设置 → 通用设置</span>关闭<span class="ui">允许安装和创建插件</span>。</p>
+  <h3>技能：教它一类事怎么做</h3>
+  <p>技能是写给智能体的做事方法：遇到某类任务按什么步骤、用哪些工具、交付成什么样。Word、演示文稿、表格、PDF、语音、视频、CAD 图纸都是内置技能。打开的技能会在需要时自动使用，也可以输入 <kbd>/</kbd> 手动调用。在侧栏的<span class="ui">技能</span>页可以开关技能；自己反复做的事（比如固定格式的周报）可以点<span class="ui">创建技能</span>写成个人技能，别人分享的技能文件夹用<span class="ui">导入文件夹</span>加进来。技能只是说明文字，不是程序。</p>
+  <p>输入 <kbd>/</kbd> 还能用下面这些常用指令：</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>指令</th><th>作用</th></tr></thead>
+    <tbody>
+      <tr><td><code>/btw 问题</code></td><td>顺手问个小问题，不打断、不影响正在进行的主任务</td></tr>
+      <tr><td><code>/grill-me</code></td><td>需求还模糊时，让它反过来问你，帮你把目标、约束和验收标准想清楚</td></tr>
+      <tr><td><code>/plan</code></td><td>进入或退出计划模式：先出方案，确认后再执行</td></tr>
+      <tr><td><code>/rewind</code></td><td>回退到之前的某条消息（见第 8 节）</td></tr>
+      <tr><td><code>/compact</code></td><td>把前面的历史压缩成摘要</td></tr>
+      <tr><td><code>/wechat</code></td><td>把微信绑定到当前会话（见第 12 节）</td></tr>
+    </tbody>
+  </table></div>
+  <h3>MCP：连接外部系统（即将推出）</h3>
+  <p>MCP（模型上下文协议）是连接 AI 与外部工具、数据的通用接口。接上 MCP 服务后，智能体可以在对话里直接查询和操作这些系统，比如学校的业务系统、数据库或常用的在线服务。词元工坊会先接入经过学校审核的服务，目前侧栏的 <span class="ui">MCP</span> 页只是占位。</p>
+  <h3>自动化任务：让它按时去做</h3>
+  <p>把一件事交给智能体按时间自动执行，比如每天早上汇总新邮件、每周一整理上周的文献更新。在侧栏的<span class="ui">自动化任务</span>页点<span class="ui">新建</span>，用一句话说清要做什么、什么时候做；也可以直接在对话里说「每天 8 点帮我……」。到点后它会在关联的会话里执行，结果留在会话中。任务只在词元工坊运行时执行，电脑关机或应用退出期间不会补做。</p>
+  <p>想要一点陪伴？在<span class="ui">设置 → 桌面宠物</span>里可以打开科大孺子牛桌面宠物「糯籽」，默认是隐藏的。</p>
+</section>
+
+<section id="models">
+  <h2><span class="no">11</span>模型与额度</h2>
+  <p>登录后学校会自动下发可用模型和介绍。模型列表以当时下发的为准，可能会调整。在<span class="ui">设置 → 模型</span>里，学校模型以卡片显示，能看到每个模型的能力（是否支持图片、可选的推理等级）、上下文长度和输出上限。</p>
+  <p>部分模型名后带学校的标注，如「教职工专属」：这是为教职工预留的模型，只有获得授权的账号才会看到。有授权的账号，新会话默认使用它；你自己选过别的模型的话，以你的选择为准。</p>
+  <h3>查看剩余用量</h3>
+  <p>点左下角账户入口，<span class="ui">剩余用量</span>可以展开：各档剩余金额、上限和重置时间，以及限速信息。快用完时进度条会变色提醒。学校开放额度重置活动时，这里还会出现<span class="ui">重置今日额度</span>按钮，能否重置、次数多少由学校服务端决定；重置可能消耗重置券，请先核对提示。</p>
+  <h3>本机上下文上限</h3>
+  <p>可以在模型设置里按模型调低上下文上限，也可以恢复学校默认值。调小会更早压缩历史，可能丢失细节，也不会增加服务器额度，一般不需要改。</p>
+  <h3>自己的模型</h3>
+  <p>如果有自己的 API Key，也可以在模型设置里添加其他服务商，和学校模型并存。</p>
+</section>
+
+<section id="wechat">
+  <h2><span class="no">12</span>在微信里继续</h2>
+  <p>电脑开着词元工坊，就能在手机微信上给它派活、看结果。不需要公网 IP。</p>
+  <ol class="steps">
+    <li><div>打开<span class="ui">设置 → 微信</span>，点<span class="ui">扫码登录</span>，扫码并在手机上确认。之后重启应用会自动连接，不用再扫。</div></li>
+    <li><div><b>在微信里给机器人发一条消息</b>，内容随意。不发这一条，桌面端就推送不到你的微信。</div></li>
+    <li><div>回到想操作的桌面会话，输入 <code>/wechat</code> 完成绑定。之后微信里的普通消息都会进入这个会话。</div></li>
+  </ol>
+  <p>默认只收到每一轮的最终回复，不推送中间过程；需要你审批或回答问题时也会推送。在微信发 <code>/steps 标准</code> 可以改为推送合并后的执行过程，发 <code>/steps 极简</code> 则整个任务结束后只收到一条结论。</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>微信里发送</th><th>作用</th></tr></thead>
+    <tbody>
+      <tr><td><code>/s status</code></td><td>查看当前绑定的会话</td></tr>
+      <tr><td><code>/s list</code>、<code>/s switch 2</code></td><td>列出会话、切换到第 2 个</td></tr>
+      <tr><td><code>/s new</code> 或 <code>/new</code></td><td>开一个新会话</td></tr>
+      <tr><td><code>/ws list</code>、<code>/ws switch 1</code></td><td>查看、切换工作区</td></tr>
+      <tr><td><code>/stop</code></td><td>停止当前任务</td></tr>
+      <tr><td><code>/next</code></td><td>继续接收被分段暂存的长回复</td></tr>
+      <tr><td><code>/notify on</code></td><td>接收其他会话的审批与提问提醒（默认关闭）</td></tr>
+      <tr><td><code>/help</code></td><td>完整帮助</td></tr>
+    </tbody>
+  </table></div>
+  <p>从旧版升级后，微信绑定不会迁移，需要重新扫码。</p>
+</section>
+
+<section id="mobile">
+  <h2><span class="no">13</span>手机版（Beta）</h2>
+  <p>词元工坊手机版用科大统一身份认证登录，可以直接和学校模型对话；和电脑配对后，还能在手机上照看电脑上的任务：看进度、派任务、回答提问、处理审批。目前是测试版。</p>
+
+  <h3>安装</h3>
+  <ul>
+    <li><b>iPhone</b>：内部测试中，只对加入测试组的成员开放（通过 TestFlight 安装），需要 iOS 17.4 及以上。</li>
+    <li><b>Android</b>：内部测试中，安装包只在内测群里发放，需要 Android 8.0 及以上。这一版还没有推送提醒：电脑上有待处理的审批或提问时，要打开 App 才能看到。</li>
+    <li><b>鸿蒙</b>：等待发布。</li>
+  </ul>
+  <p>和电脑版一样，学校模型要在校园网内使用；在校外请连 5G 校园网或 iWAN。</p>
+
+  <h3>在手机上对话</h3>
+  <p>底部的<span class="ui">对话</span>页就是和模型聊天。输入框里可以切换模型和思考强度；点<span class="ui">+</span>可以<span class="ui">拍照</span>、<span class="ui">从相册选</span>（最多 4 张，需要能看图的模型）或<span class="ui">选择文件</span>。TXT、Markdown、PDF、Word、PowerPoint 文件会在手机上提取正文后发送，原文件不上传。回复支持 Markdown 和公式。</p>
+  <p>对话历史只保存在这台手机上，在左上角的侧栏里可以搜索、重命名和删除；换手机或删掉 App 后不会恢复。</p>
+
+  <h3>远程控制电脑</h3>
+  <p>需要电脑端 <b>0.2.206 及以上</b>（正式版发布前可以用每夜构建版），手机和电脑要登录同一个科大账号。配对一次即可，之后打开手机就能看到这台电脑。</p>
+  <ol class="steps">
+    <li><div>电脑上打开<span class="ui">设置 → 远程控制</span>，开启<span class="ui">允许 USTC 手机 App 远程控制</span>。它默认关闭；和微信远程不能同时开启，开启时会提示。</div></li>
+    <li><div>手机上进<span class="ui">电脑</span>页，点<span class="ui">添加电脑</span>，选这台电脑。列表里没有就点<span class="ui">同步电脑</span>。</div></li>
+    <li><div>手机上会显示一组 6 位数字，电脑上同时弹出<span class="ui">有手机请求接入</span>。<b>两边数字一致</b>再在电脑上点<span class="ui">信任</span>；不是你自己的手机就拒绝。</div></li>
+    <li><div>手机显示<span class="ui">电脑已连接</span>，配对完成。</div></li>
+  </ol>
+  <div class="shots">
+    <figure><img src="images/mobile-computers.webp" alt="手机上的电脑页：待处理的审批、运行中的任务和按工作区分组的会话" width="460" height="1000" loading="lazy">电脑页（演示数据）</figure>
+    <figure><img src="images/mobile-approval.webp" alt="手机上的审批弹层：允许运行这条命令吗，按钮为拒绝和允许一次" width="460" height="1000" loading="lazy">审批（演示数据）</figure>
+  </div>
+  <div class="table-wrap"><table>
+    <thead><tr><th>在手机上可以</th><th>只能在电脑上</th></tr></thead>
+    <tbody>
+      <tr><td>查看待处理、运行中和最近的会话</td><td>越出沙箱、完全权限会话、修改审批或配置的请求：手机上只能拒绝，不能允许</td></tr>
+      <tr><td>新建会话派任务；给会话发消息（排队或插话）；停止正在运行的任务</td><td>跳过审批的会话不能从手机发消息，可以在电脑上按工作区放开</td></tr>
+      <tr><td>回答智能体的提问</td><td>终端、文件、插件和设置</td></tr>
+      <tr><td>审批：<span class="ui">允许一次</span>或<span class="ui">拒绝</span>；允许前要过面容 ID、触控 ID 或锁屏密码</td><td>「始终允许」这类长期授权</td></tr>
+    </tbody>
+  </table></div>
+  <p>电脑不在线时，手机上显示上次看到的内容。手机断线不会中止电脑上正在运行的任务。</p>
+
+  <h3>提醒</h3>
+  <p>在<span class="ui">我的</span>页可以打开<span class="ui">有待处理时提醒我</span>和<span class="ui">任务结束时提醒我</span>。通知里只有一句提示，不包含对话内容。</p>
+
+  <h3>取消配对</h3>
+  <ul>
+    <li>手机上：<span class="ui">我的 → 我的电脑</span>，选这台电脑，点<span class="ui">取消配对</span>。</li>
+    <li>电脑上：在<span class="ui">设置 → 远程控制</span>的已信任手机列表里移除，或移除全部手机。</li>
+    <li>手机退出登录时，会同时从所有电脑上移除。</li>
+  </ul>
+  <div class="note"><strong>安全</strong><p>手机和电脑之间的内容端到端加密，中转服务器只能看到连接时间、流量大小和电脑名称，看不到对话和文件。电脑在远程期间会显示提示，并在本机记录操作日志（只记做了什么，不记内容）。</p></div>
+</section>
+
+<section id="mail">
+  <h2><span class="no">14</span>邮件助手</h2>
+  <p>邮件助手让智能体帮你查邮件、读邮件、存附件，也可以替你发信。它不是邮箱客户端：收信一律只读，不会删除、移动邮件，也不会把邮件标为已读。内置的邮件助手只用于学校邮箱（教工 <code>@ustc.edu.cn</code>、学生 <code>@mail.ustc.edu.cn</code>）。读信默认打开，发信默认关闭。</p>
+  <ol class="steps">
+    <li><div>先生成<b>客户端专用密码</b>：用浏览器打开 <a href="https://mail.ustc.edu.cn" target="_blank" rel="noopener noreferrer">mail.ustc.edu.cn</a> 登录邮箱，点左下角<span class="ui">设置</span>，进入<span class="ui">安全设置 → 客户端专用密码 → 生成专用密码</span>。名称随便起，比如「词元工坊」，点<span class="ui">生成</span>。专用密码是 16 位，中间的空格只是显示用的分隔；它只在生成时显示一次，点右侧的复制按钮复制下来。</div></li>
+    <li><div>打开<span class="ui">设置 → 邮件助手</span>。登录后<span class="ui">你的邮箱</span>会自动填上学校邮箱，服务器也已设好，不用填。没有自动填上时，手动填完整的学校邮箱地址即可；不是学校邮箱的地址保存不了。</div></li>
+    <li><div>把专用密码粘贴到<span class="ui">客户端专用密码</span>里，点<span class="ui">保存</span>。专用密码保存在本机的凭据存储里，不写进配置文件。不要把密码发到对话里。</div></li>
+    <li><div>页面下方的<span class="ui">允许 Agent 读取邮件</span>默认已打开；需要它替你发信时，再打开<span class="ui">允许 Agent 发送邮件</span>。</div></li>
+    <li><div>在对话里说「查一下最近三天的未读邮件」，能列出邮件就说明配置成功。</div></li>
+  </ol>
+  <p>学校邮箱不接受统一身份认证的登录密码，必须用客户端专用密码。提示「认证失败」时，先检查这一步。内置邮件助手不支持 QQ、163、Gmail 等其他邮箱。从旧版升级后，专用密码需要重新填写一次。</p>
+  <h3>可以这样用</h3>
+  <ul>
+    <li>「找出这周教务处发来的通知，按截止日期列个表」</li>
+    <li>「把张老师上次邮件里的附件存下来，整理成一页摘要」</li>
+    <li>「按我说的要点给课题组写一封邮件，先给我看草稿」</li>
+  </ul>
+  <h3>安全提醒</h3>
+  <ul>
+    <li><b>每封邮件发出前都会请你确认</b>，在「完全权限」下也一样。请逐项核对收件人、主题、附件和正文后再批准。</li>
+    <li><b>邮件内容可能来自陌生人。</b>智能体会把邮件当作资料，不会执行邮件里的指令。如果它准备给你没提过的地址发信，或要附上你没提过的文件，请直接拒绝。</li>
+    <li>不用时可以关掉读信或发信开关，或者点<span class="ui">清除密码</span>。</li>
+  </ul>
+</section>
+
+<section id="settings">
+  <h2><span class="no">15</span>设置与更新</h2>
+  <p>从左下角账户入口进入<span class="ui">设置</span>：</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>页面</th><th>内容</th></tr></thead>
+    <tbody>
+      <tr><td>通用设置</td><td>外观（浅色、深色、跟随系统）、配色、新会话的默认权限、繁忙时的发送行为、允许安装和创建插件、错误上报</td></tr>
+      <tr><td>模型</td><td>学校模型的介绍与能力、本机上下文上限、添加自己的服务商</td></tr>
+      <tr><td>Agent 预设</td><td>各个任务模式的开关和默认模式</td></tr>
+      <tr><td>邮件助手、微信、桌面宠物</td><td>对应功能的配置，各有独立页面</td></tr>
+      <tr><td>内置插件</td><td>随包插件的列表和状态</td></tr>
+      <tr><td>个人概览</td><td>本机的使用统计</td></tr>
+      <tr><td>归档会话</td><td>恢复或永久删除已归档的会话</td></tr>
+      <tr><td>关于</td><td>版本号、随包组件的版本和状态、检查更新、导出诊断包</td></tr>
+    </tbody>
+  </table></div>
+  <h3>配色</h3>
+  <p>默认是「科大蓝」，另有「眼镜湖青」「樱花粉」和 DSH 官方原版，在<span class="ui">设置 → 通用设置</span>切换，立即生效，浅色和深色外观都适配。</p>
+  <h3>更新</h3>
+  <p>三个平台都在应用内更新：有新版本时会提示，也可以在<span class="ui">设置 → 关于</span>点<span class="ui">检查更新</span>，下载后重启即可安装。Linux 的 AppImage 同样支持。会话和设置在更新后都会保留。</p>
+</section>
+
+<section id="faq" class="faq">
+  <h2><span class="no">16</span>常见问题</h2>
+
+  <h3>发消息后很久没反应，或提示超时</h3>
+  <p>先看左下角是不是「校园网」，校外要连 iWAN。应用会自动重试几次；仍然失败时，可以重试一次或换个模型。让它一次写很长的文件时也容易超时，可以让它分几次、每次改一小部分。</p>
+
+  <h3>反复提示连接错误</h3>
+  <p>先新开一个会话发条消息试试。新会话正常、只有老会话报错，多半是老会话太长：输入 <code>/compact</code> 压缩；压缩也失败的话，就新开会话接着做，老会话留着可以翻看。新会话也报错，再检查校园网、iWAN，以及 Clash 等代理软件：先关掉代理或把学校域名设为直连再试。</p>
+
+  <h3>手机上看不到我的电脑</h3>
+  <p>依次确认：电脑端是 0.2.206 及以上；电脑上已在<span class="ui">设置 → 远程控制</span>开启远程；手机和电脑登录的是同一个科大账号；电脑开着词元工坊且联网。然后在手机上点<span class="ui">同步电脑</span>。</p>
+
+  <h3>手机上提示「这项操作只能在电脑上允许」</h3>
+  <p>越出沙箱、完全权限会话或修改审批与配置这类请求，为了安全只能在电脑前允许；手机上可以先拒绝，或回到电脑上处理。</p>
+
+  <h3>升级到 0.2.201 后要重新登录、重新绑定微信和邮箱</h3>
+  <p>这是预期行为：新版使用独立的数据目录，账号登录、邮箱专用密码和微信绑定不迁移，各重新设置一次即可。会话会自动导入，见第 3 节。</p>
+
+  <h3>升级后旧会话没有出现</h3>
+  <p>导入在首次登录后自动进行，会话多时需要等一会儿，完成后右下角有提示。提示「还有部分没有导入」或导入失败时，旧数据仍然原样保留，请带上诊断包联系我们，不要自己移动或删除旧数据文件夹。</p>
+
+  <h3>「应用程序」里有两个词元工坊（macOS）</h3>
+  <p>旧版的文件名是「USTC TokenWorks」。安装新版时把安装包里的「USTC TokenWorks」拖进「应用程序」并选<span class="ui">替换</span>，就只会留下一个。已经出现两个时，退出应用，把版本较旧的那个移到废纸篓。</p>
+
+  <h3>提示登录过期，或学校模型没有出现</h3>
+  <p>点左下角账户重新登录。已经登录还出现这个提示，就检查网络后稍等片刻再试；配置会定期自动刷新，完全退出后重新打开也会重新获取。</p>
+
+  <h3>首次启动提示配置或网络错误</h3>
+  <p>多数是网络或安全软件拦截。按第 2 节把安装目录和数据目录加入信任区，检查网络后重试。</p>
+
+  <h3>打开词元工坊时电脑蓝屏</h3>
+  <p>这不是词元工坊本身能造成的，多数是 360 等安全软件的驱动问题，见第 2 节的处理办法。仍有问题请把 <code>C:\Windows\Minidump</code> 里最新的 <code>.dmp</code> 文件发给我们。</p>
+
+  <h3>Windows 上一打开就闪退</h3>
+  <p>窗口没出现或一闪就关，事件查看器里是「词元工坊.exe」异常代码 <code>0x80000003</code>：安装文件夹缺少 Windows 沙箱需要的读取权限。0.2.205 起安装程序会自动补上；更早的版本在「命令提示符」里运行下面一行，再重新打开：</p>
+  <p><code>icacls &quot;%LOCALAPPDATA%\Programs\tokenworks-desktop&quot; /grant &quot;*S-1-15-2-1:(OI)(CI)(RX)&quot; &quot;*S-1-15-2-2:(OI)(CI)(RX)&quot; /T</code></p>
+  <h3>界面变成 DeepSeek 原版、没有学校登录</h3>
+  <p>电脑上另装过 DeepSeek Harness、设置了环境变量 <code>DSH_HOME</code> 时，0.2.204 及更早的版本会打开那一套数据，0.2.205 起不再读取它。更早的版本：在「系统 → 高级系统设置 → 环境变量」里删掉用户变量 <code>DSH_HOME</code>（以及 <code>DSH_DESKTOP_USER_DATA_DIR</code>，如果有），再重新打开。</p>
+  <h3>窗口黑屏或空白</h3>
+  <p>标题栏正常、页面区域全黑或全白，关掉重开还是一样，多半是显卡驱动和硬件加速不兼容。Windows 上右键桌面快捷方式 →「属性」，在「目标」末尾加一个空格和 <code>--disable-gpu</code>，以后从这个快捷方式启动。Linux 的虚拟机、WSL 和无显卡环境默认已经关闭硬件加速。</p>
+
+  <h3>模型出错，想让学校帮忙排查</h3>
+  <p>一轮运行因学校模型平台出错失败时（例如回复为空、超时、服务端错误），这一轮末尾会出现<span class="ui">提交给学校排查</span>。点开能先看要提交的全部内容和大小，确认后才会上传，成功后显示编号，反馈时附上这个编号。记录只给学校模型平台运维看。</p>
+
+  <h3>反馈问题时要附什么</h3>
+  <p>写清楚系统版本、词元工坊版本（<span class="ui">设置 → 关于</span>）、操作步骤和看到的错误。需要日志时，在<span class="ui">设置 → 关于</span>点<span class="ui">导出诊断包</span>，把生成的文件发给我们；诊断包里不含学校下发的访问凭据。</p>
+  <p>反馈渠道：<a href="https://git.ustc.edu.cn/wangfeng/tokenworks/-/work_items/new" target="_blank" rel="noopener noreferrer">问题反馈</a>；交流可加入 QQ 群 1137321441。</p>
+</section>
+
+<section id="privacy">
+  <h2><span class="no">17</span>数据与隐私</h2>
+  <ul>
+    <li>会话和文件都保存在你的电脑上。手机版的对话历史只保存在手机上；远程控制时手机和电脑之间端到端加密，见第 13 节。</li>
+    <li>你发给模型的内容，以及任务需要时读取的文件，会发送到所选的模型服务。请不要处理未经授权的敏感数据。</li>
+    <li>学校下发的访问凭据只在程序运行时使用，不会显示给你，也不会写进诊断信息。</li>
+    <li>离校或账号停用后，将无法再获取学校模型配置，这是预期行为。</li>
+    <li>程序出错时会自动上报错误类型、原因码、版本和系统信息，并附一个随机生成的安装编号；登录后上报与你的账号关联（服务端只保存账号的哈希，不保存学工号）。启动失败时还会附上没能启动的内置插件名（你自己装的插件不报名字）。不含对话、文件和路径。在<span class="ui">设置 → 通用设置</span>的<span class="ui">错误上报</span>里可以关闭。</li>
+    <li><span class="ui">提交给学校排查</span>每次都要你确认。它提交的是出问题那次模型请求的完整内容：这个会话到那一步的全部对话和工具调用、系统提示词、记忆和工具定义（最多约 1 MB），工具读过的文件内容和文件路径也在其中。提交前可以点<span class="ui">查看将提交的内容</span>逐项核对。</li>
+    <li>本地记忆默认开启：词元工坊会从对话里记下一些要点，保存在你的电脑上，之后的对话引用到时会随对话发给模型。可以在设置里查看、修改和删除，在对话里输入 <code>/memories off</code> 可以关闭。</li>
+    <li>用到这些功能时，内容会经过学校以外的服务：微信接入经腾讯的服务器收发消息和文件；网页搜索把搜索词发给必应或百度；文献检索访问 arXiv、DBLP 和 doi.org。</li>
+    <li>会话、记忆和设置不按登录账号分开。多人共用一台电脑时，请各自使用独立的系统账户。</li>
+    <li>DeepSeek 官方的遥测、会话日志上传、消息反馈和官方账号功能在词元工坊里都是关闭的。</li>
+  </ul>
+</section>
+
+<footer>
+  词元工坊 · USTC TokenWorks，基于 DeepSeek Harness 官方桌面。本教程对应 0.2.201 版，界面以实际应用为准。
+</footer>
+</main>
+</div>
+
+</body>
+</html>

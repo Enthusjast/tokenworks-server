@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "name": "@michengai/dsh-btw",
+  "version": "1.4.7",
+  "repository": "https://github.com/MichengAI/dsh-btw",
+  "commit": "1464d5f438349160487cbc7be8346dc72a578090",
+  "license": "Apache-2.0",
+  "tarballSHA256": "774b4afe9741adf973affb64102465fb464f9ec8bf16cf6c8be454dd942f4628",
+  "npm": {
+    "tarball": "https://registry.npmjs.org/@michengai/dsh-btw/-/dsh-btw-1.4.7.tgz",
+    "integrity": "sha512-3bwi6V85FPjPk+Owxe71z6DeWH4gqJvuec61sorNr3uUoInp2zqQIHN3fE8/88NWJWxj8fjAEWSLadU9e6YqQg==",
+    "shasum": "f04ec6e9ea66267502814ee458cda47cfc5ca494",
+    "provenance": "https://registry.npmjs.org/-/npm/v1/attestations/@michengai%2fdsh-btw@1.4.7"
+  },
+  "publicationStatus": "published",
+  "baseline": {
+    "dshVersion": "0.3.0-rc.3",
+    "commit": "181d6850adc0aee018af2e4d66def7f42f23e3be"
+  }
+}

@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>词元工坊 0.2.108</title>
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="../icon.png">
+<style>
+:root { color-scheme: light; --bg:#f5f8fd; --panel:#fff; --soft:rgba(30,60,130,.05); --fg:#0b1530; --muted:#4a566e; --faint:#5f6a82; --line:rgba(30,60,130,.12); --line-2:rgba(30,60,130,.22);
+  --link:#1d5fd1; --cyan-text:#0e7490; --nav-bg:rgba(245,248,253,.8); --code-bg:rgba(40,90,200,.08); --tint-fg:#1f3f80; --cyan:#22d3ee; --blue:#3d8bff;
+  --grad-text:linear-gradient(90deg,#0891b2 0%,#2563eb 38%,#6d4fe0 70%,#db2777 100%); --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace; }
+@media (prefers-color-scheme: dark) { :root { color-scheme: dark; --bg:#05070d; --panel:rgba(255,255,255,.035); --soft:rgba(255,255,255,.05); --fg:#eef2ff; --muted:#97a3bd; --faint:#5f6b85; --line:rgba(160,185,255,.12); --line-2:rgba(160,185,255,.22);
+  --link:#7fb4ff; --cyan-text:#22d3ee; --nav-bg:rgba(5,7,13,.7); --code-bg:rgba(120,160,255,.12); --tint-fg:#cfe0ff; --grad-text:linear-gradient(90deg,#22d3ee 0%,#3d8bff 38%,#8b7bff 70%,#ff6fb1 100%); } }
+* { box-sizing: border-box; }
+html { background:var(--bg); }
+body { margin:0; background:var(--bg); color:var(--fg); line-height:1.7; -webkit-font-smoothing:antialiased; font-family:-apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",system-ui,sans-serif; }
+a { color:var(--link); text-decoration:none; } a:hover { text-decoration:underline; }
+.wrap { max-width:820px; margin:0 auto; padding:0 22px; }
+.nav { position:sticky; top:0; z-index:10; background:var(--nav-bg); backdrop-filter:saturate(1.6) blur(18px); -webkit-backdrop-filter:saturate(1.6) blur(18px); border-bottom:1px solid var(--line); }
+.nav .wrap { max-width:1120px; display:flex; align-items:center; gap:22px; height:52px; font-size:14px; }
+.nav .brand { display:flex; align-items:center; gap:9px; color:var(--fg); font-weight:600; font-size:15px; margin-right:auto; }
+.nav .brand img { width:22px; height:22px; }
+.nav a { color:var(--muted); } .nav a:hover { color:var(--fg); text-decoration:none; }
+.nav .get { color:#04121f; background:linear-gradient(90deg,var(--cyan),var(--blue)); padding:5px 16px; border-radius:99px; font-weight:600; }
+.nav .get:hover { color:#04121f; }
+main { padding-bottom:20px; }
+.kicker { margin:48px 0 0; font-family:var(--mono); font-size:13px; letter-spacing:.16em; color:var(--cyan-text); }
+h1 { font-size:36px; line-height:1.2; margin:10px 0 6px; letter-spacing:-.005em; }
+h1 .grad { background:var(--grad-text); -webkit-background-clip:text; background-clip:text; color:transparent; }
+h2 { font-size:22px; margin:36px 0 8px; padding-bottom:8px; border-bottom:1px solid var(--line); } h3 { font-size:17px; margin:24px 0 6px; }
+p, li { color:var(--muted); } strong { color:var(--fg); }
+ul, ol { padding-left:22px; } li { margin:6px 0; } li.sub { margin-left:22px; list-style:circle; }
+code { font-family:var(--mono); font-size:.88em; background:var(--code-bg); border:1px solid var(--line); padding:1px 6px; border-radius:6px; color:var(--tint-fg); word-break:break-all; }
+blockquote { margin:14px 0; padding:12px 18px; border:1px solid var(--line-2); border-left:3px solid var(--cyan-text); background:var(--panel); border-radius:12px; color:var(--muted); }
+.table { overflow-x:auto; } table { border-collapse:collapse; width:100%; font-size:14px; margin:12px 0; } th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; color:var(--muted); } th { background:var(--soft); color:var(--fg); }
+.list { list-style:none; padding:0; margin:24px 0 0; border-top:1px solid var(--line); }
+.list li { margin:0; padding:14px 4px; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; gap:16px; }
+.list a { font-weight:600; } .list span { color:var(--faint); font-family:var(--mono); font-size:13px; white-space:nowrap; }
+footer { margin:64px 0 0; padding:24px 0 40px; border-top:1px solid var(--line); color:var(--faint); font-size:14px; }
+@media (max-width:760px) { .wrap { padding:0 16px; } .nav .wrap { gap:16px; } .nav .hide-s { display:none; } h1 { font-size:27px; } .kicker { margin-top:32px; } }
+</style>
+</head>
+<body>
+<nav class="nav"><div class="wrap"><a class="brand" href="../"><img src="../icon.png" alt="">词元工坊</a><a class="hide-s" href="./">全部更新说明</a><a href="../guide/">使用教程</a><a class="get" href="../#downloads">下载</a></div></nav>
+<main class="wrap">
+<div class="kicker">RELEASE NOTES · 更新说明</div>
+<h1>词元工坊 0.2.108</h1>
+<p>2026-11-04 发布，标签 <code>v0.2.108</code>。核心为 EduWork 0.4.10 加本校补丁（<code>eduwork-core-027</code> <code>1d375d8</code>），运行时升级到 DeepSeek Harness 0.2.1-rc.5，随包 Node 仍为 24.22.1。</p>
+<h2 id="升级前请注意：windows-安装包换了签名证书">升级前请注意：Windows 安装包换了签名证书</h2>
+<p>从本版起，Windows 安装包和程序改用新的代码签名证书，签名者仍是「中国科学技术大学」。私钥改存在硬件安全密钥里，这样每次发版都能自动签名。</p>
+<ul>
+<li><strong>已经装了词元工坊的电脑</strong>：在线更新照常进行，不受影响。</li>
+<li><strong>重新下载安装包时</strong>：微软会按下载量给新证书积累信誉，新证书刚启用时还没有下载记录，所以前几周可能出现提示，这不代表文件有问题：</li>
+<li class="sub">Edge 提示「不常下载」：点下载项旁的「…」→「保留」→「仍然保留」。</li>
+<li class="sub">运行时出现「Windows 已保护你的电脑」：点「更多信息」→「仍要运行」。</li>
+<li><strong>确认安装包是学校发布的</strong>：右键安装包 →「属性」→「数字签名」，签名者应为「中国科学技术大学」，并带有时间戳。签名者不是这个名称，或者没有「数字签名」页，就不要运行，请从<a href="https://id.ustc.edu.cn/tokenworks/">官方下载页</a>重新下载。</li>
+<li>我们已向微软提交说明，随着下载量增加，这些提示会逐渐消失。杀毒软件拦截安装包时，请在 反馈页 告诉我们软件名称和提示内容。</li>
+<li>主程序的文件属性和任务管理器里，公司现在显示为「中国科学技术大学」，名称为「词元工坊」；原来显示的是 Electron 的「GitHub, Inc.」。</li>
+</ul>
+<h2 id="新增">新增</h2>
+<ul>
+<li><strong>运行时升级到 DeepSeek Harness 0.2.1-rc.5</strong>：对话里思考内容的展示更清楚；包含 rc.4 对 ACP 输出的修复。</li>
+<li><strong>微信助手 0.15.0</strong>：新增 <code>/fork</code>，可以从某一轮对话分出新会话继续聊（<code>/fork list</code> 查看，<code>/fork switch</code> 切换）。<code>/history</code> 改为按轮次查看：<code>/history show</code> 看当前会话；原来的 <code>/history 10</code> 要写成 <code>/history list 10</code>，<code>/history all</code> 的含义也变了，详见微信里的 <code>/help</code>。</li>
+<li><strong><code>/btw</code> 旁问 1.3.1</strong>：选中文字后的工具栏多了「引用」和「问 BTW」，引用会把选中内容插入主对话的输入框，发送前可以修改。旁问的提示词可以在设置里自定义。</li>
+<li><strong>归档管理器 1.1.22</strong>：可以给会话加收藏星标。</li>
+<li><strong>生图</strong>：学校平台为你的 Key 开通生图模型后，可以在对话里让 Agent 生成图片，图片保存在工作区，可直接预览；每次生成前照常需要你确认。没有开通时不显示生图功能，开通或取消后重新拉取配置即随之出现或消失。「设置 → 模型」里单独列出可用的生图模型和尺寸；对话框的模型菜单里也会列出，变灰并标「生图 · 不可选择」，生图模型不能选为对话模型。</li>
+<li><strong>批注 0.1.1、远程访问 0.1.2</strong>：随上游更新；远程访问的设置页可以测试连接并重试，显示登录状态。</li>
+</ul>
+<h2 id="修复">修复</h2>
+<ul>
+<li><strong>登录时提示「The sign-in browser could not be opened」</strong>（Windows）：系统默认浏览器打不开时，原来登录直接结束，看不到原因。现在登录不中断，登录页显示中文说明和登录链接，点「复制登录链接」后粘贴到任意浏览器打开即可完成登录；打不开的原因会写进日志，方便排查。</li>
+<li><strong>从很旧的版本在线更新后被误判失败</strong>（Windows）：0.2.103 及更早版本的更新程序升级时，新版刚启动就被当成「已完成」清理了回滚备份，5 分钟后又判超时、却无法回滚。现在只有新版真正启动完成才清理。</li>
+<li><strong>「设置 → 模型」又能看到学校模型了</strong>：几个版本前起，这里不再显示学校下发的模型、简介和本机上下文设置。现在恢复，并放在模型页底部。</li>
+<li><strong>会话里图片太多后每轮都失败</strong>：一个会话累计超过模型的图片上限（Qwen 3.8 Flash Next 为 10 张）后，学校网关拒绝请求，之后每一轮都报 400。现在会把最早的图片换成文字占位再重试。</li>
+<li><strong>额度用完时只显示英文报错</strong>：现在先给一句中文说明（如「学校模型 3h 额度已用完……」），并提示到左下角账户查看剩余用量和恢复时间。</li>
+<li><strong>GLM 5.3 Flash 的推理等级说明</strong>：平台现在只接受 Low、High、Max，模型说明随之更新（推理等级由学校服务器下发，选 Medium、Xhigh 报 400 的问题已在服务端修正）。</li>
+<li><strong>改过配置文件后每次更新都失败</strong>（Windows）：用记事本保存过 <code>cordis.patch.yml</code> 的电脑，更新后启动自检报「profile-write 失败：Unexpected scalar at node end」并回滚。原因是记事本在文件开头加了一个不可见的 BOM 字符，现在启动时会忽略它。</li>
+<li><strong>启动过程中隐藏应用</strong>（macOS）：启动准备期间按 ⌘H 隐藏，应用会在后台继续启动，不再被关掉。</li>
+<li><strong>后台进程异常退出时的提示</strong>：被系统或安全软件结束、和程序自身崩溃分开说明，不再把无关的插件输出当成原因。</li>
+<li><strong>桌宠朝向</strong>：朝右画的形象，拖动和贴边探头的方向现在正确。</li>
+</ul>
+<h2 id="安全">安全</h2>
+<ul>
+<li><strong><code>/btw</code> 旁问只能用文字回答</strong>：1.3 起插件允许在设置里列出旁问可调用的工具。开着自动批准时，对话里的恶意内容可能借旁问执行命令，所以本校版本固定不放行任何工具，设置里也不再显示这一项。</li>
+<li><strong>Electron 升级到 44.10.1</strong>：44.0 到 44.9 有已公开的高危漏洞。</li>
+<li><strong>依赖安全修复不回退</strong>：上游 rc.5 的依赖锁退回了一批已修复的版本，本校版本保留修复后的版本，审计结果为 0 项。</li>
+</ul>
+<h2 id="其他">其他</h2>
+<ul>
+<li>项目主许可证随上游 EduWork 改为木兰宽松许可证第 2 版，历史代码仍按 MIT 授权；「设置 → 关于」可以查看。</li>
+<li><strong>剩余用量少查几次</strong>：账户弹窗里的「剩余用量」只在打开弹窗时读取一次，开着不再每 30 秒刷新；本机缓存从 30 秒延长到 60 秒。平台的用量快照本来约每分钟才更新一次，显示的数据不受影响，学校服务器的请求会少很多。</li>
+<li>错误上报：后台检查更新时的网络类失败（刚唤醒、网络未就绪等）同一原因累计 3 次才上报，不再淹没真正装不上更新的情况。</li>
+</ul>
+<h2 id="已知问题">已知问题</h2>
+<ul>
+<li>模式名称在英文界面下也显示中文。</li>
+</ul>
+<h3 id="1.-升级与启动">1. 升级与启动</h3>
+<ul>
+<li>⬜ Windows 从 0.2.107 在线更新到本版，正常启动；更新后在退出过程中再次打开，能正常启动。</li>
+<li>⬜ Windows 把本机 <code>cordis.patch.yml</code> 用记事本另存为带 BOM 的 UTF-8 后从 0.2.107 更新：启动自检通过，设置保留。</li>
+<li>⬜ macOS 启动时按 ⌘H 隐藏，稍后从程序坞打开，应用已启动完成。</li>
+<li>⬜ 「设置 → 关于」能看到两份许可证说明（木兰 PSL v2 与 MIT）。</li>
+</ul>
+<h3 id="2.-登录">2. 登录</h3>
+<ul>
+<li>⬜ Windows 把 HTTP/HTTPS 默认应用设成不存在的程序，或用火绒拦截浏览器启动：登录页出现中文说明和登录链接，复制后在浏览器打开能完成登录；<code>desktop-host.log</code> 记有原因，不含链接。</li>
+<li>⬜ 正常情况下登录照常跳转浏览器。</li>
+</ul>
+<h3 id="3.-插件">3. 插件</h3>
+<ul>
+<li>⬜ 微信：<code>/fork list</code>、<code>/fork switch</code>、<code>/history show</code>、<code>/history list 10</code>；扫码时断网有提示。</li>
+<li>⬜ <code>/btw</code>：设置卡只有提示词一项；让旁问执行一条命令被拒绝；「送回主对话」只发一条消息；选中文字后「引用」「问 BTW」显示正常，引用后主对话仍能使用工具。</li>
+<li>⬜ 归档管理器：收藏星标可以开关，设置页不显示作者 GitHub 链接。</li>
+<li>⬜ 四个社区插件按 EduWork <code>third_party/&lt;插件&gt;/NOTICE.md</code> 的检查点各过一遍。</li>
+<li>⬜ MCP：添加一个远程 MCP 服务器，能列出并调用工具。</li>
+</ul>
+<h3 id="4.-生图">4. 生图</h3>
+<ul>
+<li>⬜ 配置里没有 <code>imageModels</code>：对话中要求生成图片，Agent 说明没有可用的生图服务；<code>image_providers</code> 不列学校模型。</li>
+<li>⬜ 有 <code>imageModels</code>（qwen-image-2.1，1024x1024）：让 Agent 生成一张图，确认审批后在工作区 <code>.eduwork/generated/images/</code> 出现 1024x1024 图片，可预览、可另存。</li>
+<li>⬜ 生图模型不出现在对话模型列表里，默认对话模型不变；模型菜单里 Qwen 3.8 Flash Next 之后有一行变灰的「Qwen Image · 生图」，注明「不可选择 · 在对话中让 Agent 画图 · 1024×1024」，鼠标点、方向键都选不到它。</li>
+<li>⬜ 「设置 → 模型」底部能看到学校模型（简介、上下文、本机下调可保存和恢复默认），下面单独一组「生图模型」，显示名称、模型 ID 和 1024×1024，没有任何可操作的控件。</li>
+<li>⬜ 服务端撤下 <code>imageModels</code> 后重新拉取配置（重新登录或等配置刷新）：生图服务随之消失。</li>
+<li>⬜ <code>desktop-host.log</code> 与 <code>~/.dsh</code> 下日志搜不到网关 Key 和图片的 base64 内容。</li>
+</ul>
+<h3 id="4.1-报错与上报">4.1 报错与上报</h3>
+<ul>
+<li>⬜ 用 Qwen 3.8 Flash Next 在一个会话里发 12 张以上图片：不再每轮 400，最早的图片被换成文字占位后继续回答。</li>
+<li>⬜ 额度用完时（可用测试账号或等真实触发），报错第一行是中文说明，原文在后面。</li>
+<li>⬜ GLM 5.3 Flash 的推理等级只有 Low、High、Max，默认 High，各档都能正常回答。</li>
+</ul>
+<h3 id="5.-桌宠与-office">5. 桌宠与 Office</h3>
+<ul>
+<li>⬜ 糯籽、小妮可：拖动和探头方向正确，大小设置正常。</li>
+<li>⬜ Windows 标准模式让 Agent 生成并检查一份 Word：不启动桌面 Word。</li>
+</ul>
+<h3 id="6.-签名">6. 签名</h3>
+<ul>
+<li>⬜ <code>EduWork-Electron.exe</code> 属性 →「详细信息」：公司「中国科学技术大学」、产品名称和文件说明「词元工坊」、产品版本 0.2.108；任务管理器里进程名为「词元工坊」。</li>
+<li>⬜ Windows 安装包和程序目录里的 exe 签名有效、带时间戳，签名者为中国科学技术大学；记下标签构建里签名用了多久。</li>
+</ul>
+<h2 id="运维备注">运维备注</h2>
+<ul>
+<li>Windows 代码签名改为无人值守：签名私钥在 YubiKey 83 槽，经 <code>ci/yubikey-sign.py</code> 直接签，不再弹 PIN，见 代码签名。</li>
+</ul>
+</main>
+<footer><div class="wrap">下载最新版：<a href="../#downloads">tokenworks.ustc.edu.cn</a>。已安装的用户在应用内更新即可。</div></footer>
+</body>
+</html>

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "USTC models",
+    "description": "Signs in with USTC unified identity and fetches the school model service, with campus network checks, error reports and quota queries."
+  }
+}

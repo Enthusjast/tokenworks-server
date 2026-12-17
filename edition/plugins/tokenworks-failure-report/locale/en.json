@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Failure triage",
+    "description": "When a turn fails on the school model platform, send that turn to USTC operators after confirming."
+  }
+}

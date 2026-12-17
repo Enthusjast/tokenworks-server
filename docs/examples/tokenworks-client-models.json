@@ -1,0 +1,122 @@
+{
+  "tokenworks": {
+    "deepseek-flash": {
+      "labelOverride": "DeepSeek Flash (V4.1)",
+      "description": "图文对话与工具调用，推理可关闭或调整。",
+      "details": "学校提供的 DeepSeek Flash (V4.1) 入口。支持文字和图片输入，可在应用中使用已启用的工具。推理等级可选 Off、Low、Medium、High、Xhigh，默认 Medium。",
+      "capabilities": {
+        "tools": true,
+        "reasoning": true,
+        "vision": true
+      },
+      "reasoningEfforts": {
+        "off": null,
+        "low": "low",
+        "medium": "medium",
+        "high": "high",
+        "xhigh": "xhigh"
+      },
+      "defaultReasoningEffort": "medium",
+      "contextWindow": 1000000,
+      "maxOutputTokens": 384000
+    },
+    "deepseek-flash-2": {
+      "labelOverride": "DeepSeek Flash 2",
+      "description": "支持文字、图片和工具调用，提供五档推理选择。",
+      "details": "学校提供的 DeepSeek Flash 2 入口。支持文字和图片输入以及工具调用；推理等级可选 Off、Low、Medium、High、Xhigh，默认 Medium。当前下发的能力与 DeepSeek Flash (V4.1) 相同，可按实际任务体验选择。",
+      "capabilities": {
+        "tools": true,
+        "reasoning": true,
+        "vision": true
+      },
+      "reasoningEfforts": {
+        "off": null,
+        "low": "low",
+        "medium": "medium",
+        "high": "high",
+        "xhigh": "xhigh"
+      },
+      "defaultReasoningEffort": "medium",
+      "contextWindow": 1000000,
+      "maxOutputTokens": 384000
+    },
+    "deepseek-v4-flash": {
+      "labelOverride": "DeepSeek V4 Flash",
+      "description": "文本对话与工具调用，推理可关闭或调整。",
+      "details": "学校提供的 DeepSeek V4 Flash 入口。支持文字输入和工具调用，不支持图片输入。推理等级可选 Off、Low、Medium、High、Xhigh，默认 Medium。需要提交图片时，请选择标有“支持图片”的模型。",
+      "capabilities": {
+        "tools": true,
+        "reasoning": true,
+        "vision": false
+      },
+      "reasoningEfforts": {
+        "off": null,
+        "low": "low",
+        "medium": "medium",
+        "high": "high",
+        "xhigh": "xhigh"
+      },
+      "defaultReasoningEffort": "medium",
+      "contextWindow": 1000000,
+      "maxOutputTokens": 384000
+    },
+    "deepseek-v4-flash-ascend1": {
+      "labelOverride": "DeepSeek V4 Flash (Ascend)",
+      "description": "DeepSeek V4 Flash 的 Ascend 入口，支持文本与工具调用。",
+      "details": "学校提供的 DeepSeek V4 Flash (Ascend) 入口。支持文字输入和工具调用，不支持图片输入。推理等级可选 Off、Low、Medium、High、Xhigh，默认 Medium。此处保留学校网关的入口名称，具体部署与路由由学校管理。",
+      "capabilities": {
+        "tools": true,
+        "reasoning": true,
+        "vision": false
+      },
+      "reasoningEfforts": {
+        "off": null,
+        "low": "low",
+        "medium": "medium",
+        "high": "high",
+        "xhigh": "xhigh"
+      },
+      "defaultReasoningEffort": "medium",
+      "contextWindow": 1000000,
+      "maxOutputTokens": 384000
+    },
+    "glm-5.3-flash": {
+      "labelOverride": "GLM 5.3 Flash",
+      "description": "图文对话与工具调用，支持四档推理强度。",
+      "details": "学校提供的 GLM 5.3 Flash 入口。支持文字和图片输入以及工具调用。推理等级可选 Low、Medium、High、Xhigh，默认 Medium；当前学校配置未提供关闭推理的选项。",
+      "capabilities": {
+        "tools": true,
+        "reasoning": true,
+        "vision": true
+      },
+      "reasoningEfforts": {
+        "low": "low",
+        "medium": "medium",
+        "high": "high",
+        "xhigh": "xhigh"
+      },
+      "defaultReasoningEffort": "medium",
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000
+    },
+    "qwen3.8-flash-next": {
+      "labelOverride": "Qwen 3.8 Flash Next",
+      "description": "支持图文输入和工具调用，可调节四档推理强度。",
+      "details": "学校提供的 Qwen 3.8 Flash Next 入口。支持文字和图片输入以及工具调用。推理等级可选 Low、Medium、High、Xhigh，默认 Medium；当前学校配置未提供关闭推理的选项。",
+      "capabilities": {
+        "tools": true,
+        "reasoning": true,
+        "vision": true
+      },
+      "reasoningEfforts": {
+        "low": "low",
+        "medium": "medium",
+        "high": "high",
+        "xhigh": "xhigh"
+      },
+      "defaultReasoningEffort": "medium",
+      "contextWindow": 262000,
+      "maxOutputTokens": 32768
+    }
+  }
+}

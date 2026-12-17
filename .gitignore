@@ -1,0 +1,22 @@
+node_modules/
+dist/
+.local/
+.cache/
+logs/
+*.log
+.env
+.env.*
+!.env.example
+.DS_Store
+# 全仓库文件哈希的回执：由流水线和打包脚本现场生成（tools/upstream/refresh-core-receipt.mjs），不入库。
+/source-receipt.json
+# 签名与发布用的密钥、证书和本机产物：只在负责人的机器或 runner 上，不入库。
+*.pem
+*.p8
+*.p12
+*.pfx
+*.cer
+*.key
+/out/
+/codesign-test/
+migration-*.json

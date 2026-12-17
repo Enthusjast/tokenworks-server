@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>词元工坊 0.2.102</title>
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="../icon.png">
+<style>
+:root { color-scheme: light; --bg:#f5f8fd; --panel:#fff; --soft:rgba(30,60,130,.05); --fg:#0b1530; --muted:#4a566e; --faint:#5f6a82; --line:rgba(30,60,130,.12); --line-2:rgba(30,60,130,.22);
+  --link:#1d5fd1; --cyan-text:#0e7490; --nav-bg:rgba(245,248,253,.8); --code-bg:rgba(40,90,200,.08); --tint-fg:#1f3f80; --cyan:#22d3ee; --blue:#3d8bff;
+  --grad-text:linear-gradient(90deg,#0891b2 0%,#2563eb 38%,#6d4fe0 70%,#db2777 100%); --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace; }
+@media (prefers-color-scheme: dark) { :root { color-scheme: dark; --bg:#05070d; --panel:rgba(255,255,255,.035); --soft:rgba(255,255,255,.05); --fg:#eef2ff; --muted:#97a3bd; --faint:#5f6b85; --line:rgba(160,185,255,.12); --line-2:rgba(160,185,255,.22);
+  --link:#7fb4ff; --cyan-text:#22d3ee; --nav-bg:rgba(5,7,13,.7); --code-bg:rgba(120,160,255,.12); --tint-fg:#cfe0ff; --grad-text:linear-gradient(90deg,#22d3ee 0%,#3d8bff 38%,#8b7bff 70%,#ff6fb1 100%); } }
+* { box-sizing: border-box; }
+html { background:var(--bg); }
+body { margin:0; background:var(--bg); color:var(--fg); line-height:1.7; -webkit-font-smoothing:antialiased; font-family:-apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",system-ui,sans-serif; }
+a { color:var(--link); text-decoration:none; } a:hover { text-decoration:underline; }
+.wrap { max-width:820px; margin:0 auto; padding:0 22px; }
+.nav { position:sticky; top:0; z-index:10; background:var(--nav-bg); backdrop-filter:saturate(1.6) blur(18px); -webkit-backdrop-filter:saturate(1.6) blur(18px); border-bottom:1px solid var(--line); }
+.nav .wrap { max-width:1120px; display:flex; align-items:center; gap:22px; height:52px; font-size:14px; }
+.nav .brand { display:flex; align-items:center; gap:9px; color:var(--fg); font-weight:600; font-size:15px; margin-right:auto; }
+.nav .brand img { width:22px; height:22px; }
+.nav a { color:var(--muted); } .nav a:hover { color:var(--fg); text-decoration:none; }
+.nav .get { color:#04121f; background:linear-gradient(90deg,var(--cyan),var(--blue)); padding:5px 16px; border-radius:99px; font-weight:600; }
+.nav .get:hover { color:#04121f; }
+main { padding-bottom:20px; }
+.kicker { margin:48px 0 0; font-family:var(--mono); font-size:13px; letter-spacing:.16em; color:var(--cyan-text); }
+h1 { font-size:36px; line-height:1.2; margin:10px 0 6px; letter-spacing:-.005em; }
+h1 .grad { background:var(--grad-text); -webkit-background-clip:text; background-clip:text; color:transparent; }
+h2 { font-size:22px; margin:36px 0 8px; padding-bottom:8px; border-bottom:1px solid var(--line); } h3 { font-size:17px; margin:24px 0 6px; }
+p, li { color:var(--muted); } strong { color:var(--fg); }
+ul, ol { padding-left:22px; } li { margin:6px 0; } li.sub { margin-left:22px; list-style:circle; }
+code { font-family:var(--mono); font-size:.88em; background:var(--code-bg); border:1px solid var(--line); padding:1px 6px; border-radius:6px; color:var(--tint-fg); word-break:break-all; }
+blockquote { margin:14px 0; padding:12px 18px; border:1px solid var(--line-2); border-left:3px solid var(--cyan-text); background:var(--panel); border-radius:12px; color:var(--muted); }
+.table { overflow-x:auto; } table { border-collapse:collapse; width:100%; font-size:14px; margin:12px 0; } th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; color:var(--muted); } th { background:var(--soft); color:var(--fg); }
+.list { list-style:none; padding:0; margin:24px 0 0; border-top:1px solid var(--line); }
+.list li { margin:0; padding:14px 4px; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; gap:16px; }
+.list a { font-weight:600; } .list span { color:var(--faint); font-family:var(--mono); font-size:13px; white-space:nowrap; }
+footer { margin:64px 0 0; padding:24px 0 40px; border-top:1px solid var(--line); color:var(--faint); font-size:14px; }
+@media (max-width:760px) { .wrap { padding:0 16px; } .nav .wrap { gap:16px; } .nav .hide-s { display:none; } h1 { font-size:27px; } .kicker { margin-top:32px; } }
+</style>
+</head>
+<body>
+<nav class="nav"><div class="wrap"><a class="brand" href="../"><img src="../icon.png" alt="">词元工坊</a><a class="hide-s" href="./">全部更新说明</a><a href="../guide/">使用教程</a><a class="get" href="../#downloads">下载</a></div></nav>
+<main class="wrap">
+<div class="kicker">RELEASE NOTES · 更新说明</div>
+<h1>词元工坊 0.2.102</h1>
+<p>2026-10-20 发布，标签 <code>v0.2.102</code>。核心为 EduWork 0.4.6 加本校补丁（<code>eduwork-core-027</code> <code>b416aa5</code>），运行时仍为 DeepSeek Harness 0.2.1-rc.2，在 0.2.101（核心 <code>4d32aef</code>）基础上修复发布后的反馈。Windows、macOS 与 Linux 三个平台均有新包。</p>
+<h2 id="新增">新增</h2>
+<ul>
+<li><strong>在线更新改为后台静默进行</strong>：</li>
+<li class="sub">启动后检查一次，之后每 6 小时检查一次。</li>
+<li class="sub">Windows 在后台下载完成后，下次启动时自动安装。</li>
+<li class="sub">macOS 由 Sparkle 在后台下载，退出时自动安装。</li>
+<li class="sub">下载完成后，每个版本只提示一次。托盘（Mac 为菜单栏图标）出现「重启以完成更新」，可以立即完成更新。</li>
+<li class="sub">后台失败不弹窗，只写日志，下一轮再试。</li>
+<li class="sub">设置中关闭「软件在线更新」后，后台检查和下载都不进行。</li>
+<li><strong>组织公告横幅</strong>：bootstrap 按客户端下发公告，在窗口底部显示一条通栏，可带链接。</li>
+<li><strong>模型用不了时说明原因</strong>：在窗口底部用通栏说明。新用户的大模型平台账号正在开通时，提示「正在为你开通……通常几分钟内自动完成」，用户无需操作（原来提示用户去网页注册，实际上平台会自动开通）；开通后约一分钟内即可使用（原来按退避最长要等 10 分钟）。平台 Key 已停用时，点击通栏前往平台处理。身份不在开放范围时，提示「词元工坊只对在校师生开放」。原来只在侧栏展开时于账户入口下方显示一行小字，不在开放范围时则完全没有提示。</li>
+<li><strong>启动窗口</strong>：启动时显示与主窗口同尺寸、同位置的启动遮罩（Logo、「词元工坊」或英文系统上的「TokenWorks」、转圈和「正在启动…」），替代原来的小进度窗。遮罩一直挡到工作台可以输入时才切换，不再先后闪过「正在加载插件」和空白工作台。</li>
+<li><strong>错误上报（默认开启）</strong>：应用崩溃、启动失败或过慢、启动中途被关掉、在线更新失败或回退、显卡进程退出、界面无响应时，把事件类型、原因码、版本、系统及版本和随机安装 ID 发到学校服务器（claude-bootstrap），不用第三方服务，不含对话、文件、路径和个人信息。登录后服务端只记匿名 <code>sub_hash</code>，记录保留 90 天。可在「设置 → 通用 → 错误上报」关闭。</li>
+<li><strong>记住窗口状态</strong>：重新打开时恢复上次关闭时的窗口大小、位置，以及最大化或全屏状态。保存的位置已不在任何显示器上时（如拔掉外接显示器），改为居中打开。</li>
+</ul>
+<h2 id="修复">修复</h2>
+<ul>
+<li><strong>窗口黑屏，关掉重开仍然黑屏（Windows）</strong>：</li>
+<li class="sub">10 分钟内显卡进程异常退出 2 次，就自动切换到「兼容显示模式」（关闭硬件加速），并询问是否重启。</li>
+<li class="sub">托盘菜单可以手动开关兼容显示模式。</li>
+<li><strong>做题时界面卡死、黑屏</strong>：</li>
+<li class="sub">页面无响应超过 30 秒，就询问「界面无响应，是否重新加载？」。重新加载只刷新界面，正在运行的任务会继续。</li>
+<li class="sub">同时把内存占用写进日志，用于判断是否内存耗尽。</li>
+<li><strong>Windows 在线更新被打断后，再也更新不了</strong>：报错为「previous update backup requires recovery before retry」。现在会把上一次留下的备份原样保留在旁边，然后继续更新。</li>
+<li><strong>Windows 在线更新下载两次</strong>：增量包拼装失败、改下完整安装包时，把原因写进 <code>update-trace.jsonl</code>，用于查明根因。根因本身还没修。</li>
+<li><strong>macOS 按 Cmd+Q 退出慢</strong>：窗口消失后，程序坞图标、菜单栏图标和糯籽还要停留约 5 秒。现在按下后立即全部收起，后台进程照常在后台结束。全屏时退出也不再留下一个空白的全屏桌面。后台进程原来还要约 5 秒才结束（微信长轮询在代理握手中被中止时卡住宿主），现在不再等待。退出过程中再次打开应用，会在退出完成后自动重新启动，不再显示一个只有「重新连接中」的工作台。</li>
+<li><strong>学校网关上所有模型都报 400「Unsupported parameter(s): prompt_cache_key」</strong>：litellm 等网关不过滤这个 OpenAI 私有参数。非 OpenAI 端点不再发送 <code>prompt_cache_key</code> 和 <code>prompt_cache_retention</code>（核心 <code>56b18ae</code>；构建顺序修正 <code>00bb3bf</code>）。</li>
+<li><strong>更新后插件报 <code>{{cwd}}</code> 未知变量</strong>：迁移 0.1.x 旧预设时去掉了这个已删除的变量。</li>
+</ul>
+<h2 id="已知问题">已知问题</h2>
+<ul>
+<li>静默更新、增量失败原因、残留备份的处理，都由<strong>已安装版本</strong>的更新程序执行。所以从 0.2.101 及更早版本更新到 0.2.102 时，仍是旧流程（弹窗询问、旧的失败行为）。从 0.2.102 再往后更新时才生效。</li>
+<li>「做题时黑屏」的根因尚未确定，本版只提供自动询问重新加载和内存日志。</li>
+</ul>
+<h3 id="1.-启动窗口（mac、windows）">1. 启动窗口（Mac、Windows）</h3>
+<ul>
+<li>⬜ 冷启动先出现启动遮罩（Logo、名称、转圈、「正在启动…」），尺寸和位置与上次关闭时的主窗口一致。直接切换到可输入的工作台，中间不出现「正在加载插件」或空白工作台，没有闪烁，也没有出现两个窗口。英文系统上名称显示为 TokenWorks。</li>
+<li>⬜ 上次关闭时是最大化的，重新打开后占位窗口和主窗口都是最大化。</li>
+<li>⬜ 上次关闭时是全屏的，重新打开后先显示铺满屏幕的占位窗口，主窗口出来后直接进入全屏，中间不露出桌面。</li>
+<li>⬜ 拔掉外接显示器后再打开，窗口出现在当前屏幕中央，不会跑到屏幕外。</li>
+<li>⬜ macOS 按 Cmd+Q：窗口、程序坞图标、菜单栏图标和糯籽立即消失；全屏时按 Cmd+Q 也不留空白全屏桌面。已登录且微信插件在线时，<code>desktop-host.log</code> 的 <code>desktop-quit</code> 记录里 <code>resources-closed</code> 不再是 5 秒左右。</li>
+<li>⬜ 按 Cmd+Q 后马上点程序坞图标或再次打开应用：不出现「重新连接中」的工作台，退出完成后自动重新启动。</li>
+<li>⬜ 断网首启或配置下载失败时，失败页能正常显示，「打开日志目录」可用。</li>
+</ul>
+<h3 id="2.-组织公告横幅">2. 组织公告横幅</h3>
+<ul>
+<li>⬜ 服务器 <code>CLIENT_BANNERS_JSON</code> 给词元工坊配上文字和链接后，重启客户端，窗口底部出现通栏，颜色符合配置，点击后用浏览器打开链接。</li>
+<li>⬜ 配置改回 <code>{}</code> 后重启，通栏消失，底部不留空白。</li>
+<li>⬜ 通栏不遮挡输入框和左下角按钮。窗口缩窄时文字不溢出。</li>
+<li>⬜ 用从未用过大模型平台的账号登录：窗口底部出现「正在为你开通大模型公共服务平台账号……」通栏，侧栏收起时也能看到，不可点击；几分钟内通栏自动消失、模型可用，期间不需要去网页操作。</li>
+<li>⬜ 不在开放范围的账号（bootstrap 返回 403）：底部出现「词元工坊只对在校师生开放……」通栏，不可点击；退出登录后通栏消失。</li>
+<li>⬜ 同时有公告时，原因通栏在上、公告在下，两条都完整显示。</li>
+</ul>
+<h3 id="3.-gpu-兼容模式（windows-为主）">3. GPU 兼容模式（Windows 为主）</h3>
+<ul>
+<li>⬜ 托盘菜单有「兼容显示模式（关闭硬件加速）」。勾选后提示重启，重启后 <code>desktop-host.log</code> 有 <code>GPU compatibility mode: hardware acceleration disabled</code>，界面正常。</li>
+<li>⬜ 取消勾选并重启，恢复硬件加速，日志里没有上面那行。</li>
+<li>⬜ 自动切换：在任务管理器中两次结束 <code>EduWork-Electron.exe --type=gpu-process</code>，间隔小于 10 分钟。第二次后弹出「显示出现问题，已切换到兼容显示模式」，日志有两行 <code>GPU process gone</code>。</li>
+<li>⬜ 只结束一次显卡进程时，界面能自己恢复，不弹窗。</li>
+</ul>
+<h3 id="4.-页面无响应处理（mac、windows）">4. 页面无响应处理（Mac、Windows）</h3>
+<ul>
+<li>⬜ 用 <code>DSH_DESKTOP_OPEN_DEVTOOLS=1</code> 启动，在控制台执行 <code>for(;;){}</code>，然后移动鼠标或点击窗口。大约 15 秒后日志出现 <code>Desktop page unresponsive</code>，再过 30 秒弹出「界面无响应，是否重新加载？」，日志里有一行内存数据，包括页面、全部进程和系统剩余内存。</li>
+<li>⬜ 点「重新加载」：界面恢复，不出现崩溃恢复页。重新加载前正在运行的智能体任务继续运行，结果正常显示。</li>
+<li>⬜ 点「继续等待」：30 秒后再次询问。</li>
+<li>⬜ 正常使用中，包括长对话、大量公式，不会误弹这个询问。</li>
+</ul>
+<h3 id="5.-后台静默更新（dev.1-→-dev.2）">5. 后台静默更新（dev.1 → dev.2）</h3>
+<p>Windows：</p>
+<ul>
+<li>⬜ 启动 dev.1 后，不点任何按钮，后台下载 dev.2，没有弹窗。完成后托盘弹出一次「更新已就绪」通知。</li>
+<li>⬜ 托盘菜单最上方出现「重启以完成更新 dev.2」。有任务在跑时点击，会先确认；确认后安装并重启到 dev.2。</li>
+<li>⬜ 不点托盘，直接退出再启动：启动时自动安装 dev.2，之后正常进入。</li>
+<li>⬜ 下载完成后手动点「检查更新」，对话框里有「选择『稍后』则在下次启动时自动安装」。</li>
+<li>⬜ 设置中关闭软件在线更新后重启：没有后台下载，没有通知。</li>
+<li>⬜ 断网或更新源不可用时，没有任何弹窗，<code>desktop-host.log</code> 有 <code>[updates] background update …</code> 记录。</li>
+<li>⬜ <code>data/state/updates/update-trace.jsonl</code> 里有 <code>delta-applied</code>（增量成功），或 <code>delta-fallback</code> / <code>delta-unavailable</code>，并带原因，原因里不含用户目录路径。</li>
+</ul>
+<p>macOS：</p>
+<ul>
+<li>⬜ 新装 dev.1（用户以前没改过 Sparkle 设置），后台自动下载 dev.2，完成后出现一次通知，菜单栏图标菜单有「重启以完成更新」。</li>
+<li>⬜ 点击后安装并重启到 dev.2。不点击的话，Cmd+Q 退出时自动安装，下次打开就是 dev.2。</li>
+<li>⬜ 安装后签名完好：<code>codesign --verify --deep --strict</code> 通过，启动时不弹钥匙串密码。</li>
+</ul>
+<h3 id="6.-被打断的更新可以重试（windows，dev.1-→-dev.2）">6. 被打断的更新可以重试（Windows，dev.1 → dev.2）</h3>
+<ul>
+<li>⬜ 安装 dev.2 之前，手工创建 <code>data\state\updates\transactions\&lt;dev.2 版本号&gt;\backup\test.txt</code>。更新成功，不报「previous update backup requires recovery before retry」。</li>
+<li>⬜ 该目录被改名为 <code>&lt;版本号&gt;.interrupted-&lt;时间&gt;</code>，<code>test.txt</code> 还在。trace 有 <code>previous-backup-retained</code>。</li>
+<li>⬜ Windows CI 的 <code>go test ./internal/updater</code> 通过，其中包括 <code>TestUpdateRetryRetainsIncompleteBackupAndContinues</code>。</li>
+</ul>
+<h3 id="7.-错误上报">7. 错误上报</h3>
+<ul>
+<li>⬜ 服务器部署 claude-bootstrap <code>ddcacbf</code> 后，<code>curl -sS -o /dev/null -w '%{http_code}' -X POST -H 'content-type: application/json' -d '{}' https://id.ustc.edu.cn/doc/claude/report</code> 返回 400（说明 nginx 已转发到 bootstrap，不是 404/405）。</li>
+<li>⬜ 「设置 → 通用」有「错误上报」开关，默认打开；关掉、重启后仍是关；英文界面文案为 Error reports。</li>
+<li>⬜ 开着时，在日志目录放一个 <code>crash-&lt;当前 UTC 时间，如 2026-10-20T08-00-00-000Z&gt;-renderer.log</code> 空文件，启动 1 分钟后服务器 <code>reports/report.jsonl</code> 出现一条 <code>crash</code> / <code>renderer</code>，带 <code>sub_hash</code>（已登录）、版本、系统，没有 IP。</li>
+<li>⬜ 关着时放同样的文件，等 2 分钟服务器没有新记录；重新打开后也不补报关闭期间的。</li>
+<li>⬜ 断网时不报错、不弹窗；联网后下一轮（30 分钟内）补发。</li>
+<li>⬜ <code>DSH_HOME/tokenworks-report.json</code> 只有安装 ID、开关、读取位置和待发事件，没有日志原文。</li>
+</ul>
+<h3 id="8.-prompt_cache_key（核心-`56b18ae`、`00bb3bf`）">8. prompt_cache_key（核心 <code>56b18ae</code>、<code>00bb3bf</code>）</h3>
+<ul>
+<li>⬜ 产物 <code>product/assembly.json</code> 的 <code>runtimePatches</code> 有 <code>prompt-cache-key-non-openai-v1</code>，<code>clientAdaptations</code> 仍有 <code>gateway-image-count-offload</code>。</li>
+<li>⬜ 学校模型 <code>glm-5.3-flash</code>、DeepSeek、Claude 各对话两三轮（含一次工具调用），不出现 <code>Unsupported parameter(s): prompt_cache_key</code>。</li>
+<li>⬜ 长对话触发压缩后继续正常回复；图片超过模型上限时仍自动转为附件（图片数量适配未被破坏）。</li>
+</ul>
+<h3 id="9.-回归">9. 回归</h3>
+<ul>
+<li>⬜ 0.2.101 正式版在线更新到 0.2.102 正式包：Windows 和 Mac 各一次，走旧流程，能正常完成。</li>
+<li>⬜ 带 0.1.x 旧预设的数据目录升级后，插件不再报 <code>{{cwd}}</code> 未知变量。</li>
+<li>⬜ <code>/btw</code>、微信扫码登录、网页工具、Office 文档、用量显示、糯籽正常。</li>
+<li>⬜ Linux AppImage 启动正常。Linux 不安排下次启动安装，下载完成后提示「重启以完成更新」即可。</li>
+</ul>
+</main>
+<footer><div class="wrap">下载最新版：<a href="../#downloads">tokenworks.ustc.edu.cn</a>。已安装的用户在应用内更新即可。</div></footer>
+</body>
+</html>

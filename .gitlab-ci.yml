@@ -1,0 +1,573 @@
+# 词元工坊 CI/CD（git.ustc.edu.cn，自建 Runner）
+#
+# Runner 标签：
+#   dev      Windows 开发机（不受保护，无发布凭据）：check、合并请求的校园检查、dev 未签名测试包（见 ci/setup-windows-runner.ps1 -Role dev）
+#            另有一台 Linux 检查机只有 tokenworks,dev 两个标签（没有 windows／linux），只接 check（ci/setup-linux-check-runner.sh）。
+#            所以只带 tokenworks,dev 的作业必须能在 Windows 和 Linux 上都跑；要 Windows 的作业须加 windows 标签。
+#   linux-dev 同一台 Linux 检查机（token-dev，不受保护，无发布凭据）：合并请求和未受保护分支上的 Linux 未签名测试包、合并请求的 Linux 校园检查。
+#   linux-dev-protected 同一台 token-dev 上的第二个 Runner（受保护，系统用户 tw-protected，无发布凭据）：受保护 dev 上的 Linux 未签名测试包、补传与盘点。
+#            与 linux-dev 分属两个系统用户、两个主目录：合并请求作业留在机器上的东西（登录脚本、缓存、归档）碰不到受保护 dev 的包（审计 M4，12-12）。
+#            受保护 dev 的测试包归档在 tw-protected 的 ~/tokenworks-releases；验收从项目包仓库下载。
+#   dev-protected 受保护的 Windows 开发机（Protected，无发布凭据，2026-12-12 起）：受保护 dev 上的 Windows 未签名测试包与补传，
+#            与跑合并请求的 dev 开发机分开，合并请求留在机器上的东西碰不到受保护 dev 的包（审计 M4）。
+#   windows  三台 Windows 都有此标签；作业再用 dev、dev-protected 或 codesign 选定其中一台。分工见 docs/official-desktop/CI-STRATEGY.md
+#   linux    Linux 虚拟机（受保护，有云盘凭据）：正式版与签名演练的 linux-x64 AppImage。需要与 Windows 构建机相同的 HTTPS_PROXY。
+#   macos    Apple 芯片 Mac（受保护）：签名、公证过的 macOS 包，只出 arm64（Intel 包不发布）。shell 执行器以登录用户的 LaunchAgent 运行（brew services），
+#            Node 按核心运行时版本解压在 ~/tokenworks-toolchain/node-v<版本>-darwin-<架构>/。
+#            依赖、代理与公证凭据见 docs/ops/MAC-RUNNER.md。
+#   codesign 同一台办公室 Windows，常插 YubiKey、签名无人值守：Runner 必须保持 Protected，只运行受保护分支／标签上的作业（见 docs/ops/CODESIGN-RUNNER.md）。
+#            合并请求和未受保护分支的代码只在 dev 开发机上执行（另一台机器，没有签名钥匙和云盘凭据），不进签名机。
+#
+# 0.2.201 起只有新底座（DeepSeek 官方桌面 + 本仓补丁）：正式版走 v0.2.2xx 标签（DSH 0.3 起 v0.3.x）上的 release:desktop:* 作业。
+# 0.2.109 及更早的 EduWork 底座流程已移除；它的核心保留为标签 eduwork-core-0.2.109，见 docs/ops/EDUWORK-BASE.md。
+# BUILD_OFFICIAL_DESKTOP=1 或合并请求／分支手动作业在开发 Runner 上构建内部未签名测试包，自动上传到项目包仓库（受保护 dev 另在 Runner 留存归档）。
+# UPLOAD_INTERNAL_WINDOWS_VERSION / UPLOAD_INTERNAL_LINUX_VERSION 补传受保护 dev 上已留存的归档到项目包仓库。
+
+stages: [check, build, codesign-test]
+
+variables:
+  GIT_DEPTH: "20"
+  # New-base builds leave pnpm junction loops under .local/; git clean follows them and floods the job log.
+  GIT_CLEAN_FLAGS: -ffdx -e .local/
+
+workflow:
+  rules:
+    # 只跑本项目分支发起的合并请求：Runner 上有云盘凭据，fork 的代码不在这里执行。
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_SOURCE_PROJECT_ID == $CI_PROJECT_ID
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $CI_COMMIT_TAG
+    - if: $CI_PIPELINE_SOURCE == "api" && $BUILD_OFFICIAL_DESKTOP == "1" && $CI_COMMIT_BRANCH == "dev" && $CI_COMMIT_REF_PROTECTED == "true"
+    - if: &nightly-schedule $CI_PIPELINE_SOURCE == "schedule" && $CI_COMMIT_BRANCH == "dev" && $CI_COMMIT_REF_PROTECTED == "true" && $BUILD_NIGHTLY_DESKTOP == "1"
+    - if: $CI_PIPELINE_SOURCE == "web"
+
+# 各构建作业共用的下载设置：构建机都用代理客户端的 TUN 模式出网（docs/ops/WINDOWS-RUNNER.md「网络」），
+# Electron 和 npm 包按下面的镜像与源取。GIT_CLEAN_FLAGS 已在顶层 variables 设过。
+.windows-download-variables: &windows-download-variables
+  ELECTRON_GET_USE_PROXY: "1"
+  NODE_USE_ENV_PROXY: "1"
+  ELECTRON_MIRROR: https://npmmirror.com/mirrors/electron/
+  npm_config_registry: https://registry.npmjs.org
+  pnpm_config_registry: https://registry.npmjs.org
+.linux-download-variables: &linux-download-variables
+  ELECTRON_GET_USE_PROXY: "1"
+  NODE_USE_ENV_PROXY: "1"
+  TOKENWORKS_HF_ENDPOINT: https://hf-mirror.com
+  ELECTRON_BUILDER_BINARIES_MIRROR: https://npmmirror.com/mirrors/electron-builder-binaries/
+  npm_config_registry: https://registry.npmjs.org
+  pnpm_config_registry: https://registry.npmjs.org
+
+check:
+  stage: check
+  # 固定在 Linux 检查机（token-dev，#123）：半分钟的检查不去 Windows 开发机排在 13 分钟一个的 check:campus 后面。
+  tags: [tokenworks, linux-dev]
+  rules:
+    - if: *nightly-schedule
+      when: never
+    - if: $BUILD_OFFICIAL_DESKTOP == "1"
+      when: never
+    # 同一合并请求再推送时，GitLab 取消旧流水线里还没跑完的检查（设置 → CI/CD →「自动取消冗余流水线」）。
+    # 只在合并请求上可中断：dev、标签和网页运行的流水线里，check 是发版和彩排作业的前置。
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      interruptible: true
+    - when: on_success
+  script:
+    - node --version
+    # 检查项只在 tools/checks.mjs 里维护一份（本机 `node tools/checks.mjs list repo` 查看）：回执生成与审计、发版文档、
+    # 发布说明片段、tools 测试、来源登记、不需要构建的自研插件单测。本机提交前跑同一条命令。
+    - node tools/checks.mjs run repo
+
+check:nightly:
+  stage: check
+  # 跑在受保护的 Linux 发布机上，不在开发机上：开发机也跑未审的合并请求代码，能在机器上留下东西的人
+  # 就能让这一步失败、当晚 nightly 不构建。与 release:desktop:linux 共用资源组，同一台机器上串行。
+  tags: [linux, tokenworks]
+  resource_group: tokenworks-linux-release
+  rules:
+    - if: *nightly-schedule
+  # 只做发版前的检查，不产出任何 artifact：release 作业依赖它时设 artifacts: false，只等它通过。
+  # 要不要跳过构建由各发布机在 release 作业开头自己判断（ci/nightly-skip.ps1）。
+  script:
+    # 清单见 tools/checks.mjs 的 nightly 组。
+    - node tools/checks.mjs run nightly
+
+# 合并请求的校园检查：官方源码 + 本仓补丁构建、校园插件构建，再跑 tools/Check-Campus.ps1，不打安装包。
+# 只在改到代码时运行；只改文档的合并请求只跑 check。在开发机上跑完即删构建目录。
+check:campus:
+  stage: check
+  tags: [windows, tokenworks, dev]
+  needs: []
+  timeout: 1h
+  # 只在合并请求上运行；同一合并请求再推送时旧的一份被取消，开发机上不再排着跑过时的提交。
+  interruptible: true
+  variables:
+    <<: *windows-download-variables
+    # 开发机较慢：校园插件包同时跑时，文献插件首次加载 PDF 组件会超过测试的 5 秒上限（作业 33775）。
+    TOKENWORKS_CAMPUS_BUILD_CONCURRENCY: "1"
+    # 取消作业时 Runner 先发 Ctrl-Break、等 10 分钟再 taskkill /T；构建里的 PowerShell 和 node 不理 Ctrl-Break，
+    # taskkill /T 又找不到父进程已退出的子进程，留下的进程一直占着开发机（12-15 作业 48769、48775）。
+    # 开了这个开关，Runner 把作业的进程都放进一个 Windows 作业对象，强杀时关掉它，整串一起结束。
+    FF_USE_WINDOWS_JOB_OBJECT: "true"
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      changes:
+        - edition/**/*
+        - tools/**/*
+        - ci/**/*
+        - desktop.lock.json
+        - .gitlab-ci.yml
+  hooks:
+    # 检出目录的 node_modules 里是指向 .cache/official-tree 里官方源码的目录联接（tools/build/prepare-desktop-dev.mjs）。
+    # 拉代码前先用 rd 删掉（rd 不进联接），免得 git clean 顺着联接删到缓存里；作业中途被取消也照样清掉。
+    pre_get_sources_script:
+      - if (Test-Path -LiteralPath node_modules) { cmd.exe /d /c rd /s /q "\\?\$((Resolve-Path -LiteralPath node_modules).Path)" }
+  script:
+    - |
+      # 只改说明文档的合并请求不跑完整检查（tools/docs-only-change.mjs 列出算文档的文件）。
+      if ((node tools/docs-only-change.mjs "$env:CI_MERGE_REQUEST_DIFF_BASE_SHA") -eq 'docs-only') { Write-Host 'Documentation-only change: campus checks skipped'; exit 0 }
+      $buildRoot = if ($env:TOKENWORKS_BUILD_ROOT) { $env:TOKENWORKS_BUILD_ROOT } else { 'D:/tokenworks-builds' }
+      $env:TOKENWORKS_BUILD_ROOT = $buildRoot
+      $jobRoot = Join-Path $buildRoot $env:CI_JOB_ID
+      # 开发机磁盘有限：先清掉历史 .local/campus-*、.local/src-* 与过期旧构建目录，放在 npm ci 之前以便满盘时也能腾出空间。
+      pwsh -NoProfile -File ci/prune-runner-disk.ps1 -BuildRoot $buildRoot -Checkout $PWD.Path -MinFreeGB 15
+      if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      # Python 运行时等下载按校验值缓存在构建盘上，跨作业复用（Mac、Linux 同样做法）。
+      $env:DSH_DESKTOP_PACKAGE_CACHE_DIR = Join-Path $buildRoot '.cache/runtime'
+      # npm 缓存默认在用户目录，不在 Defender 排除范围内：邮件、知识工作室各装七八百个包要 3 到 5 分钟（Linux 十几秒）。
+      $env:npm_config_cache = Join-Path $buildRoot '.cache/npm'
+      # 内容没变的校园插件包直接用这台机器上次通过的构建（只用于检查，出包的作业不设，见 tools/build/run-isolated-builds.mjs）。
+      $env:TOKENWORKS_CAMPUS_BUILD_CACHE = Join-Path $buildRoot '.cache/campus-builds'
+      # 自研插件入库的界面打包文件必须与从 src/client.ts 重建的结果逐字节一致（tools/build/build-client-bundles.mjs）。
+      npm ci --prefix tools/build/client-bundles --ignore-scripts --no-audit --no-fund
+      if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      node tools/build/build-client-bundles.mjs --check
+      if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      try {
+        # 官方源码编译过一次就留在 .cache/official-tree，官方版本、学校补丁和工具链不变时下一次直接用（见 Build-Desktop.ps1 -OfficialBuildCache）。
+        pwsh -NoProfile -File tools/Build-Desktop.ps1 -DevelopmentOnly -UpstreamRoot (Join-Path $jobRoot 'dsh') -OfficialBuildCache (Join-Path $buildRoot '.cache/official-tree')
+        if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      } finally {
+        pwsh -NoProfile -File ci/remove-build-tree.ps1 -Path $jobRoot -BuildRoot $buildRoot
+        if ((Test-Path -LiteralPath '.local') -and -not (Get-Item -LiteralPath '.local' -Force).LinkType) {
+          foreach ($dir in Get-ChildItem -LiteralPath '.local' -Directory -Force -Filter 'campus-*') {
+            if ($dir.LinkType) { continue }
+            & cmd.exe /d /c rd /s /q "\\?\$($dir.FullName)"
+            if (Test-Path -LiteralPath $dir.FullName) { Remove-Item -LiteralPath $dir.FullName -Recurse -Force }
+          }
+        }
+      }
+
+# Linux 版的合并请求检查：只在改到 Linux 打包、更新或官方补丁时跑，在 Linux 开发机（token-dev）上。
+# 复用测试包脚本（来源审计、校园插件测试、官方 build:check、AppImage 打包与直接启动），但不归档。
+# TOKENWORKS_CAMPUS_CHECKS=1 让 Build-Desktop.sh 另跑 tools/checks.mjs 的完整校园组（测试和运行时探针，整个构建在 xvfb-run 下），
+# 与 Windows 的 Check-Campus 同一份清单，没有按平台跳过的探针。慢的两个探针复用本机通过记录（TOKENWORKS_PROBE_CACHE）。
+# 冷缓存约 35 分钟。12-16 起不再进资源组：token-dev 并发 2、内存 15G、硬盘 50G 以上空闲，两个检查同时跑，
+# 不再一个一个排（一摞 MR 时排队 1.5 小时以上）。各自的临时目录按并发槽分开；官方源码树缓存有锁，拿不到的那个从头编。
+check:campus:linux:
+  stage: check
+  tags: [linux-dev, tokenworks]
+  needs: []
+  timeout: 90m
+  # 只在合并请求上运行：再推送时旧的一份被取消（作业 33936 未标此项，取消后仍跑满 13 分钟）。
+  interruptible: true
+  variables:
+    <<: *linux-download-variables
+    TOKENWORKS_CAMPUS_CHECKS: "1"
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      changes:
+        - edition/desktop/**/*
+        - tools/checks.mjs
+        - desktop.lock.json
+        - edition/plugins/tokenworks-desktop/**/*
+        - edition/plugins/tokenworks-bootstrap/**/*
+        - edition/plugins/workbench-native/**/*
+        - tools/Build-Desktop.sh
+        - tools/build/prepare-desktop-dev.mjs
+        - tools/probes/smoke-*.mjs
+        - tools/release/desktop-update-source.mjs
+        - ci/build-official-test.sh
+        - ci/build-desktop-release.sh
+        - ci/setup-linux-check-runner.sh
+  script:
+    # 只改说明文档的合并请求不跑完整检查（tools/docs-only-change.mjs）。
+    - if [ "$(node tools/docs-only-change.mjs "$CI_MERGE_REQUEST_DIFF_BASE_SHA")" = docs-only ]; then echo 'Documentation-only change; campus checks skipped'; exit 0; fi
+    # 取消作业时 Runner 只给外层 su 发 SIGTERM（Runner 以 root 运行、--user 切到 gitlab-runner，令牌不让作业读到），
+    # 作业 shell 里 Runner 装的 TERM 陷阱又要等前台命令跑完才处理，10 分钟后只强杀 su，构建进程全成了孤儿
+    # （12-15 作业 48658 取消后 xvfb 和 AppImage 冒烟还在跑）。所以：先结束这个目录里上一个作业留下的进程
+    # （并发的另一个作业在另一个目录；路径带结尾斜杠，不碰 Runner 的 <项目>.tmp 脚本目录），
+    - pkill -TERM -f "$CI_PROJECT_DIR/" || true; sleep 2; pkill -KILL -f "$CI_PROJECT_DIR/" || true
+    - rm -rf .local/campus-check
+    # 临时目录放到硬盘上：这台机器的 /tmp 是 7.6G 的内存盘，被强杀的作业留下的 /tmp/dsh-* 不会有人删，
+    # 积满后 pnpm 拷文件、写文件都报 -22（12-15 夜里 !277 一摞全部失败）。每个并发槽一份，开头清空上一份，
+    # 作业结束（含取消）由 after_script 删掉；顺手删掉旧做法留在 /tmp 里、6 小时没动过的本用户目录。
+    - export TMPDIR="$HOME/tokenworks-build-cache/tmp/${CI_CONCURRENT_ID:-0}"; rm -rf "$TMPDIR"; mkdir -p "$TMPDIR"
+    - find /tmp -maxdepth 1 -user "$(id -un)" -name 'dsh-*' -mmin +360 -exec rm -rf {} + 2>/dev/null || true
+    # 内容没变的校园插件包复用本机上次通过的构建（只用于合并请求检查，出包的作业不设，见 tools/build/run-isolated-builds.mjs）。
+    - export TOKENWORKS_CAMPUS_BUILD_CACHE="$HOME/tokenworks-build-cache/campus-builds"
+    # 官方源码树在本机上次通过、键没变就复用，官方编译只做增量（ci/build-official-test.sh）。树不在本作业目录里，
+    # 上面按目录清残留进程管不到它；拿到树的作业把自己的目录写进 owner，只在 owner 是本目录（同一并发槽上一个被强杀的作业）时清，
+    # 另一个并发槽正在用这棵树的作业不受影响。
+    - export TOKENWORKS_OFFICIAL_BUILD_CACHE="$HOME/tokenworks-build-cache/official-tree"
+    - if [ "$(cat "$TOKENWORKS_OFFICIAL_BUILD_CACHE/owner" 2>/dev/null)" = "$CI_PROJECT_DIR" ]; then pkill -TERM -f "$TOKENWORKS_OFFICIAL_BUILD_CACHE/" || true; sleep 2; pkill -KILL -f "$TOKENWORKS_OFFICIAL_BUILD_CACHE/" || true; fi
+    # 构建放后台、用 wait 等：wait 收到信号立刻返回，自己的陷阱把整个进程组一起结束，不再干等前台命令跑完。
+    - trap 'trap - TERM; echo "Job terminated, stopping its processes"; kill -TERM 0' TERM; bash ci/build-official-test.sh .local/campus-check & wait $!
+  after_script:
+    - rm -rf .local/campus-check/publish
+    # 取消时 GitLab 也跑 after_script：再按目录清一遍残留进程。
+    - pkill -TERM -f "$CI_PROJECT_DIR/" || true
+    - rm -rf "$HOME/tokenworks-build-cache/tmp/${CI_CONCURRENT_ID:-0}"
+    - if [ "$(cat "$HOME/tokenworks-build-cache/official-tree/owner" 2>/dev/null)" = "$CI_PROJECT_DIR" ]; then pkill -TERM -f "$HOME/tokenworks-build-cache/official-tree/" || true; fi
+  artifacts:
+    when: always
+    expire_in: 7 days
+    paths:
+      - .local/campus-check/evidence/
+
+# 新底座（0.2.201 起）正式版：只在受保护的 v0.2.2xx 标签上构建签名包，归档到各 Runner 的 tokenworks-releases/<版本>/。
+# 标签流水线把签名包传到云盘 TokenWorks/<版本>/；建发布页、写更新源和迁移清单由负责人运行 ci/release-desktop.sh。见 docs/official-desktop/CICD.md「正式版」。
+.release-desktop: &release-desktop
+  stage: build
+  # 两个前置检查跑在开发机上（也跑未审的合并请求代码），只等它们通过，不取它们的 artifact 或 dotenv。
+  needs:
+    - job: check
+      optional: true
+      artifacts: false
+    - job: check:nightly
+      optional: true
+      artifacts: false
+  timeout: 6h
+  artifacts:
+    name: tokenworks-$CI_JOB_NAME-$CI_PIPELINE_IID
+    when: always
+    expire_in: 90 days
+    paths:
+      - .local/release-output/version.txt
+      - .local/release-output/publish/*.sha256
+      - .local/release-output/publish/*.sha512
+      - .local/release-output/publish/*.yml
+      - .local/release-output/evidence/
+
+# 整包在插着 YubiKey 的办公室 Windows 上构建：官方流程打包时逐个文件调用 ci/codesign.ps1 签名。
+release:desktop:windows:
+  <<: *release-desktop
+  # 标签发版；或演练：受保护 dev 上运行流水线并设 BUILD_RELEASE_DESKTOP=1，出 <版本>-test.* 的签名包，只归档不发布。
+  # 演练时 RELEASE_PLATFORMS 可只选部分平台（如 macos），缺省三个都跑。
+  rules:
+    - if: $CI_COMMIT_TAG =~ /^v0\.(2\.2\d\d|3\.[1-9]\d*)$/ && $CI_COMMIT_REF_PROTECTED == "true"
+    - if: *nightly-schedule
+      # 比较上一次 nightly 的提交需要完整历史（ci/nightly-skip.ps1）。
+      variables:
+        GIT_DEPTH: "0"
+    - if: $BUILD_RELEASE_DESKTOP == "1" && ($CI_PIPELINE_SOURCE == "web" || $CI_PIPELINE_SOURCE == "api") && $CI_COMMIT_BRANCH == "dev" && $CI_COMMIT_REF_PROTECTED == "true" && ($RELEASE_PLATFORMS == null || $RELEASE_PLATFORMS =~ /windows/)
+  tags: [windows, tokenworks, codesign]
+  resource_group: tokenworks-codesign
+  variables: *windows-download-variables
+  script:
+    - $out = @(pwsh -NoProfile -File ci/nightly-skip.ps1 -Platform windows -Check); if ($LASTEXITCODE) { exit $LASTEXITCODE }; $out | Write-Host; if ($out[-1] -eq 'skip') { exit 0 }
+    - pwsh -NoProfile -File ci/build-desktop-release.ps1 -Output .local/release-output -BuildRoot D:/tokenworks-builds
+    # 正式与 nightly 包上传后读回校验，演练包留在 Runner。
+    - if ($env:CI_COMMIT_TAG -or ($env:BUILD_NIGHTLY_DESKTOP -eq '1' -and $env:CI_PIPELINE_SOURCE -eq 'schedule')) { pwsh -NoProfile -File ci/upload-release.ps1 -Output .local/release-output -RequireUpload; if ($LASTEXITCODE) { exit $LASTEXITCODE } }
+    - pwsh -NoProfile -File ci/nightly-skip.ps1 -Platform windows -Mark; if ($LASTEXITCODE) { exit $LASTEXITCODE }
+
+release:desktop:macos-arm64:
+  <<: *release-desktop
+  # 标签发版；或演练：受保护 dev 上运行流水线并设 BUILD_RELEASE_DESKTOP=1，出 <版本>-test.* 的签名包，只归档不发布。
+  # 演练时 RELEASE_PLATFORMS 可只选部分平台（如 macos），缺省三个都跑。
+  rules:
+    - if: $CI_COMMIT_TAG =~ /^v0\.(2\.2\d\d|3\.[1-9]\d*)$/ && $CI_COMMIT_REF_PROTECTED == "true"
+    - if: *nightly-schedule
+      # 比较上一次 nightly 的提交需要完整历史（ci/nightly-skip.ps1）。
+      variables:
+        GIT_DEPTH: "0"
+    - if: $BUILD_RELEASE_DESKTOP == "1" && ($CI_PIPELINE_SOURCE == "web" || $CI_PIPELINE_SOURCE == "api") && $CI_COMMIT_BRANCH == "dev" && $CI_COMMIT_REF_PROTECTED == "true" && ($RELEASE_PLATFORMS == null || $RELEASE_PLATFORMS =~ /macos/)
+  tags: [macos, tokenworks]
+  resource_group: tokenworks-macos-release
+  variables:
+    npm_config_registry: https://registry.npmjs.org
+    pnpm_config_registry: https://registry.npmjs.org
+  script:
+    - out=$(pwsh -NoProfile -File ci/nightly-skip.ps1 -Platform macos-arm64 -Check); echo "$out"; [ "$(printf '%s\n' "$out" | tail -n 1)" != skip ] || exit 0
+    - bash ci/build-desktop-release.sh .local/release-output
+    - if [ -n "${CI_COMMIT_TAG:-}" ] || { [ "${BUILD_NIGHTLY_DESKTOP:-}" = 1 ] && [ "$CI_PIPELINE_SOURCE" = schedule ]; }; then pwsh -NoProfile -File ci/upload-release.ps1 -Output .local/release-output -RequireUpload; fi
+    - pwsh -NoProfile -File ci/nightly-skip.ps1 -Platform macos-arm64 -Mark
+
+release:desktop:linux:
+  <<: *release-desktop
+  # 标签发版；或演练：受保护 dev 上运行流水线并设 BUILD_RELEASE_DESKTOP=1，出 <版本>-test.* 的签名包，只归档不发布。
+  # 演练时 RELEASE_PLATFORMS 可只选部分平台（如 macos），缺省三个都跑。
+  rules:
+    - if: $CI_COMMIT_TAG =~ /^v0\.(2\.2\d\d|3\.[1-9]\d*)$/ && $CI_COMMIT_REF_PROTECTED == "true"
+    - if: *nightly-schedule
+      # 比较上一次 nightly 的提交需要完整历史（ci/nightly-skip.ps1）。
+      variables:
+        GIT_DEPTH: "0"
+    - if: $BUILD_RELEASE_DESKTOP == "1" && ($CI_PIPELINE_SOURCE == "web" || $CI_PIPELINE_SOURCE == "api") && $CI_COMMIT_BRANCH == "dev" && $CI_COMMIT_REF_PROTECTED == "true" && ($RELEASE_PLATFORMS == null || $RELEASE_PLATFORMS =~ /linux/)
+  tags: [linux, tokenworks]
+  resource_group: tokenworks-linux-release
+  variables: *linux-download-variables
+  script:
+    - out=$(pwsh -NoProfile -File ci/nightly-skip.ps1 -Platform linux -Check); echo "$out"; [ "$(printf '%s\n' "$out" | tail -n 1)" != skip ] || exit 0
+    - bash ci/build-desktop-release.sh .local/release-output
+    - if [ -n "${CI_COMMIT_TAG:-}" ] || { [ "${BUILD_NIGHTLY_DESKTOP:-}" = 1 ] && [ "$CI_PIPELINE_SOURCE" = schedule ]; }; then pwsh -NoProfile -File ci/upload-release.ps1 -Output .local/release-output -RequireUpload; fi
+    - pwsh -NoProfile -File ci/nightly-skip.ps1 -Platform linux -Mark
+
+# 代码签名链路测试：签名机生成未签名 exe 并签名（YubiKey）→ dev 机校验。
+# 不进入发版流程。在 main 上“运行流水线”并设变量 CODESIGN_TEST=1 触发。
+.codesign-test: &codesign-test
+  stage: codesign-test
+  rules:
+    - if: $BUILD_OFFICIAL_DESKTOP == "1"
+      when: never
+    - if: $CODESIGN_TEST == "1" && $CI_PIPELINE_SOURCE == "web" && $CI_COMMIT_REF_PROTECTED == "true"
+
+# 设 CODESIGN_CHECK_ONLY=1 只检查环境、不签名。
+codesign:test:sign:
+  stage: codesign-test
+  rules:
+    - if: $BUILD_OFFICIAL_DESKTOP == "1"
+      when: never
+    - if: $CODESIGN_TEST == "1" && $CI_PIPELINE_SOURCE == "web" && $CI_COMMIT_REF_PROTECTED == "true"
+  tags: [codesign, tokenworks]
+  needs: []
+  script:
+    - if ($env:CODESIGN_CHECK_ONLY -eq '1') { pwsh -NoProfile -File ci/codesign.ps1 -CheckOnly; exit $LASTEXITCODE }
+    # 待签的测试 exe 在签名机上现做：签名机不接 dev 机（跑合并请求代码）交来的任何文件。
+    - if (Test-Path codesign-test) { Remove-Item -Recurse -Force codesign-test }
+    - powershell.exe -NoProfile -ExecutionPolicy Bypass -File ci/codesign-test-exe.ps1 -Output codesign-test/tokenworks-codesign-test.exe
+    - |
+      $sig = Get-AuthenticodeSignature codesign-test/tokenworks-codesign-test.exe
+      if ($sig.Status -ne 'NotSigned') { throw "Expected an unsigned test exe, got $($sig.Status)" }
+      (Get-FileHash codesign-test/tokenworks-codesign-test.exe -Algorithm SHA256).Hash.ToLowerInvariant() | Set-Content codesign-test/unsigned.sha256 -NoNewline
+      Write-Host "Unsigned SHA256: $(Get-Content codesign-test/unsigned.sha256)"
+    - pwsh -NoProfile -File ci/codesign.ps1 -Path codesign-test/tokenworks-codesign-test.exe
+    - (Get-FileHash codesign-test/tokenworks-codesign-test.exe -Algorithm SHA256).Hash.ToLowerInvariant() | Set-Content codesign-test/signed.sha256 -NoNewline
+  artifacts:
+    paths: [codesign-test/]
+    expire_in: 1 day
+
+codesign:test:verify:
+  <<: *codesign-test
+  tags: [windows, tokenworks, dev]
+  needs: ["codesign:test:sign"]
+  script:
+    - if ($env:CODESIGN_CHECK_ONLY -eq '1') { Write-Host 'Check-only run, nothing was signed'; exit 0 }
+    - |
+      $exe = 'codesign-test/tokenworks-codesign-test.exe'
+      $sig = Get-AuthenticodeSignature $exe
+      if ($sig.Status -ne 'Valid') { throw "Signature status on the build runner: $($sig.Status) $($sig.StatusMessage)" }
+      if (-not $sig.TimeStamperCertificate) { throw 'Signature has no RFC 3161 timestamp' }
+      $hash = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLowerInvariant()
+      if ($hash -ne (Get-Content codesign-test/signed.sha256 -Raw).Trim()) { throw 'Signed artifact changed between jobs' }
+      if ($hash -eq (Get-Content codesign-test/unsigned.sha256 -Raw).Trim()) { throw 'Signing did not change the file' }
+      Write-Host "Signer:        $($sig.SignerCertificate.Subject)"
+      Write-Host "Timestamper:   $($sig.TimeStamperCertificate.Subject)"
+      Write-Host "SHA256 before: $((Get-Content codesign-test/unsigned.sha256 -Raw).Trim())"
+      Write-Host "SHA256 after:  $hash"
+      & ./codesign-test/tokenworks-codesign-test.exe
+
+# Manual development builds. No release page, tags or update feed.
+cleanup:review:windows:
+  stage: check
+  # 清理的是签名机上的历史归档。
+  tags: [windows, tokenworks, codesign]
+  variables:
+    GIT_CLEAN_FLAGS: -ffdx -e .local/
+  resource_group: tokenworks-windows-test-build
+  rules:
+    - if: $BUILD_OFFICIAL_DESKTOP == "1" && $CLEANUP_REVIEW_BUILDS == "1" && ($CI_PIPELINE_SOURCE == "web" || $CI_PIPELINE_SOURCE == "api") && $CI_COMMIT_BRANCH == "dev" && $CI_COMMIT_REF_PROTECTED == "true"
+      when: manual
+  script:
+    - pwsh -NoProfile -File ci/cleanup-review-builds.ps1
+
+inspect:official:windows:
+  stage: check
+  # 盘点的是签名机上的旧构建目录和归档。
+  tags: [windows, tokenworks, codesign]
+  variables:
+    GIT_CLEAN_FLAGS: -ffdx -e .local/
+  resource_group: tokenworks-windows-test-build
+  rules:
+    - if: $BUILD_OFFICIAL_DESKTOP == "1" && $INSPECT_WINDOWS_BUILDS == "1" && ($CI_PIPELINE_SOURCE == "web" || $CI_PIPELINE_SOURCE == "api") && $CI_COMMIT_BRANCH == "dev" && $CI_COMMIT_REF_PROTECTED == "true"
+  script:
+    - pwsh -NoProfile -File ci/inspect-official-builds.ps1
+
+inspect:official:linux:
+  stage: check
+  # 盘点受保护 dev 的归档，归档在受保护 Runner 的用户目录下。
+  tags: [linux-dev-protected, tokenworks]
+  resource_group: tokenworks-linux-test-build
+  variables:
+    GIT_CLEAN_FLAGS: -ffdx -e .local/
+  rules:
+    - if: $BUILD_OFFICIAL_DESKTOP == "1" && $INSPECT_LINUX_BUILDS == "1" && ($CI_PIPELINE_SOURCE == "web" || $CI_PIPELINE_SOURCE == "api") && $CI_COMMIT_BRANCH == "dev" && $CI_COMMIT_REF_PROTECTED == "true"
+  script:
+    - 'node ci/inspect-official-linux.mjs'
+  artifacts:
+    when: always
+    expire_in: 14 days
+    paths: [.local/appimage-evidence/]
+
+build:official:windows:
+  stage: build
+  tags: [windows, tokenworks, dev]
+  needs:
+    - job: check
+      optional: true
+  variables:
+    <<: *windows-download-variables
+    # 开发机较慢：校园插件包同时跑时，文献插件首次加载 PDF 组件会超过测试的 5 秒上限（作业 33775）。
+    TOKENWORKS_CAMPUS_BUILD_CONCURRENCY: "1"
+  resource_group: tokenworks-windows-test-build
+  timeout: 6h
+  rules:
+    - if: $CLEANUP_REVIEW_BUILDS == "1" || $INSPECT_WINDOWS_BUILDS == "1" || $INSPECT_LINUX_BUILDS == "1" || $UPLOAD_INTERNAL_WINDOWS_VERSION || $UPLOAD_INTERNAL_LINUX_VERSION
+      when: never
+    # 受保护 dev 上的包由 build:official:windows:protected 在受保护的 Runner 上打（审计 M4）。
+    - if: $CI_COMMIT_BRANCH == "dev" && $CI_COMMIT_REF_PROTECTED == "true"
+      when: never
+    - if: $BUILD_OFFICIAL_DESKTOP == "1" && $BUILD_WINDOWS_DEV != "0" && $CI_PIPELINE_SOURCE == "web" && $CI_COMMIT_BRANCH
+      interruptible: true
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME != $CI_DEFAULT_BRANCH
+      when: manual
+      allow_failure: true
+      interruptible: true
+    - if: $CI_PIPELINE_SOURCE == "web" && $CI_COMMIT_BRANCH && $BUILD_OFFICIAL_DESKTOP != "1" && $BUILD_RELEASE_DESKTOP != "1" && $CODESIGN_TEST != "1"
+      when: manual
+      allow_failure: true
+      interruptible: true
+  script:
+    - |
+      $output = ".local/ci-$env:CI_JOB_ID/output"
+      # 构建盘由 Runner 的系统环境变量 TOKENWORKS_BUILD_ROOT 给出（setup-windows-runner.ps1 写入）。
+      $buildRoot = if ($env:TOKENWORKS_BUILD_ROOT) { $env:TOKENWORKS_BUILD_ROOT } else { 'D:/tokenworks-builds' }
+      $env:TOKENWORKS_BUILD_ROOT = $buildRoot
+      $env:DSH_DESKTOP_PACKAGE_CACHE_DIR = Join-Path $buildRoot '.cache/runtime'
+      # npm ci 按锁文件里的完整性校验每个包，共用缓存不会换掉包的内容。
+      $env:npm_config_cache = Join-Path $buildRoot '.cache/npm'
+      try {
+        pwsh -NoProfile -File ci/build-official-test.ps1 -Output $output -BuildRoot $buildRoot
+        if ($LASTEXITCODE) { exit $LASTEXITCODE }
+        pwsh -NoProfile -File ci/upload-release.ps1 -Output $output -ArchiveOnly -RequireUpload
+        if ($LASTEXITCODE) { exit $LASTEXITCODE }
+        $version = (Get-Content "$output/version.txt" -Raw).Trim()
+        $keepArchive = $env:CI_COMMIT_BRANCH -eq 'dev' -and $env:CI_COMMIT_REF_PROTECTED -eq 'true'
+        if ($keepArchive) {
+          pwsh -NoProfile -File ci/upload-internal-package.ps1 -Version $version
+        } else {
+          pwsh -NoProfile -File ci/upload-internal-package.ps1 -Version $version -RemoveArchived
+        }
+        if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      } finally {
+        Remove-Item -Path "$output/publish/*.exe" -Force -ErrorAction SilentlyContinue
+      }
+  artifacts:
+    expire_in: 14 days
+    paths:
+      - .local/ci-$CI_JOB_ID/output/version.txt
+      - .local/ci-$CI_JOB_ID/output/publish/*.sha256
+      - .local/ci-$CI_JOB_ID/output/evidence/
+      - .local/internal-package-link.md
+
+# 受保护 dev 上的 Windows 测试包：在受保护的 Runner 上打，与合并请求作业分开（审计 M4，12-12）。
+# 不用标签变量：GitLab 19.6 选 Runner 时不认 rules:variables 设的标签变量（12-13 作业 47808 落到了不受保护的开发机）。
+build:official:windows:protected:
+  extends: build:official:windows
+  tags: [windows, tokenworks, dev-protected]
+  rules:
+    - if: $CLEANUP_REVIEW_BUILDS == "1" || $INSPECT_WINDOWS_BUILDS == "1" || $INSPECT_LINUX_BUILDS == "1" || $UPLOAD_INTERNAL_WINDOWS_VERSION || $UPLOAD_INTERNAL_LINUX_VERSION
+      when: never
+    - if: $BUILD_OFFICIAL_DESKTOP == "1" && $BUILD_WINDOWS_DEV != "0" && ($CI_PIPELINE_SOURCE == "web" || $CI_PIPELINE_SOURCE == "api") && $CI_COMMIT_BRANCH == "dev" && $CI_COMMIT_REF_PROTECTED == "true"
+      interruptible: true
+    - if: $CI_PIPELINE_SOURCE == "web" && $CI_COMMIT_BRANCH == "dev" && $CI_COMMIT_REF_PROTECTED == "true" && $BUILD_OFFICIAL_DESKTOP != "1" && $BUILD_RELEASE_DESKTOP != "1" && $CODESIGN_TEST != "1"
+      when: manual
+      allow_failure: true
+      interruptible: true
+
+build:official:linux:
+  stage: build
+  tags: [linux-dev, tokenworks]
+  needs:
+    - job: check
+      optional: true
+  resource_group: tokenworks-linux-test-build
+  variables: *linux-download-variables
+  timeout: 6h
+  rules:
+    - if: $CLEANUP_REVIEW_BUILDS == "1" || $INSPECT_WINDOWS_BUILDS == "1" || $INSPECT_LINUX_BUILDS == "1" || $UPLOAD_INTERNAL_WINDOWS_VERSION || $UPLOAD_INTERNAL_LINUX_VERSION
+      when: never
+    # 受保护 dev 上的包由 build:official:linux:protected 在受保护的 Runner 上打（审计 M4）。
+    - if: $CI_COMMIT_BRANCH == "dev" && $CI_COMMIT_REF_PROTECTED == "true"
+      when: never
+    - if: $BUILD_OFFICIAL_DESKTOP == "1" && $BUILD_LINUX_DEV == "1" && $CI_PIPELINE_SOURCE == "web" && $CI_COMMIT_BRANCH
+      interruptible: true
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME != $CI_DEFAULT_BRANCH
+      when: manual
+      allow_failure: true
+      interruptible: true
+    - if: $CI_PIPELINE_SOURCE == "web" && $CI_COMMIT_BRANCH && $BUILD_OFFICIAL_DESKTOP != "1" && $BUILD_RELEASE_DESKTOP != "1" && $CODESIGN_TEST != "1"
+      when: manual
+      allow_failure: true
+      interruptible: true
+  script:
+    - |
+      trap 'rm -f .local/test-output/publish/*.AppImage' EXIT
+      bash ci/build-official-test.sh .local/test-output
+      pwsh -NoProfile -Command '& ./ci/upload-release.ps1 -Output .local/test-output -ArchiveOnly -RequireUpload'
+      version=$(tr -d '[:space:]' < .local/test-output/version.txt)
+      if [ "${CI_COMMIT_BRANCH:-}" = dev ] && [ "${CI_COMMIT_REF_PROTECTED:-}" = true ]; then
+        pwsh -NoProfile -File ci/upload-internal-package.ps1 -Version "$version"
+      else
+        pwsh -NoProfile -File ci/upload-internal-package.ps1 -Version "$version" -RemoveArchived
+      fi
+  artifacts:
+    expire_in: 14 days
+    paths:
+      - .local/test-output/version.txt
+      - .local/test-output/publish/*.sha256
+      - .local/test-output/evidence/
+      - .local/internal-package-link.md
+
+# 受保护 dev 上的 Linux 测试包：在受保护的 Runner 上打，与合并请求作业分开（审计 M4，12-12）。
+# 不用标签变量：GitLab 19.6 选 Runner 时不认 rules:variables 设的标签变量（12-13 作业 47808 落到了不受保护的开发机）。
+build:official:linux:protected:
+  extends: build:official:linux
+  tags: [linux-dev-protected, tokenworks]
+  rules:
+    - if: $CLEANUP_REVIEW_BUILDS == "1" || $INSPECT_WINDOWS_BUILDS == "1" || $INSPECT_LINUX_BUILDS == "1" || $UPLOAD_INTERNAL_WINDOWS_VERSION || $UPLOAD_INTERNAL_LINUX_VERSION
+      when: never
+    - if: $BUILD_OFFICIAL_DESKTOP == "1" && $BUILD_LINUX_DEV == "1" && ($CI_PIPELINE_SOURCE == "web" || $CI_PIPELINE_SOURCE == "api") && $CI_COMMIT_BRANCH == "dev" && $CI_COMMIT_REF_PROTECTED == "true"
+      interruptible: true
+    - if: $CI_PIPELINE_SOURCE == "web" && $CI_COMMIT_BRANCH == "dev" && $CI_COMMIT_REF_PROTECTED == "true" && $BUILD_OFFICIAL_DESKTOP != "1" && $BUILD_RELEASE_DESKTOP != "1" && $CODESIGN_TEST != "1"
+      when: manual
+      allow_failure: true
+      interruptible: true
+
+upload:internal:windows:
+  stage: build
+  # 读受保护 Windows 开发机本机归档里 build:official:windows 在受保护 dev 上打的包。
+  tags: [windows, tokenworks, dev-protected]
+  resource_group: tokenworks-windows-test-build
+  variables:
+    GIT_CLEAN_FLAGS: -ffdx -e .local/
+  rules:
+    - if: $BUILD_OFFICIAL_DESKTOP == "1" && $UPLOAD_INTERNAL_WINDOWS_VERSION && ($CI_PIPELINE_SOURCE == "web" || $CI_PIPELINE_SOURCE == "api") && $CI_COMMIT_BRANCH == "dev" && $CI_COMMIT_REF_PROTECTED == "true"
+  script:
+    - pwsh -NoProfile -File ci/upload-internal-package.ps1 -Version $env:UPLOAD_INTERNAL_WINDOWS_VERSION
+  artifacts:
+    paths: [.local/internal-package-link.md]
+    expire_in: 14 days
+
+upload:internal:linux:
+  stage: build
+  # 读受保护 Runner 本机归档里 build:official:linux 在受保护 dev 上打的包。
+  tags: [linux-dev-protected, tokenworks]
+  resource_group: tokenworks-linux-test-build
+  variables:
+    GIT_CLEAN_FLAGS: -ffdx -e .local/
+  rules:
+    - if: $BUILD_OFFICIAL_DESKTOP == "1" && $UPLOAD_INTERNAL_LINUX_VERSION && ($CI_PIPELINE_SOURCE == "web" || $CI_PIPELINE_SOURCE == "api") && $CI_COMMIT_BRANCH == "dev" && $CI_COMMIT_REF_PROTECTED == "true"
+  script:
+    - pwsh -NoProfile -Command '& ./ci/upload-internal-package.ps1 -Version $env:UPLOAD_INTERNAL_LINUX_VERSION'
+  artifacts:
+    paths: [.local/internal-package-link.md]
+    expire_in: 14 days

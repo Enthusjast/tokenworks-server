@@ -1,0 +1,55 @@
+{
+  "name": "@chatecnu-work/dsh-skill-manager-native",
+  "version": "0.1.0-dev",
+  "description": "Bundled personal skill creation, import and recoverable removal for TokenWorks",
+  "private": true,
+  "engines": {
+    "node": ">=24.9",
+    "dsh": ">=0.3.0-rc.2 <0.4.0-0"
+  },
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./package.json": "./package.json",
+    "./core": "./lib/core.js",
+    "./typert": "./lib/typert.host.js",
+    "./remote": "./lib/typert.remote-client.js",
+    "./locale/*": "./locale/*",
+    "./client": "./lib/client.js"
+  },
+  "files": [
+    "lib/**/*.js",
+    "locale"
+  ],
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "4.0.2",
+    "@deepseek-ai/dsh-typert-protocol": ">=0.3.0-rc.2 <0.4.0-0",
+    "yaml": "2.9.0",
+    "zod": "^4.4.3",
+    "@deepseek-ai/dsh-skill-filesystem": ">=0.3.0-rc.2 <0.4.0-0",
+    "@chatecnu-work/dsh-skill-control-native": "0.1.0-dev",
+    "@chatecnu-work/dsh-skill-settings-native": "0.1.0-dev",
+    "@ustc/tokenworks-desktop": "0.0.0-dev",
+    "@deepseek-ai/dsh-client-ui-primitives": ">=0.3.0-rc.2 <0.4.0-0",
+    "@deepseek-ai/dsh-client-store": ">=0.3.0-rc.2 <0.4.0-0",
+    "react": "^18.2.0 || ^19.3.1"
+  },
+  "license": "MulanPSL-2.0 AND MIT",
+  "dsh": {
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-settings",
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-ui-sidebar",
+        "@deepseek-ai/dsh-client-ui-session",
+        "@deepseek-ai/dsh-api-session-controller",
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-renderer",
+        "@deepseek-ai/dsh-api-remotes",
+        "@deepseek-ai/dsh-client-ui-workspace"
+      ]
+    }
+  }
+}

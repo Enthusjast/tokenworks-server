@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>工作台场景预览</title>
+<style>
+  /* 模拟 DSH 首页用到的变量：深色与官方一样标在 body[data-ds-dark-theme] 上；强调色由下面的“配色”按钮切换。 */
+  body { --dsw-alias-label-primary: #1a1a1f; --dsw-alias-label-secondary: #6b6b75; --ds-font-family-code: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --dsw-alias-state-business-primary: var(--accent-light); --bg: #fff; --line: #e4e4ea; --badge-bg: #eef3ff; --badge-fg: #2b5bd7; }
+  body[data-ds-dark-theme] { --dsw-alias-label-primary: #ececf1; --dsw-alias-label-secondary: #9a9aa5; --dsw-alias-state-business-primary: var(--accent-dark); --bg: #151517; --line: #2c2c31; --badge-bg: #1e2a44; --badge-fg: #9db8ff; }
+  body { margin: 0; background: var(--bg); color: var(--dsw-alias-label-primary); font: 14px/1.5 system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
+  header { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+  header strong { margin-right: 8px; }
+  button { font: inherit; padding: 4px 10px; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: inherit; cursor: pointer; }
+  button.draft { border-style: dashed; color: var(--dsw-alias-label-secondary); }
+  label { display: inline-flex; align-items: center; gap: 6px; }
+  #status { color: var(--dsw-alias-label-secondary); }
+  /* 与 DSH 首页同结构：根节点隔离层叠上下文，标题和输入框作为一组垂直居中（标题中心约在 50% 上方 90px），输入框顶边在标题中心下方约 115px。 */
+  .home { position: relative; isolation: isolate; height: 62vh; min-height: 440px; overflow: hidden; border-bottom: 1px solid var(--line); cursor: pointer; }
+  .mock_stack { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; align-items: center; gap: 83px; }
+  .mock_headline { display: flex; align-items: center; gap: 7px; font-size: 26px; font-weight: 500; line-height: 32px; }
+  .mock_badge { align-self: flex-start; padding: 1px 7px 0; border-radius: 999px; background: var(--badge-bg); color: var(--badge-fg); font: 500 12px/18px var(--ds-font-family-code); }
+  .mock_composer { width: min(680px, 86vw); height: 96px; border: 1px solid var(--line); border-radius: 18px; background: var(--bg); display: flex; align-items: flex-start; padding: 14px 18px; box-sizing: border-box; color: var(--dsw-alias-label-secondary); cursor: text; }
+  .strips { padding: 12px 16px; display: grid; gap: 12px; }
+  .strip h3 { margin: 0 0 4px; font-size: 13px; font-weight: 600; }
+  .strip .frames { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; }
+  .strip canvas { width: 100%; image-rendering: pixelated; background: #000; border-radius: 4px; }
+</style>
+</head>
+<body>
+<header>
+  <strong>工作台场景预览</strong>
+  <button id="random">随机播放（已定稿）</button>
+  <span id="buttons"></span>
+  <button id="fill">填充：交替</button>
+  <button id="theme">外观：浅色</button>
+  <button id="skin">配色：科大蓝</button>
+  <label>定格 <input id="freeze" type="range" min="0" max="1" step="0.005" value="0.8"></label>
+  <button id="release">解除定格</button>
+  <span id="status">点击下方空白处也会播放；虚线按钮是设计中的场景</span>
+</header>
+<div class="home">
+  <div class="tw-hero-scenes-layer" id="layer">
+    <div class="tw-hero-slogan" id="slogan" aria-hidden="true"></div>
+    <canvas class="tw-hero-scenes-canvas" id="canvas" aria-hidden="true"></canvas>
+    <div class="mock_stack">
+      <div class="mock_headline"><span>红专并进，理实交融</span><span class="mock_badge">预览版</span></div>
+      <div class="mock_composer" data-composer-card>描述你想要构建的内容（这里点击不会播放）</div>
+    </div>
+  </div>
+</div>
+<section class="strips" id="strips"></section>
+<script type="module">
+  import { FRAME, seededRandom } from '../src/engine.js'
+  import { SCENES, DRAFT_SCENES } from '../src/scenes.js'
+  import { attachHeroStage, ensureStyle, isBlankClick } from '../src/stage.js'
+  ensureStyle()
+  const all = [...SCENES, ...DRAFT_SCENES]
+  const status = document.getElementById('status')
+  const layer = document.getElementById('layer')
+  const stage = attachHeroStage({
+    layer, canvas: document.getElementById('canvas'), slogan: document.getElementById('slogan'),
+    scenes: all, shuffleCount: SCENES.length, autoplay: true,
+    onPlay: (scene, fill) => { status.textContent = `${all.find(s => s.id === scene).name.zh} · ${fill === 'code' ? '文字' : '圆点'}` },
+  })
+  window.heroStage = stage
+  let fillMode
+  let current = SCENES[0].id
+  const fillButton = document.getElementById('fill')
+  fillButton.onclick = () => {
+    fillMode = fillMode === undefined ? 'dots' : fillMode === 'dots' ? 'code' : undefined
+    fillButton.textContent = `填充：${fillMode === undefined ? '交替' : fillMode === 'dots' ? '圆点' : '文字'}`
+  }
+  const play = scene => { stage.cancel(); if (scene) current = scene; stage.play({ scene, fill: fillMode }) }
+  document.getElementById('random').onclick = () => play()
+  layer.addEventListener('click', event => { if (isBlankClick(event)) stage.play({ fill: fillMode }) })
+  for (const scene of all) {
+    const button = document.createElement('button')
+    button.textContent = scene.name.zh
+    if (DRAFT_SCENES.includes(scene)) button.className = 'draft'
+    button.onclick = () => play(scene.id)
+    document.getElementById('buttons').append(button, ' ')
+  }
+  // 定格：拖动滑块把当前场景停在某个进度上，切换外观、配色时原地重画，便于对比。
+  const freeze = document.getElementById('freeze')
+  window.still = (progress = Number(freeze.value), scene = current, fill = fillMode ?? 'dots') => stage.still({ scene, progress, fill })
+  freeze.oninput = () => window.still()
+  document.getElementById('release').onclick = () => stage.cancel()
+  const themeButton = document.getElementById('theme')
+  themeButton.onclick = () => {
+    const dark = document.body.toggleAttribute('data-ds-dark-theme')
+    themeButton.textContent = `外观：${dark ? '深色' : '浅色'}`
+  }
+  // 四种配色的强调色 [浅色, 深色]：后三个取自 tokenworks-skins，DSH 原版是近似值。
+  const skins = [['科大蓝', '#034EA1', '#6FA3E8'], ['眼镜湖青', '#0F7C78', '#4FC2B8'], ['樱花粉', '#C2477A', '#F08CB4'], ['DSH 原版', '#4D6BFE', '#8C9EFF']]
+  let skin = 0
+  const skinButton = document.getElementById('skin')
+  const applySkin = () => {
+    document.body.style.setProperty('--accent-light', skins[skin][1])
+    document.body.style.setProperty('--accent-dark', skins[skin][2])
+    skinButton.textContent = `配色：${skins[skin][0]}`
+  }
+  skinButton.onclick = () => { skin = (skin + 1) % skins.length; applySkin() }
+  applySkin()
+
+  // 每个场景取 8 帧原样画出遮罩：亮度 = 绿色通道（不透明度）。
+  function frameCanvas(scene, progress, state) {
+    const canvas = document.createElement('canvas')
+    canvas.width = FRAME.width
+    canvas.height = FRAME.height
+    const g = canvas.getContext('2d')
+    g.fillStyle = '#000'
+    g.fillRect(0, 0, FRAME.width, FRAME.height)
+    g.save()
+    scene.draw(g, progress, state)
+    g.restore()
+    const image = g.getImageData(0, 0, FRAME.width, FRAME.height)
+    for (let i = 0; i < image.data.length; i += 4) {
+      const v = image.data[i + 1]
+      image.data[i] = image.data[i + 2] = v
+    }
+    g.putImageData(image, 0, 0)
+    return canvas
+  }
+  const strips = document.getElementById('strips')
+  for (const scene of all) {
+    const box = document.createElement('div')
+    box.className = 'strip'
+    const tag = DRAFT_SCENES.includes(scene) ? '设计中' : `标语：${scene.slogan?.zh ?? '无'}`
+    box.innerHTML = `<h3>${scene.name.zh}（${scene.durationMs / 1000}s · ${tag}）</h3><div class="frames"></div>`
+    const state = scene.setup(seededRandom(7))
+    for (let k = 0; k < 8; k++) box.querySelector('.frames').append(frameCanvas(scene, (k + 0.5) / 8, state))
+    strips.append(box)
+  }
+  // 调试用：inspect('light-source', [0.3, 0.5]) 把指定帧的遮罩放大铺满窗口，再点一下关闭。
+  window.inspect = (id, progresses) => {
+    document.getElementById('inspect')?.remove()
+    const scene = all.find(s => s.id === id)
+    const state = scene.setup(seededRandom(7))
+    const overlay = document.createElement('div')
+    overlay.id = 'inspect'
+    overlay.style.cssText = 'position:fixed;inset:0;background:#222;display:grid;grid-template-columns:repeat(2,1fr);gap:6px;padding:6px;align-content:start;z-index:9'
+    for (const p of progresses) {
+      const c = frameCanvas(scene, p, state)
+      c.style.cssText = 'width:100%;image-rendering:pixelated'
+      overlay.append(c)
+    }
+    overlay.onclick = () => overlay.remove()
+    document.body.append(overlay)
+  }
+</script>
+</body>
+</html>

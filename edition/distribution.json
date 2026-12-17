@@ -1,0 +1,615 @@
+{
+  "schemaVersion": 1,
+  "id": "tokenworks",
+  "release": {
+    "name": "TokenWorks",
+    "appId": "cn.edu.ustc.tokenworks",
+    "brandAssets": "edition/brand"
+  },
+  "brand": {
+    "product": {
+      "name": "词元工坊",
+      "userAgent": "TokenWorks",
+      "logoResource": "brand/mark.png",
+      "feedbackUrl": "https://git.ustc.edu.cn/wangfeng/tokenworks/-/issues/new",
+      "visualStyleChoice": false
+    },
+    "visualStyle": "dsh",
+    "manageOptionalPresets": true,
+    "upstreamWelcomeNoticeVersion": "2026-08-13.1"
+  },
+  "capabilities": {
+    "institution": true,
+    "images": true,
+    "runtimeImages": true
+  },
+  "plugins": [
+    {
+      "id": "tokenworks-desktop",
+      "name": "@ustc/tokenworks-desktop",
+      "source": "edition/plugins/tokenworks-desktop",
+      "tests": {
+        "group": "campus"
+      },
+      "upstream": "fork"
+    },
+    {
+      "id": "eduwork-concurrency",
+      "name": "@eduwork/dsh-request-concurrency",
+      "source": "edition/plugins/dsh-request-concurrency",
+      "config": {
+        "maxConcurrentRequests": 3
+      },
+      "tests": {
+        "group": "campus-step"
+      },
+      "upstream": "fork"
+    },
+    {
+      "id": "tool-browser",
+      "name": "@chatecnu-work/dsh-tool-browser",
+      "source": "edition/plugins/dsh-tool-browser",
+      "tests": {
+        "group": "campus-step"
+      },
+      "upstream": "fork"
+    },
+    {
+      "id": "skill-manager",
+      "name": "@chatecnu-work/dsh-skill-manager-native",
+      "source": "edition/plugins/dsh-skill-manager",
+      "tests": {
+        "group": "campus-step"
+      },
+      "upstream": "fork"
+    },
+    {
+      "id": "eduwork-workbench-native",
+      "name": "@eduwork/workbench-native",
+      "source": "edition/plugins/workbench-native",
+      "tests": {
+        "group": "campus",
+        "env": {
+          "EDUWORK_TEST_RUNTIME": "."
+        }
+      },
+      "upstream": "fork"
+    },
+    {
+      "id": "activity-insights",
+      "name": "@chatecnu-work/dsh-activity-insights-native",
+      "source": "edition/plugins/dsh-activity-insights",
+      "tests": {
+        "group": "campus-step"
+      },
+      "upstream": "fork"
+    },
+    {
+      "id": "component-inventory",
+      "name": "@chatecnu-work/dsh-component-inventory-native",
+      "source": "edition/plugins/dsh-component-inventory",
+      "tests": {
+        "group": "campus-step"
+      },
+      "upstream": "fork"
+    },
+    {
+      "id": "component-inventory-ui",
+      "name": "@chatecnu-work/dsh-client-ui-component-inventory",
+      "source": "edition/plugins/dsh-client-ui-component-inventory",
+      "tests": {
+        "group": "campus-step"
+      },
+      "upstream": "fork"
+    },
+    {
+      "id": "eduwork-artifact-publish",
+      "name": "@chatecnu-work/dsh-tool-artifact-publish",
+      "source": "edition/plugins/dsh-tool-artifact-publish",
+      "tests": {
+        "group": "campus-step",
+        "unrun": [
+          "test/native-parent.test.js"
+        ]
+      },
+      "upstream": "fork"
+    },
+    {
+      "id": "chatecnu-skills",
+      "name": "@chatecnu-work/dsh-skill-settings-native",
+      "source": "edition/plugins/dsh-skill-settings",
+      "derivedConfig": "defaultDisabledSkills",
+      "tests": {
+        "group": "campus-step"
+      },
+      "upstream": "fork"
+    },
+    {
+      "id": "skill-control",
+      "name": "@chatecnu-work/dsh-skill-control-native",
+      "source": "edition/plugins/dsh-skill-control",
+      "disabled": true,
+      "tests": {
+        "group": "campus-step"
+      },
+      "upstream": "fork"
+    },
+    {
+      "id": "enterprise-oidc",
+      "name": "@eduwork/dsh-oidc",
+      "source": "edition/plugins/dsh-oidc",
+      "config": {
+        "backend": "desktop",
+        "uiMode": "models-only",
+        "manageProductBrand": false,
+        "authorizedOrigins": [
+          "https://id.ustc.edu.cn"
+        ],
+        "desktop": {
+          "callbackPort": 0,
+          "flowTimeoutMs": 600000
+        }
+      },
+      "tests": {
+        "group": "campus-step"
+      },
+      "upstream": "cherry-pick"
+    },
+    {
+      "id": "dsh-mail-assistant",
+      "name": "@eduwork/dsh-mail",
+      "source": "edition/plugins/dsh-mail",
+      "derivedConfig": "mailAssistantPatch",
+      "isolatedBuild": true,
+      "tests": {
+        "group": "package-build"
+      },
+      "upstream": "cherry-pick"
+    },
+    {
+      "id": "literature",
+      "name": "@eduwork/dsh-literature",
+      "source": "edition/plugins/dsh-literature",
+      "isolatedBuild": true,
+      "tests": {
+        "group": "package-build"
+      },
+      "upstream": "cherry-pick"
+    },
+    {
+      "id": "dsh-artifact-services",
+      "name": "@eduwork/dsh-artifact-services",
+      "source": "edition/plugins/dsh-knowledge-studio/packages/artifact-services",
+      "derivedConfig": "studioServices",
+      "tests": {
+        "group": "package-build"
+      },
+      "upstream": "cherry-pick"
+    },
+    {
+      "id": "media-openai",
+      "name": "@eduwork/dsh-media-openai",
+      "source": "edition/plugins/dsh-media-openai",
+      "tests": {
+        "group": "campus-step"
+      },
+      "upstream": "fork"
+    },
+    {
+      "id": "eduwork-annotation",
+      "name": "@eduwork/dsh-annotation",
+      "source": "edition/plugins/dsh-annotation",
+      "isolatedBuild": true,
+      "tests": {
+        "group": "package-build"
+      },
+      "upstream": "fork"
+    },
+    {
+      "id": "michengai-btw",
+      "name": "@michengai/dsh-btw",
+      "source": "edition/plugins/dsh-btw",
+      "tests": {
+        "group": "none"
+      },
+      "upstream": "npm"
+    },
+    {
+      "id": "ui-workspace-archive-manager",
+      "name": "@michengai/dsh-archive-manager",
+      "source": "edition/plugins/dsh-archive-manager",
+      "config": {
+        "updater": false
+      },
+      "tests": {
+        "group": "none"
+      },
+      "upstream": "npm"
+    },
+    {
+      "id": "dsh-rewind-plugin",
+      "name": "dsh-rewind-plugin",
+      "source": "edition/plugins/dsh-rewind",
+      "config": {
+        "autoCleanupEnabled": true,
+        "autoCleanupMaxAgeDays": 30
+      },
+      "tests": {
+        "group": "none"
+      },
+      "upstream": "npm"
+    },
+    {
+      "id": "eduwork-desktop-pet",
+      "name": "@eduwork/dsh-desktop-pet",
+      "source": "edition/plugins/dsh-desktop-pet",
+      "config": {
+        "enabled": true,
+        "skin": "nuozi"
+      },
+      "tests": {
+        "group": "campus-step"
+      },
+      "upstream": "cherry-pick"
+    },
+    {
+      "id": "dsh-wechat",
+      "name": "@eduwork/dsh-wechat",
+      "source": "edition/plugins/dsh-wechat",
+      "isolatedBuild": true,
+      "tests": {
+        "group": "package-build"
+      },
+      "upstream": "cherry-pick"
+    },
+    {
+      "id": "dsh-knowledge-studio",
+      "name": "@eduwork/dsh-knowledge-studio",
+      "source": "edition/plugins/dsh-knowledge-studio",
+      "config": {
+        "skills": false
+      },
+      "tests": {
+        "group": "package-build"
+      },
+      "upstream": "cherry-pick"
+    },
+    {
+      "id": "memories",
+      "name": "@eduwork/dsh-memory",
+      "source": "edition/plugins/dsh-memory",
+      "config": {
+        "enabled": true,
+        "search_prior_chats": true
+      },
+      "tests": {
+        "group": "none"
+      },
+      "upstream": "npm"
+    },
+    {
+      "root": "edition",
+      "source": "edition/plugins/tokenworks-bootstrap",
+      "id": "tokenworks-bootstrap",
+      "name": "@ustc/tokenworks-bootstrap",
+      "config": {
+        "enabled": true,
+        "bootstrapUrl": "https://id.ustc.edu.cn/ai/api/v1/bootstrap",
+        "bootstrapOidc": {
+          "issuer": "https://id.ustc.edu.cn/oidc"
+        },
+        "profileId": "ustc",
+        "routeId": "ustc-llm",
+        "displayName": "中国科大 · 大模型公共服务平台",
+        "modelCatalog": {
+          "deepseek-flash": {
+            "description": "图文对话与工具调用，推理可关闭或调整。",
+            "details": "学校提供的 DeepSeek Flash (V4.1) 入口。支持文字和图片输入，可在应用中使用已启用的工具。推理等级可选 Off、Low、Medium、High、Xhigh，默认 Medium。"
+          },
+          "deepseek-flash-2": {
+            "description": "支持文字、图片和工具调用，提供五档推理选择。",
+            "details": "学校提供的 DeepSeek Flash 2 入口。支持文字和图片输入以及工具调用；推理等级可选 Off、Low、Medium、High、Xhigh，默认 Medium。当前下发的能力与 DeepSeek Flash (V4.1) 相同，可按实际任务体验选择。"
+          },
+          "deepseek-v4-flash": {
+            "badge": "教职工专属",
+            "description": "文本对话与工具调用，推理可关闭或调整。",
+            "details": "学校提供的 DeepSeek V4 Flash 入口。支持文字输入和工具调用，不支持图片输入。推理等级可选 Off、Low、Medium、High、Xhigh，默认 Medium。需要提交图片时，请选择标有“支持图片”的模型。"
+          },
+          "deepseek-v4-flash-ascend1": {
+            "description": "DeepSeek V4 Flash 的 Ascend 入口，支持文本与工具调用。",
+            "details": "学校提供的 DeepSeek V4 Flash (Ascend) 入口。支持文字输入和工具调用，不支持图片输入。推理等级可选 Off、Low、Medium、High、Xhigh，默认 Medium。此处保留学校网关的入口名称，具体部署与路由由学校管理。"
+          },
+          "glm-5.3-flash": {
+            "description": "图文对话与工具调用，支持三档推理强度。",
+            "details": "学校提供的 GLM 5.3 Flash 入口。支持文字和图片输入以及工具调用。推理等级可选 Low、High、Max，默认 High；当前学校配置未提供关闭推理的选项。"
+          },
+          "qwen3.8-flash-next": {
+            "description": "支持图文输入和工具调用，可调节四档推理强度。",
+            "details": "学校提供的 Qwen 3.8 Flash Next 入口。支持文字和图片输入以及工具调用。推理等级可选 Low、Medium、High、Xhigh，默认 Medium；当前学校配置未提供关闭推理的选项。"
+          }
+        }
+      },
+      "tests": {
+        "group": "repo"
+      },
+      "upstream": "first-party"
+    },
+    {
+      "root": "edition",
+      "source": "edition/plugins/tokenworks-models",
+      "id": "tokenworks-models",
+      "name": "@ustc/tokenworks-models",
+      "config": {},
+      "tests": {
+        "group": "repo",
+        "release": false
+      },
+      "upstream": "first-party"
+    },
+    {
+      "root": "edition",
+      "source": "edition/plugins/tokenworks-usage",
+      "id": "tokenworks-usage",
+      "name": "@ustc/tokenworks-usage",
+      "config": {},
+      "tests": {
+        "group": "repo"
+      },
+      "upstream": "first-party"
+    },
+    {
+      "root": "edition",
+      "source": "edition/plugins/tokenworks-failure-report",
+      "id": "tokenworks-failure-report",
+      "name": "@ustc/tokenworks-failure-report",
+      "config": {},
+      "tests": {
+        "group": "repo"
+      },
+      "upstream": "first-party"
+    },
+    {
+      "root": "edition",
+      "source": "edition/plugins/tokenworks-skins",
+      "id": "tokenworks-skins",
+      "name": "@ustc/tokenworks-skins",
+      "config": {},
+      "tests": {
+        "group": "repo"
+      },
+      "upstream": "first-party"
+    },
+    {
+      "root": "edition",
+      "source": "edition/plugins/tokenworks-hero-scenes",
+      "id": "tokenworks-hero-scenes",
+      "name": "@ustc/tokenworks-hero-scenes",
+      "config": {},
+      "tests": {
+        "group": "repo"
+      },
+      "upstream": "first-party"
+    },
+    {
+      "root": "edition",
+      "source": "edition/plugins/tokenworks-guide",
+      "id": "tokenworks-guide",
+      "name": "@ustc/tokenworks-guide",
+      "config": {},
+      "tests": {
+        "group": "repo"
+      },
+      "upstream": "first-party"
+    },
+    {
+      "root": "edition",
+      "source": "edition/plugins/tokenworks-mail-guard",
+      "id": "tokenworks-mail-guard",
+      "name": "@ustc/tokenworks-mail-guard",
+      "config": {},
+      "tests": {
+        "group": "repo"
+      },
+      "upstream": "first-party"
+    },
+    {
+      "root": "edition",
+      "source": "edition/plugins/tokenworks-tool-search",
+      "id": "tokenworks-tool-search",
+      "name": "@ustc/tokenworks-tool-search",
+      "config": {
+        "enabled": true,
+        "requireAdditionOnly": true
+      },
+      "tests": {
+        "group": "repo"
+      },
+      "upstream": "first-party"
+    },
+    {
+      "root": "edition",
+      "source": "edition/plugins/tokenworks-remote",
+      "id": "tokenworks-remote",
+      "name": "@ustc/tokenworks-remote",
+      "config": {},
+      "tests": {
+        "group": "repo"
+      },
+      "upstream": "first-party"
+    },
+    {
+      "root": "edition",
+      "source": "edition/plugins/dsh-export-pdf",
+      "id": "export-pdf",
+      "name": "@ustc/dsh-export-pdf",
+      "config": {},
+      "tests": {
+        "group": "repo"
+      },
+      "upstream": "first-party"
+    },
+    {
+      "root": "edition",
+      "source": "edition/plugins/dsh-mermaid",
+      "id": "mermaid",
+      "name": "@ustc/dsh-mermaid",
+      "config": {
+        "theme": "auto",
+        "maxTextSize": 50000,
+        "maxEdges": 2000,
+        "securityLevel": "strict"
+      },
+      "vendorPackages": [
+        {
+          "name": "mermaid",
+          "version": "12.4.1",
+          "integrity": "sha512-8uCLCSeow+N6CrNzAB54lbNFipC1DOPXZeOTeSlfvJaNUohg0A9eebmJNxs4Ik/OyEDqmF2thvyCzkwkmNnTtg==",
+          "files": [
+            "package.json",
+            "LICENSE",
+            "dist/mermaid.min.js"
+          ]
+        }
+      ],
+      "tests": {
+        "group": "none"
+      },
+      "upstream": "npm"
+    }
+  ],
+  "skills": [
+    {
+      "root": "edition",
+      "name": "tokenworks-help",
+      "source": "edition/skills/tokenworks-help",
+      "defaultEnabled": true
+    },
+    {
+      "root": "edition",
+      "name": "grill-me",
+      "source": "edition/skills/grill-me",
+      "defaultEnabled": true
+    },
+    {
+      "root": "edition",
+      "name": "cad-drawings",
+      "source": "edition/skills/cad-drawings",
+      "defaultEnabled": false
+    }
+  ],
+  "agentPresets": [
+    {
+      "id": "ustc-standard",
+      "name": "标准模式（词元工坊）",
+      "description": "处理代码、文件和资料，适合大多数任务。按需使用检索、编辑和终端等工具。",
+      "order": -4,
+      "base": "standard",
+      "persona": {
+        "suffix": "LaTeX display math formatting:\n1. Never put the closing `$$` at the end of a content line; the formula will not parse.\n2. Put the closing `$$` on a line of its own, followed immediately by a newline with no other content."
+      }
+    },
+    {
+      "id": "ustc-research",
+      "name": "科研模式（词元工坊）",
+      "description": "面向文献调研、数据分析和论文写作。目前能力与标准模式相同，后续会加入科研专用的工具与规范。",
+      "order": -3,
+      "base": "standard",
+      "persona": {
+        "suffix": "LaTeX display math formatting:\n1. Never put the closing `$$` at the end of a content line; the formula will not parse.\n2. Put the closing `$$` on a line of its own, followed immediately by a newline with no other content."
+      }
+    },
+    {
+      "id": "ustc-teach",
+      "name": "教学模式（词元工坊）",
+      "description": "面向备课、出题和课件制作。目前能力与标准模式相同，后续会加入教学专用的工具与规范。",
+      "order": -2,
+      "base": "standard",
+      "persona": {
+        "suffix": "LaTeX display math formatting:\n1. Never put the closing `$$` at the end of a content line; the formula will not parse.\n2. Put the closing `$$` on a line of its own, followed immediately by a newline with no other content."
+      }
+    },
+    {
+      "id": "ustc-study",
+      "name": "学习模式（词元工坊）",
+      "description": "面向课程学习、答疑和练习。目前能力与标准模式相同，后续会加入引导式讲解等学习功能。",
+      "order": -1,
+      "base": "standard",
+      "persona": {
+        "suffix": "LaTeX display math formatting:\n1. Never put the closing `$$` at the end of a content line; the formula will not parse.\n2. Put the closing `$$` on a line of its own, followed immediately by a newline with no other content."
+      }
+    }
+  ],
+  "agentPresetAliases": {
+    "tw-standard": "ustc-standard",
+    "tw-research": "ustc-research",
+    "tw-teach": "ustc-teach",
+    "tw-study": "ustc-study"
+  },
+  "agentPresetDefaults": {
+    "default": "ustc-standard",
+    "disabled": [
+      "ptc"
+    ]
+  },
+  "patches": [
+    {
+      "id": "subagent",
+      "config": {
+        "maxActiveSubagents": 2
+      }
+    },
+    {
+      "id": "agent-default-model",
+      "config": {
+        "provider": "ustc-llm",
+        "model": "auto"
+      }
+    },
+    {
+      "id": "session-title-llm",
+      "config": {
+        "targetWords": 5,
+        "targetCjkCharacters": 10,
+        "maxInputBytes": 4096,
+        "maxOutputTokens": 2048,
+        "timeoutMs": 60000
+      }
+    },
+    {
+      "id": "llm-deepseek",
+      "disabled": true
+    },
+    {
+      "id": "llm-deepseek-account",
+      "disabled": true
+    },
+    {
+      "id": "web-search-deepseek",
+      "disabled": true
+    },
+    {
+      "id": "dsh-mail-assistant",
+      "config": {
+        "readEnabled": true,
+        "imapHost": "mail.ustc.edu.cn",
+        "imapPort": 993,
+        "imapTls": "implicit",
+        "smtpHost": "mail.ustc.edu.cn",
+        "smtpPort": 465,
+        "smtpTls": "implicit"
+      }
+    }
+  ],
+  "petSkins": [
+    {
+      "root": "edition",
+      "id": "nuozi",
+      "source": "edition/pet-skins/nuozi"
+    },
+    {
+      "root": "edition",
+      "id": "littlenico",
+      "source": "edition/pet-skins/littlenico"
+    }
+  ]
+}

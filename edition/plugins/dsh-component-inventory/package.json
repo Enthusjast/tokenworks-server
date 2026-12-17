@@ -1,0 +1,31 @@
+{
+  "name": "@chatecnu-work/dsh-component-inventory-native",
+  "version": "0.1.0-dev",
+  "description": "Read-only product platform, runtime and capability environment inventory for ChatECNU Work",
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./typert": "./lib/typert.host.js",
+    "./remote": "./lib/typert.remote-client.js",
+    "./locale/*": "./locale/*",
+    "./package.json": "./package.json"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "4.0.2",
+    "@deepseek-ai/dsh-typert-protocol": ">=0.3.0-rc.2 <0.4.0-0",
+    "zod": "^4.4.3",
+    "@deepseek-ai/dsh": ">=0.3.0-rc.2 <0.4.0-0",
+    "@eduwork/dsh-artifact-services": "0.3.2",
+    "@chatecnu-work/dsh-tool-browser": "0.1.0-dev"
+  },
+  "license": "MulanPSL-2.0 AND MIT",
+  "private": true,
+  "engines": {
+    "node": ">=24.9",
+    "dsh": ">=0.3.0-rc.2 <0.4.0-0"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  }
+}

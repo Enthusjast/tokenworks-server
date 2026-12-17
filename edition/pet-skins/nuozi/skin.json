@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "id": "nuozi",
+  "name": {
+    "zh-CN": "糯籽",
+    "en": "Nuozi"
+  },
+  "description": {
+    "zh-CN": "中国科学技术大学孺子牛形象。作者 @JP-Shi（微电子学院），经作者许可随词元工坊分发。",
+    "en": "The USTC ox character by @JP-Shi (School of Microelectronics), distributed with TokenWorks under the author's permission."
+  },
+  "author": "@JP-Shi (https://github.com/JP-Shi)",
+  "license": "CC-BY-NC-ND-4.0",
+  "frame": {
+    "width": 192,
+    "height": 208
+  },
+  "anchors": {
+    "badge": [150, 40]
+  },
+  "animations": {
+    "idle": { "sheet": "atlas.png", "row": 0, "frames": 8, "columns": 8, "frameMs": [260, 220, 280, 220, 260, 120, 200, 240] },
+    "think": { "sheet": "atlas.png", "row": 8, "frames": 8, "columns": 8, "frameMs": [220, 240, 180, 260, 160, 260, 180, 220] },
+    "busy": { "sheet": "atlas.png", "row": 7, "frames": 8, "columns": 8, "frameMs": [210, 220, 220, 210, 320, 160, 170, 220] },
+    "attention": { "sheet": "atlas.png", "row": 6, "frames": 8, "columns": 8, "frameMs": [240, 170, 220, 240, 220, 210, 130, 220] },
+    "done": { "sheet": "atlas.png", "row": 4, "frames": 8, "columns": 8, "frameMs": [75, 105, 85, 95, 115, 85, 105, 95], "playback": "once", "lift": { "from": 180, "to": 560, "height": 54 } },
+    "failed": { "sheet": "atlas.png", "row": 6, "frames": 8, "columns": 8, "frameMs": [240, 170, 220, 240, 220, 210, 130, 220] },
+    "sleep": { "sheet": "atlas.png", "row": 0, "frames": 8, "columns": 8, "frameMs": [600, 600, 600, 600, 600, 600, 600, 600] },
+    "drag": { "sheet": "atlas.png", "row": 1, "oppositeRow": 2, "frames": 8, "columns": 8, "frameMs": [95, 95, 95, 95, 95, 95, 95, 95], "facing": "right" },
+    "react": { "sheet": "atlas.png", "row": 3, "frames": 8, "columns": 8, "frameMs": [90, 95, 120, 125, 125, 115, 100, 110], "playback": "once" },
+    "greet": { "sheet": "atlas.png", "row": 3, "frames": 8, "columns": 8, "frameMs": [90, 95, 120, 125, 125, 115, 100, 110], "playback": "once" },
+    "peek": { "sheet": "atlas.png", "row": 9, "oppositeRow": 10, "frames": 6, "columns": 8, "frameMs": [700, 68, 68, 68, 68, 1400], "playback": "pingpong", "facing": "right" }
+  },
+  "states": {
+    "idle": ["idle"],
+    "working": ["think", "busy"]
+  }
+}

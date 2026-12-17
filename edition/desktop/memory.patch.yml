@@ -1,0 +1,6 @@
+# 本地记忆（@eduwork/dsh-memory，见 edition/plugins/dsh-memory/NOTICE.md）。
+# 记忆存在官方默认的 JSON 存储；历史对话检索用官方会话索引，放到数据目录的文件里、首次搜索时打开。
+- id: session-query-sqlite
+  config:
+    path: !!js dshHomePath('session-query-memory.sqlite3')
+    openAt: first-search

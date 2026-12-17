@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Browser",
+    "description": "A managed browser the agent uses to open pages, search and fill in forms."
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "name": "@eduwork/dsh-request-concurrency",
+  "version": "0.1.0-dev",
+  "description": "Limits concurrent requests to the model service to avoid server-side rate limits.",
+  "type": "module",
+  "main": "lib/native.js",
+  "private": true,
+  "engines": { "node": ">=24.9", "dsh": ">=0.3.0-rc.2 <0.4.0-0" },
+  "exports": { ".": "./lib/native.js", "./client": "./lib/client.js", "./package.json": "./package.json" },
+  "dsh": { "client": { "platform": "web", "inject": ["@deepseek-ai/dsh-client-ui-settings", "@deepseek-ai/dsh-client-locale", "@deepseek-ai/dsh-client-ui-renderer"] } },
+  "files": ["lib", "README.md", "LICENSE", "locale"],
+  "license": "MulanPSL-2.0 AND MIT",
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "4.0.2",
+    "@deepseek-ai/dsh-llm": ">=0.3.0-rc.2 <0.4.0-0",
+    "@deepseek-ai/schemastery": "3.18.2",
+    "@deepseek-ai/dsh-settings": ">=0.3.0-rc.2 <0.4.0-0"
+  }
+}

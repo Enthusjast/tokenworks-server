@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>词元工坊 0.2.7</title>
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="../icon.png">
+<style>
+:root { color-scheme: light; --bg:#f5f8fd; --panel:#fff; --soft:rgba(30,60,130,.05); --fg:#0b1530; --muted:#4a566e; --faint:#5f6a82; --line:rgba(30,60,130,.12); --line-2:rgba(30,60,130,.22);
+  --link:#1d5fd1; --cyan-text:#0e7490; --nav-bg:rgba(245,248,253,.8); --code-bg:rgba(40,90,200,.08); --tint-fg:#1f3f80; --cyan:#22d3ee; --blue:#3d8bff;
+  --grad-text:linear-gradient(90deg,#0891b2 0%,#2563eb 38%,#6d4fe0 70%,#db2777 100%); --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace; }
+@media (prefers-color-scheme: dark) { :root { color-scheme: dark; --bg:#05070d; --panel:rgba(255,255,255,.035); --soft:rgba(255,255,255,.05); --fg:#eef2ff; --muted:#97a3bd; --faint:#5f6b85; --line:rgba(160,185,255,.12); --line-2:rgba(160,185,255,.22);
+  --link:#7fb4ff; --cyan-text:#22d3ee; --nav-bg:rgba(5,7,13,.7); --code-bg:rgba(120,160,255,.12); --tint-fg:#cfe0ff; --grad-text:linear-gradient(90deg,#22d3ee 0%,#3d8bff 38%,#8b7bff 70%,#ff6fb1 100%); } }
+* { box-sizing: border-box; }
+html { background:var(--bg); }
+body { margin:0; background:var(--bg); color:var(--fg); line-height:1.7; -webkit-font-smoothing:antialiased; font-family:-apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",system-ui,sans-serif; }
+a { color:var(--link); text-decoration:none; } a:hover { text-decoration:underline; }
+.wrap { max-width:820px; margin:0 auto; padding:0 22px; }
+.nav { position:sticky; top:0; z-index:10; background:var(--nav-bg); backdrop-filter:saturate(1.6) blur(18px); -webkit-backdrop-filter:saturate(1.6) blur(18px); border-bottom:1px solid var(--line); }
+.nav .wrap { max-width:1120px; display:flex; align-items:center; gap:22px; height:52px; font-size:14px; }
+.nav .brand { display:flex; align-items:center; gap:9px; color:var(--fg); font-weight:600; font-size:15px; margin-right:auto; }
+.nav .brand img { width:22px; height:22px; }
+.nav a { color:var(--muted); } .nav a:hover { color:var(--fg); text-decoration:none; }
+.nav .get { color:#04121f; background:linear-gradient(90deg,var(--cyan),var(--blue)); padding:5px 16px; border-radius:99px; font-weight:600; }
+.nav .get:hover { color:#04121f; }
+main { padding-bottom:20px; }
+.kicker { margin:48px 0 0; font-family:var(--mono); font-size:13px; letter-spacing:.16em; color:var(--cyan-text); }
+h1 { font-size:36px; line-height:1.2; margin:10px 0 6px; letter-spacing:-.005em; }
+h1 .grad { background:var(--grad-text); -webkit-background-clip:text; background-clip:text; color:transparent; }
+h2 { font-size:22px; margin:36px 0 8px; padding-bottom:8px; border-bottom:1px solid var(--line); } h3 { font-size:17px; margin:24px 0 6px; }
+p, li { color:var(--muted); } strong { color:var(--fg); }
+ul, ol { padding-left:22px; } li { margin:6px 0; } li.sub { margin-left:22px; list-style:circle; }
+code { font-family:var(--mono); font-size:.88em; background:var(--code-bg); border:1px solid var(--line); padding:1px 6px; border-radius:6px; color:var(--tint-fg); word-break:break-all; }
+blockquote { margin:14px 0; padding:12px 18px; border:1px solid var(--line-2); border-left:3px solid var(--cyan-text); background:var(--panel); border-radius:12px; color:var(--muted); }
+.table { overflow-x:auto; } table { border-collapse:collapse; width:100%; font-size:14px; margin:12px 0; } th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; color:var(--muted); } th { background:var(--soft); color:var(--fg); }
+.list { list-style:none; padding:0; margin:24px 0 0; border-top:1px solid var(--line); }
+.list li { margin:0; padding:14px 4px; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; gap:16px; }
+.list a { font-weight:600; } .list span { color:var(--faint); font-family:var(--mono); font-size:13px; white-space:nowrap; }
+footer { margin:64px 0 0; padding:24px 0 40px; border-top:1px solid var(--line); color:var(--faint); font-size:14px; }
+@media (max-width:760px) { .wrap { padding:0 16px; } .nav .wrap { gap:16px; } .nav .hide-s { display:none; } h1 { font-size:27px; } .kicker { margin-top:32px; } }
+</style>
+</head>
+<body>
+<nav class="nav"><div class="wrap"><a class="brand" href="../"><img src="../icon.png" alt="">词元工坊</a><a class="hide-s" href="./">全部更新说明</a><a href="../guide/">使用教程</a><a class="get" href="../#downloads">下载</a></div></nav>
+<main class="wrap">
+<div class="kicker">RELEASE NOTES · 更新说明</div>
+<h1>词元工坊 0.2.7</h1>
+<p>2026-10-07 正式发布，标签 <code>v0.2.7</code>。运行时仍为 DeepSeek Harness 0.2.0-rc.2，核心合并 EduWork 0.4.2（本校核心 <code>05682f3</code>）。</p>
+<h2 id="修复">修复</h2>
+<ul>
+<li><strong>iWAN 代理模式连不上模型</strong>（议题 #10，0.2.6 引入）：只在系统设置里开了 HTTP 代理（如 iWAN 代理模式）时，模型请求不经代理直连、被网关拒绝，左下角却显示“校园网”。现在宿主跟随系统代理，与网络指示走同一路径；科大域名只在不经代理的检测确认出口是校园网时才直连，否则继续走代理。每次启动在 <code>desktop-host.log</code> 记一行 <code>host-network</code>，便于排查。</li>
+<li><strong>配置更新反复提示、下载后报“需要匹配的 DSH 版本”</strong>（议题 #9）：9 月 30 日前首次安装的用户，每次启动都提示有配置更新，下载后又失败。升级后会正常装上新配置，不再提示。</li>
+<li><strong>登录凭据无法解密导致应用打不开</strong>：拷贝来的安装、重置过 Windows 密码等情况下，本机凭据解密失败会让应用卡在启动页，重装也无效。现在将无法读取的凭据文件改名保留在原处，应用正常启动，重新登录一次即可；会话与历史记录不受影响。</li>
+<li><strong>⌘Q／退出等待长</strong>：退出从 5–10 秒缩短到 1 秒内。原因是后台服务清理完成后仍被插件残留的连接拖住，现在清理完成即结束进程；应用更新安装时仍严格等待正常退出。</li>
+<li><strong>启动时出现空白窗口</strong>：主窗口改为在界面画出内容后才显示，此前一直保留带标志和进度条的启动窗口，不再出现约 3 秒的灰色空白窗口。</li>
+</ul>
+<h2 id="改进">改进</h2>
+<ul>
+<li><strong>增量更新覆盖更多版本</strong>：Mac 与 Windows 为最近 5 个正式版各生成一个差异包（0.2.2–0.2.6），跨几个版本升级也能下载差异包；更早的版本下载完整包。Windows 0.2.3 及更早的客户端更新器不支持差异包，仍下载完整包。</li>
+<li><strong>合并 EduWork 0.4.2</strong>：会话搜索不再干扰进行中的对话；联网搜索配置修改即时生效并遵守启用／禁用；机构账号、邮件助手、Studio 跟随应用语言；登录时系统时间偏差的提示更清楚；登录流程拒绝外部跳转，媒体凭据与服务请求隔离。</li>
+<li><strong>问题反馈模板</strong>：在 GitLab 新建议题时自动带出模板，并说明三个平台 <code>desktop-host.log</code> 的位置。</li>
+</ul>
+<h2 id="已知问题">已知问题</h2>
+<ul>
+<li>自己导入的插件出错时，整个界面可能无法启动（议题 #8），计划 0.2.8 修复。遇到时可先删除或停用该插件。</li>
+<li>在后台服务尚未启动完成时立即退出，仍需约 5 秒。</li>
+</ul>
+</main>
+<footer><div class="wrap">下载最新版：<a href="../#downloads">tokenworks.ustc.edu.cn</a>。已安装的用户在应用内更新即可。</div></footer>
+</body>
+</html>

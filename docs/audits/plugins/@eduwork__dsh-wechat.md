@@ -1,0 +1,77 @@
+# @eduwork/dsh-wechat 0.14.0-dev.20261026.2
+
+检查日期：2026-10-28　检查者：deepseek-flash（子代理）　依据：PLUGIN-REVIEW-BRIEF.md
+
+审读范围：产品目录 `~/tokenworks-build/macos-arm64/product/d/node_modules/@eduwork/dsh-wechat/`（实际随包文件，`lib/` 1.2 MB / 19,373 行）与源码 `EduWork/packages/dsh-wechat/`。两者 `diff -rq lib/` 无差异，故行号引用 `EduWork/packages/dsh-wechat/lib/` 的实际行（= 产品同位置），未逐条标注「产品核对」。`lib/client.js` 未被压缩（1,150 行，`window.__ModuleLoader__` 手写形态），行号即源码行；`lib/vendor/qrcode.mjs`（1,794 行）为 qrcode-generator 原样 vendor，只做编码不做渲染注入。装配：`cordis.patch.yml` 插入行 `dsh-wechat`，`assembly.json` 无 config 覆盖，全部走插件默认值。界面未截图（未运行应用）。
+
+## 安全
+
+| 等级 | 位置（文件:行） | 问题 | 建议 |
+|---|---|---|---|
+| 说明 | `lib/` 全目录 | 无子进程、无动态代码：`child_process`/`spawn`/`execFile`/`execSync` 命中数为 0（仅 `RegExp.exec` 用于解析，如 `bridge/slash.js:273`、`adapter/approval-format.js:72`）；`eval(`/`new Function` 命中数 0；无自更新器、无运行时 `npm install`、无远程下载代码。逐一核过 `adapter/`、`bridge/`、`dsh/`、`utils/`、`weixin/`、`index.js`、`client.js`、`vendor/qrcode.mjs` | 无需修改 |
+| 说明 | `lib/weixin/api.js:151`、`:181`、`:265`、`:278`、`:281`、`:299`、`:307` | 网络目标写死且全为 HTTPS：`baseUrl` 默认 `https://ilinkai.weixin.qq.com`（`config.js:23`）、`cdnBaseUrl` 默认 `https://novac2c.cdn.weixin.qq.com/c2c`（`config.js:24`）；共 9 个 iLink 端点（`get_bot_qrcode`、`get_qrcode_status`、`getupdates`、`sendmessage`、`getuploadurl`、`getconfig`、`sendtyping`、`msg/notifystart`、`msg/notifystop`，路径见 `api.js:262-308`）。超时齐全：`apiGet` 用 `AbortSignal.timeout(40_000)`（`:151`），`apiPost` 默认 15 s（`:181`）并按端点细化（`getUpdates` 38 s `:265`、`getConfig`/`sendTyping`/`notifyStart` 10 s）；重试为指数退避：`apiGet` 3 次 1 s/2 s（`:146-157`），`apiPost` 2 次 `1000 * 2**attempt`（`:185-247`），长轮询 `retries: 0`（`:265`）由 monitor 自己的重试兜底 | 无需修改 |
+| 说明 | `lib/weixin/monitor.js:10-13`、`:23-26`、`:157-244` | 轮询与重试策略有界：长轮询默认 35 s，连续 3 次失败退避 30 s，其余 2 s；`-14`（会话失效）走 `notifyStart` 重建服务端会话，退避 5 s 起、×2、封顶 5 分钟，连续 6 次失败提示重新扫码（`:137-144`）。全程尊重 `abortSignal`（`:157`、`:168`、`:206`），旧轮询在 stop 后不再推进游标 | 无需修改 |
+| 说明 | `lib/weixin/api.js:166-177` | 断网提示已针对本校：网络层失败（不含 HTTP 错误）封顶 40 s×3 后抛 `无法连接微信服务器 ${host}…如在校园网，请到网络通（wlt.ustc.edu.cn）开通对外访问；或检查代理、VPN、防火墙。`，注释明写「ilinkai.weixin.qq.com is IPv4-only」（`:174-175`）。扫码轮询容忍连续 10 次短暂断网（`weixin/auth.js:59-66`） | 无需修改；建议把该提示常驻到设置页二维码下方（见「本校简化」） |
+| 低 | `lib/config-store.js:12-13`、`lib/config.js:23-24`、`lib/weixin/api.js:134` | `baseUrl`/`cdnBaseUrl` 在 `EDITABLE_KEYS` 里，加载时不校验协议。设置页不暴露这两项（`client.js:510-551` 的提交体无此二键），但手改 `~/.dsh-wechat/config.json` 或改发行 `config:` 写成 `http://…` 时，`Authorization: Bearer <bot_token>` 会明文出网（`headers["Authorization"] = \`Bearer ${opts.token.trim()}\``） | 在 `ConfigStore.load()`/`resolve()` 里丢弃非 `https:` 的 `baseUrl`/`cdnBaseUrl`，回落到默认值 |
+| 低 | `lib/weixin/auth.js:93`、`lib/bridge/bridge.js:1310` | 登录成功后把服务端返回的 `baseurl` 持久化：`baseUrl: statusResp.baseurl \|\| baseUrl`，此后所有请求（含 `token`）都发往该地址。地址来自 iLink 网关响应而非本地配置，等于把后续流量方向交给服务端 | 只接受 `https:` 且主机在白名单（`*.weixin.qq.com`）内的 `baseurl`，否则保留本地配置值 |
+| 低 | `lib/bridge/bridge.js:1283`（同 `lib/weixin/auth.js:47`、`:85`） | 登录二维码内容 `qrcode_img_content` 被直接打进控制台：`console.log(\`[dsh-wechat] QR URL: ${url}\`)`。该 URL 是本次登录票据，5 分钟有效且需微信端确认才生效，不含 bot token，但会随应用日志/用户反馈外流 | 去掉该 `console.log`（设置页 `/wechat/api/status` 已能取到 `qrUrl`），或只在调试开关下打印 |
+| 说明 | `lib/weixin/auth.js:26-36`、`lib/utils/secure-fs.js:53-118`、`lib/config-store.js:167`、`lib/state.js:109-128`、`lib/utils/audit.js:128-149` | 凭据与状态落盘口径一致：`~/.dsh-wechat/auth/token.json`（bot token = 该机器人的唯一凭据）用 0600 + 先写 `*.pending` 再 `rename`（`auth.js:32-35`），目录 0700；`config.json`/`state.json`/`sync-buf.json`/`audit.jsonl` 同为 0600、目录 0700，`state.json` 亦走临时文件 + rename（`state.js:111-116`）。`token` 只出现在 API 请求头（`api.js:127-137`），不进日志、不进 `getStatus()`（`bridge.js:831-850`）、不进 `/status` 回复 | 无需修改；`NOTICE.md` 已声明「未宣称系统钥匙串加密」，可在设置页注明 token 存放路径 |
+| 说明 | `lib/utils/redact.js:26-53`、`:162-168` | 出网/落盘的标识符已打码：微信 ID 在日志与审计中为 `ab***yz` 形式（`maskUserId`），日志行 `ignore inbound from ${maskUserId(...)}`（`bridge.js:1450`、`:1499`、`:1505`）、`Message from ${maskUserId(userId)}: ${maskSecrets(this.previewMessage(msg))}`（`:1589`）；审计记录只写「谁（打码）、事件、字节数/条数」，明写「never the body」（`utils/audit.js:1-16`），并有 1 MiB 上限 + 单文件轮转（`:56`、`:184-206`） | 无需修改 |
+| 说明 | `lib/index.js:100-137`、`lib/bridge/bridge.js:6630-6707` | 只注册 1 个工具 `send_wechat`（参数 `text`、`file_path`，均为可选字符串，`index.js:108-122`），校验完整：限流在发送前拒绝（`bridge.js:6646-6657`，默认 10 条/分）、文件先 `stat` 再比大小上限（默认 20 MiB，`:6590-6593`）、`canonicalPath` + `isPathInside` 双重归一化后限定在「调用方会话的 cwd + 已注册工作区」（`:6598-6604`、`:7154-7176`），例外仅 `allowAnyFilePath`（默认 `false`，`config.js:44`） | 无需修改 |
+| 中 | `lib/bridge/bridge.js:687-747`（`tryNativeCommand`） | 微信里一条消息即可执行**宿主注册的任意原生命令**：`parseCommandName` 通过后 `this.commandsCtx.find(agent, name)` → `execute(agent, text, [], abort.signal)`，只排除 `/rq`、`/rp`（`:693`）与本桥自有白名单（`:700`），无本机确认、无参数白名单。注释自述「a native command is still an interception」，即 `/plan`、`/goal`、`/compact` 及任何第三方插件注册的命令都会经此执行。具体可达命令集取决于本机 `ctx.commands.list(agent)`（**待确认**，需真机核对） | 改为显式允许清单（或「只读命令白名单 + 写操作二次确认」）；至少把执行命令名/参数写进 `audit`（现在只在 `:1625` 记了命令名） |
+| 中 | `lib/bridge/bridge.js:5931-5953` | `/perm switch <名称>` 在会话级把权限切到任意预设，包括 `danger-full-access`，仅回一句「⚠️ 完整访问权限：不再有审批提示」（`:5949-5951`）。全局默认的那道闸门只保护 `/perm default`：`if (!this.config.allowRemotePermissionEscalation && this.isEscalatingPreset(...))`（`:5970`），会话级不受保护（`:5981` 明写）。等于「手机上一句话 = 本机免审批」 | 会话级提权同样要求确认（或新增 `allowRemoteSessionEscalation`，默认关）；`/preset switch`（`:4811-4861`）同理，建议一并收口 |
+| 中 | `lib/bridge/bridge.js:2961-3030`、`:3036-3080` | 审批卡与提问卡可由微信作答并赢下与 GUI 的竞速：`Promise.race([gui, wechatWrapped])`（`:3014`），微信侧回复「1（允许一次）/ 2（拒绝）」即落地（`:1566-1572`）。设计上这是「远程确认」，但确认链路随手机走：手机/微信被别人拿到即可在本机执行工具；`allowRemotePermissionEscalation` 只覆盖 `/perm default`，不覆盖此路径 | 提供一个默认关闭的「审批卡仅本机可答」开关；或对 `danger-*`/写文件类工具强制本机确认 |
+| 说明 | `lib/bridge/bridge.js:3962-4020`（`/raw`） | 强制透传边界清楚：临时开关不持久化（`passthrough` 不在 `EDITABLE_KEYS`，`config-store.js:11-41`，重启即恢复拦截，`:3986-3987` 注释）、开启期间 `/raw` 自身仍被先行拦截（`:1603-1607`）、`once` 只作用一条（`:4011-4017`）、状态与退出提示都回给用户（`:3997-4019`） | 无需修改 |
+| 说明 | `lib/bridge/bridge.js:5139-5158`（`/skill`） | `/skill` 只列清单与看详情（`formatSkillList`/`formatSkillDetail`），不执行技能；执行技能走模型或 `/技能名` 文本转发；`userInvocable !== false` 的技能才可见（`:5178`），读取有超时（`:5176`） | 无需修改 |
+| 说明 | `lib/bridge/bridge.js:5389-5438`（`/at f`） | `/at f <路径>` 明确**不限制**在工作区内（`:5400`、`:5410-5416` 注释：引用是「指针不是读取」，是否可读由宿主沙箱/审批决定），路径经 `canonicalPath` 归一、`formatFileMention` 无法表达引号/控制字符时拒绝（`:5419-5421`），并记 `audit`（`:5435`）。风险点是微信可把任意绝对路径塞给模型；实际读取仍受权限预设约束 | 若要收紧，可加「`/at f` 仅限工作区，越界需显式 `--force`」；至少把完整路径写入审计（现只记 `kind: "file"`） |
+| 说明 | `lib/adapter/inbound.js:19-25` | 附件落盘路径不可被消息内容控制：`safeName = Date.now()-<4B hex>-${fileName.replace(/[^\w.-]/g, "_")}`，再 `path.join(tempDir, safeName)`，`tempDir = <storageDir>/tempfile`（`bridge.js:1861`）；文件名前缀使 `..` 无法构成穿越，写入按 0600 | 无需修改 |
+| 低 | `lib/weixin/media.js:36-46` | CDN 下载（入站图片/文件/视频）无超时、无大小上限：`const res = await fetch(url);` 后 `Buffer.from(await res.arrayBuffer())`。对端挂死或超大附件会长时间占住一轮并把整份内容读进内存（受发送方与 CDN 控制，不受本机策略控制） | 加 `signal: AbortSignal.timeout(...)` 与 `content-length`/累计字节上限（如 64 MiB），超限按 `[收到文件 - 下载失败]` 处理 |
+| 低 | `lib/index.js:482-507` | 设置页 API 的 `readJsonBody` 无体积上限：`chunks.push(...)` 到 `end` 才 `Buffer.concat`，`/wechat/api/config`、`/wechat/api/user/*` 都是 POST。仅本机可达（见下条 `guardRoute`），仍是本地进程可触发的内存放大 | 在 `data` 回调里累加长度，超过如 64 KiB 即 `reject` 并回 413 |
+| 说明 | `lib/index.js:259-421`、`:441-474` | 设置页全部路由被连接围栏 + 方法/媒体类型双重校验包裹：`guardRoute` 先按路由查 `MUTATING_ROUTES`（`:442`），非 POST 的写路由回 405，再 `connection.requestRejection(req)`（`:460-465`，注释明写「Raw webServer routes are not authenticated by DSH」，缺该服务时整个 API 关闭、fail closed，`:267-270`），写路由还要求 `Content-Type: application/json`（`:466-471`） | 无需修改 |
+| 低 | `lib/index.js:509-574` | 独立扫码页 `/wechat/qr` 是整段内联 HTML/CSS：写死 `#f5f5f5`/`#fff`/`#666`/`#c0392b`/`#27ae60`、`rgba(0,0,0,.08)`，无深浅色、无 CSP。页面本身无动态数据插值（`data.error` 走 `textContent`，`:551`），不构成 XSS | 优先合并进设置页；保留时至少加 `Content-Security-Policy: default-src 'none'; img-src 'self'; style-src 'unsafe-inline'` 并改用主题变量 |
+| 未发现 | `lib/client.js` 全文（1,150 行） | 无 `innerHTML`/`dangerouslySetInnerHTML`/`outerHTML`（命中 0）；注入 DOM 只用于样式表与 tooltip，且都是 `textContent`（`:143`、`:211`）；无 `target="_blank"`/外链（`rel` 不适用）；无 WebSocket、无 `fetch` 只打本站 `/wechat/api/*`（`:496`）；浏览器存储仅两个 UI 折叠键 `dsh-wechat/settings-open`、`dsh-wechat/help-open`（`:28-30`），不存配置与凭据 | 无需修改 |
+| 说明 | `lib/bridge/bridge.js:1439-1509` | 入站只认扫码账号：`const owner = this.token?.userId`，非 owner 直接丢弃（`:1496-1503`），群消息 `msg.group_id` 丢弃（`:1439`、`:1489`），另有可选 `allowedUsers` 白名单在最前面拦（`:1445-1457`，拒绝时不回复、日志打码）；重放用 `[from_user_id, message_id/seq]` 去重（`:1432-1476`） | 无需修改 |
+| 说明 | `lib/bridge/bridge.js:1922-1935`、`:2457-2465`、`lib/config.js:30-34`、`:39` | 数据边界收敛：微信消息以**普通用户块**进入绑定会话（`followup(agent, blocks, mode, ...)`），不写回其它会话；回复只发 `userForAgent(sessionId)` 解析出的绑定 peer，未绑定不发；跨会话决策推送、任务完成提醒、完成提醒带全文、渠道提示词四项默认全关（`config.js:30-34`、`:39`）；渠道提示词只改系统提示附加段（`index.js:238-251`，`source !== "wechat"` 时返回空串）。`send_wechat` 外发不经用户逐条确认——是否弹审批取决于当前权限预设（**待确认**：本包未给该工具声明 approval 元数据） | 保持默认值；在发布说明里写清「微信端可读到发给该会话的回答」 |
+
+看过的文件：`package.json`（无运行时依赖，仅 `@deepseek-ai/dsh` 可选 peer）、`cordis.patch.yml`、`UPSTREAM.json`、`NOTICE.md`、`locale/{zh,en}.json`、`lib/index.js`（全读 574 行）、`lib/client.js`（全读 1,150 行）、`lib/config.js`、`lib/config-store.js`、`lib/state.js`、`lib/utils/{redact,audit,secure-fs,network}.js`、`lib/weixin/{api,auth,monitor,media,send,types}.js`、`lib/adapter/{inbound,outbound,approval-format,question-format,process-format,markdown-filter}.js`（按关键路径读）、`lib/bridge/{slash,at-refs,skill-catalog}.js`（检索 + 关键段读）、`lib/bridge/bridge.js`（检索全量方法表后精读：入站、命令分发、审批/提问、透传、preset/perm/skill/at、send_wechat 与文件闸门、日志）、`lib/dsh/{ops,sessions,session-log.cjs}`（检索写入点与路径构造）、`lib/qr.js`、`lib/vendor/qrcode.mjs`（仅确认 `createSvgTag` 输出为静态路径，无文本/事件/`foreignObject`）、`lib/desktop-command.js`。
+
+## 界面一致性
+
+未截图（未运行应用）。
+
+| 位置 | 现状 | 规范要求 | 建议 |
+|---|---|---|---|
+| `lib/client.js:36-134`（样式）、`:848`、`:875`、`:890`、`:904`、`:941`、`:1078` | 控件全部自绘：手写 `.wx_btn`/`.wx_btn.primary`/`.wx_btn.danger`、`.wx_check`、`.wx_help_btn`、`.wx_help_retry`，以及原生 `input`/`textarea`/`checkbox`/`radio`/`button`（如 `<input type="checkbox" ... onChange>`），未 import `@deepseek-ai/dsh-client-ui-primitives`（模块头 `:1-20` 明写「no @deepseek-ai imports at runtime」）。tooltip 也是自绘：`placeHelpFloat` 用 `document.createElement("div")` 挂到 `document.body` 并手动算坐标（`:196-229`） | 一律用 `dsh-client-ui-primitives` 的 `Button`/`Input`/`Switch`/`Checkbox`/`SegmentedControl`/`Modal`/`Tooltip` 与图标 | 用 primitives 重写；`SegmentedControl` 正好替 `statusMode` 的单选组（`:939-948`），`Tooltip` 替自绘浮层 |
+| `lib/client.js:39-41`、`:45-47`、`:49-51`、`:64-66`、`:86`、`:101`、`:133` | 写死颜色：`#2e7d32`（ok）、`#ed6c02`（wait/dirty/limits）、`#c62828`（err/danger）、`#1976d2`/`#1565c0`/`#0d47a1`（主按钮/帮助按钮/pulse）、`#fff`、`#eee`，以及大量 `rgba(128,128,128,*)` 灰阶伪装边框与底色。其中 `.wx_badge.ok{color:#2e7d32}`、`.wx_limits_title{color:#ed6c02}` 在深色下对比不足；`.wx_help_float` 固定 `rgba(20,20,20,.92)` + `#fff` | 只用 `--dsw-alias-*`（`label-primary/secondary/tertiary`、`border-l2`、`bg-layer-1/2`、`link`、`state-error-primary`、`brand-primary`），深浅色都要可读 | 颜色全部换变量；自绘按钮删除即可，不必替代 |
+| `lib/client.js:89` | 设置行：`.wx_group{border-bottom:1px solid rgba(128,128,128,.14);padding:2px 0}`，行头 `.wx_group_head{padding:9px 2px}`（`:91`） | 上下内边距 `16px`、底部 `.5px solid var(--dsw-alias-border-l2)`、最后一行不画线、控件靠右 | 按规范改内边距与分割线；本页是「可折叠分组」，建议改用规范的分组形态而非自绘 chevron（`:61-62`） |
+| `lib/client.js:37`、`:94`、`:54`、`:97` | 字号：卡片标题 `.wx_title{font-size:14px}`（无 line-height）、分组标题 `.wx_group_title` 未设字号（继承 `:91` 的 13px）、字段标签 12px、说明 12px（`.wx_group_desc` line-height 1.55） | 标题 `14px/20px`、说明 `12px/18px`；分组标题也应 14px | 分组标题 13px → 14px，说明统一 `12px/18px` |
+| `lib/client.js:817-819` | 卡片里又画一遍页面名：`span.wx_title` 渲染 `t("nav")`（=「微信」），紧跟状态徽章 | 设置页不再画大标题（左侧导航已有），顶部可有一句 12px 说明 | 删掉这个标题，把状态徽章与「监控中」并到第一行 |
+| `lib/client.js:1077-1081` | 保存模型不符：所有提示词、白名单、cwd、各项数值与**开关**共用一个「保存配置」按钮，底部另有「● 有未保存的修改」 | 开关切换即保存；输入类设置用一个主按钮「保存」 | 开关（`silent`/`crossSessionNotify`/`notifyTaskEvents`/`mergeEnabled` 等）改为即时 POST；只有文本/数值保留保存按钮 |
+| `lib/client.js:1079` | 「● 有未保存的修改」是条件渲染，出现/消失会把同一行的按钮横向挤动（无预留位） | 勾选、展开不能让其他控件移位（预留状态文字位置，或不显示） | 给该位置固定宽度/固定行高，或改到按钮上方一行 |
+| `lib/client.js:854` | 退出登录用浏览器原生确认：`if (confirm("确定退出微信登录？")) run("/logout")` | 弹窗用 primitives 的 `Modal` | 换 `Modal` + `Button`，并把「退出会清 token 与排队消息」写进正文 |
+| `lib/client.js:64`、`:68` | 「指令帮助」按钮带 4 次脉冲动画（`animation:wx_help_pulse 1.4s ease-out 4`）与外发光阴影，实心蓝底 | 无动效要求；颜色走变量 | 去掉动画与阴影，改普通 `Button`（次要样式） |
+| `lib/client.js:873`、`:878`、`:883`、`:888`、`:937`、`:971`、`:976`、`:981`、`:1011`、`:1037`、`:1069` | 把内部配置键当标签直接展示：`<code class="wx_key">cwd</code>`、`cardTimeoutMs`、`sendWechatRateLimitPerMinute`、`allowedUsers`、`statusMode`、`mergeSilenceMs`、`mergeMaxMsgs`、`mergeForcedReleaseMs`、`mediaHoldMs`、`surfacePrompt`、`maxOutgoingFileBytes` | 不出现内部字段名；用师生熟悉的说法 | 字段名移到 tooltip（或干脆删除）；标签只留中文说明 |
+| `lib/client.js:1132-1136` | 只有 3 个字符串进 locale（`nav`/`binding`/`bindingRunning`），设置页其余全部中文硬编码（分组标题、`PHASE_LABEL` `:146-152`、所有说明与帮助文本） | 中英双语，跟随界面语言 | 补 `en` 文案；或在本校发行版里明确「设置页仅中文」并保持 `locale.meta` 一致 |
+| `lib/client.js:875` | 工作目录示例是 Windows 路径：`placeholder: "F:\\work"`（本校只发 Apple 芯片包） | 跨平台、用师生熟悉的位置 | 改为 `~/Documents/…` 或当前平台默认工作区 |
+| `lib/client.js:52`、`:842` | 二维码 `<img>` 写死 `width:200px;height:200px` + `#eee` 边框 | 尺寸与描边走规范，深浅色可读 | 用变量，或直接改用宿主图片组件 |
+| `lib/index.js:516-531` | 独立二维码页的配色与设置页两套：`#f5f5f5` 背景、`#fff` 卡片、`#999` 说明、`#c0392b`/`#27ae60` 状态 | 全应用同一套主题变量 | 与设置页统一，或下线该页（设置页已能显示二维码） |
+
+## 本校简化
+
+- **可预填**：`baseUrl`/`cdnBaseUrl`/`botType` 保持写死默认（`config.js:23-25`），且**不要**在设置页暴露（现状已如此，`client.js:510-551` 的提交体无这两个键，这是好事，别回退）；`storageDir` 固定 `~/.dsh-wechat`（`config.js:18-20`）；`silent: true`、`statusMode: "brief"`、`finalOnly: false`、`allowedUsers: []`、`allowRemotePermissionEscalation: false`、`allowAnyFilePath: false` 已是最紧默认（`config.js:30-45`、`:61`），可用发行 `patches` 写死。**待改**：`cwd: process.cwd()`（`config.js:27`）在打包应用里多半是应用资源目录，宜预填 `~/Documents`（或本校工作区根），否则用户第一条微信消息就在奇怪目录里建会话。
+- **可从登录信息获得**：微信绑定本身拿不到校内身份——iLink 绑的是**微信账号**，与 OIDC 无关，`token.userId` 是微信侧的 ID（`bridge.js:1496`）。OIDC 能提供姓名/学工号，只能在设置页做「这台机器的微信绑定给了谁」的展示（防多人共用一台机器时错绑），不能替用户扫码，也不能替代 `allowedUsers`（后者填的是微信 ID，师生拿不到也记不住，保持留空即可——owner 校验已经在代码里强制）。
+- **用户剩余步骤**：① 设置 → 微信 → 「扫码登录」，用微信扫码并在手机上确认（5 分钟内，过期自动换码 3 次，`auth.js:73-88`）；② **必须**在微信里给机器人发一条任意消息，绑定才算完成、才能收到推送（`client.js:837`、`index.js:545` 已提示）；③ 若扫码/推送超时，需到网络通（`wlt.ustc.edu.cn`）开通对外访问——`ilinkai.weixin.qq.com` 只有 IPv4，校内只通 IPv6 时必然连不上，插件已内置该文案（`api.js:176`）但它只在**失败之后**出现；建议在二维码下方常驻一句「校内需要开通网络通才能连微信服务器」+ 链接。另：插件没有任何 OIDC/账号配置项，本校侧不需要为它写 `patches`（除上面建议的 `cwd` 预填外）。
+
+## 结论
+
+一句话：**修改后内置**——安全边界（token 落盘 0600、入站只认扫码账号、`send_wechat` 文件闸门与限流、审批 fail-closed、无子进程/无动态代码）做得比同类插件更扎实，但设置页控件/颜色/内边距/内部字段名整体不合规，且「微信端可执行任意原生命令（`bridge.js:687`）」「会话级权限切到 danger-full-access 无确认（`bridge.js:5931`）」「审批卡可由手机作答（`bridge.js:2961`）」三条需人工定调后再内置。
+
+## 复审补记（2026-12-14，合并 pan17 0.16.3 → 0.17.2）
+
+负责人 12-14 决定跟上游 0.17.2，并把微信从「本仓分叉」移回「挑着搬」。按 `44588bc..c07a4bb` 三方合并：
+
+- **0.17.0 卡片不再自动撤回**：删掉提问卡、权限卡的 `cardTimeoutMs` 计时器和「超时未回复，已移除」提示，设置页去掉「卡片超时」一项，旧配置里的该键读入时丢弃。本仓 `resetPeerBinding` 里的清计时器代码随之去掉（只保留标记已结算）。卡片仍在任一端处理、该轮中止、退出登录或换绑时收起，不会因此多留数据。
+- **0.17.2 DSH 0.3 兼容**：会话列表零 I/O 提示改用上游写法（`getProjectionsFromCache` 带 `acceptLowerFormatVersion`，取不到再回退 0.2 缓存服务），替换本仓 12-12 的同类改动；`/preset switch` 改读 `agentPresetSelectable`；版本范围改为上游的 0.2/0.3 双线写法。
+- **0.17.1 不引入设置页的「接口前缀」**：它只对 NAS 网关子路径部署有用，词元工坊由本机宿主在根路径提供设置页；按「学校预配置从简」不多出一项设置。扫码页按自身地址推导前缀的改动在根路径下等于原样，随 `src/index.ts` 合入。
+
+安全：没有新的网络地址、文件、子进程、环境变量或凭据访问；删除的只是计时器。界面：少一项设置，其余控件和文案不变（仍为官方控件和语言服务）。本校简化：无新增配置。插件全套 73 个文件 1338 项通过；`tools/test/wechat-settings.test.mjs` 的「清空数字项恢复原值」用例改用推送限流输入框（需要官方源码目录，本机未跑，交给 CI）。

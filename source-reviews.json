@@ -1,0 +1,11 @@
+{
+  "reviewedCompatibility": [
+    {
+      "path": "edition/plugins/dsh-tool-browser/test/core.test.js",
+      "kind": "synthetic-network-classification-test",
+      "sha256": "cd85fe43fd16895655f791fbb5e70f783dbe36bb14e69f2152910a7f29863f70",
+      "reason": "Pure URL classifier fixture: The private address exercises RFC1918 permission detection, with no request sent to this address. Preserve the original private-network security test."
+    }
+  ],
+  "schemaVersion": 1
+}

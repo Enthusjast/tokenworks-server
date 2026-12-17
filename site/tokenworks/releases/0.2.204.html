@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>词元工坊 0.2.204</title>
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="../icon.png">
+<style>
+:root { color-scheme: light; --bg:#f5f8fd; --panel:#fff; --soft:rgba(30,60,130,.05); --fg:#0b1530; --muted:#4a566e; --faint:#5f6a82; --line:rgba(30,60,130,.12); --line-2:rgba(30,60,130,.22);
+  --link:#1d5fd1; --cyan-text:#0e7490; --nav-bg:rgba(245,248,253,.8); --code-bg:rgba(40,90,200,.08); --tint-fg:#1f3f80; --cyan:#22d3ee; --blue:#3d8bff;
+  --grad-text:linear-gradient(90deg,#0891b2 0%,#2563eb 38%,#6d4fe0 70%,#db2777 100%); --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace; }
+@media (prefers-color-scheme: dark) { :root { color-scheme: dark; --bg:#05070d; --panel:rgba(255,255,255,.035); --soft:rgba(255,255,255,.05); --fg:#eef2ff; --muted:#97a3bd; --faint:#5f6b85; --line:rgba(160,185,255,.12); --line-2:rgba(160,185,255,.22);
+  --link:#7fb4ff; --cyan-text:#22d3ee; --nav-bg:rgba(5,7,13,.7); --code-bg:rgba(120,160,255,.12); --tint-fg:#cfe0ff; --grad-text:linear-gradient(90deg,#22d3ee 0%,#3d8bff 38%,#8b7bff 70%,#ff6fb1 100%); } }
+* { box-sizing: border-box; }
+html { background:var(--bg); }
+body { margin:0; background:var(--bg); color:var(--fg); line-height:1.7; -webkit-font-smoothing:antialiased; font-family:-apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",system-ui,sans-serif; }
+a { color:var(--link); text-decoration:none; } a:hover { text-decoration:underline; }
+.wrap { max-width:820px; margin:0 auto; padding:0 22px; }
+.nav { position:sticky; top:0; z-index:10; background:var(--nav-bg); backdrop-filter:saturate(1.6) blur(18px); -webkit-backdrop-filter:saturate(1.6) blur(18px); border-bottom:1px solid var(--line); }
+.nav .wrap { max-width:1120px; display:flex; align-items:center; gap:22px; height:52px; font-size:14px; }
+.nav .brand { display:flex; align-items:center; gap:9px; color:var(--fg); font-weight:600; font-size:15px; margin-right:auto; }
+.nav .brand img { width:22px; height:22px; }
+.nav a { color:var(--muted); } .nav a:hover { color:var(--fg); text-decoration:none; }
+.nav .get { color:#04121f; background:linear-gradient(90deg,var(--cyan),var(--blue)); padding:5px 16px; border-radius:99px; font-weight:600; }
+.nav .get:hover { color:#04121f; }
+main { padding-bottom:20px; }
+.kicker { margin:48px 0 0; font-family:var(--mono); font-size:13px; letter-spacing:.16em; color:var(--cyan-text); }
+h1 { font-size:36px; line-height:1.2; margin:10px 0 6px; letter-spacing:-.005em; }
+h1 .grad { background:var(--grad-text); -webkit-background-clip:text; background-clip:text; color:transparent; }
+h2 { font-size:22px; margin:36px 0 8px; padding-bottom:8px; border-bottom:1px solid var(--line); } h3 { font-size:17px; margin:24px 0 6px; }
+p, li { color:var(--muted); } strong { color:var(--fg); }
+ul, ol { padding-left:22px; } li { margin:6px 0; } li.sub { margin-left:22px; list-style:circle; }
+code { font-family:var(--mono); font-size:.88em; background:var(--code-bg); border:1px solid var(--line); padding:1px 6px; border-radius:6px; color:var(--tint-fg); word-break:break-all; }
+blockquote { margin:14px 0; padding:12px 18px; border:1px solid var(--line-2); border-left:3px solid var(--cyan-text); background:var(--panel); border-radius:12px; color:var(--muted); }
+.table { overflow-x:auto; } table { border-collapse:collapse; width:100%; font-size:14px; margin:12px 0; } th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; color:var(--muted); } th { background:var(--soft); color:var(--fg); }
+.list { list-style:none; padding:0; margin:24px 0 0; border-top:1px solid var(--line); }
+.list li { margin:0; padding:14px 4px; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; gap:16px; }
+.list a { font-weight:600; } .list span { color:var(--faint); font-family:var(--mono); font-size:13px; white-space:nowrap; }
+footer { margin:64px 0 0; padding:24px 0 40px; border-top:1px solid var(--line); color:var(--faint); font-size:14px; }
+@media (max-width:760px) { .wrap { padding:0 16px; } .nav .wrap { gap:16px; } .nav .hide-s { display:none; } h1 { font-size:27px; } .kicker { margin-top:32px; } }
+</style>
+</head>
+<body>
+<nav class="nav"><div class="wrap"><a class="brand" href="../"><img src="../icon.png" alt="">词元工坊</a><a class="hide-s" href="./">全部更新说明</a><a href="../guide/">使用教程</a><a class="get" href="../#downloads">下载</a></div></nav>
+<main class="wrap">
+<div class="kicker">RELEASE NOTES · 更新说明</div>
+<h1>词元工坊 0.2.204</h1>
+<p>2026-11-17 发布，标签 <code>v0.2.204</code>。这一版修复 0.2.203 发布后反馈的几处问题（侧栏变空、新建会话失败、新会话报「has no provider」等），Mac 上的「CAD 图纸」技能恢复可用，并新增让模型修改已有图片。从这一版往后，Windows 和 Mac 的应用内更新只下载有变化的部分。底座仍是 DeepSeek Harness 0.2.2-rc.3。</p>
+<h2 id="升级方式">升级方式</h2>
+<ul>
+<li><strong>0.2.201、0.2.202、0.2.203 的用户</strong>：在应用内更新即可。这一次仍下载完整安装包，之后再更新才只下载变化的部分。</li>
+<li><strong>0.2.109 的用户</strong>：从下载页安装。更早的版本请先更新到 0.2.109。需要完整安装一次，注意事项见 <a href="0.2.201.html">0.2.201 的说明</a>。</li>
+</ul>
+<h2 id="新增">新增</h2>
+<ul>
+<li><strong>让模型改图</strong>：学校开通了生图模型（Qwen Image）的，现在除了生成新图，还能修改工作区里已有的图片：告诉模型改哪张、怎么改，原图保留，改好的另存一份，修改前同样先请你确认。以前提「把背景换成蓝色」，模型只能重新生成一张不相干的图。没有开通生图的看不到这项功能。</li>
+<li><strong>应用内更新只下载有变化的部分</strong>：Windows 和 Mac 从 0.2.204 再往后更新时，只下载新旧版本不同的那部分，一般不到完整安装包的五分之一（Windows 约 76 MB / 607 MB）。下载出错时自动改为下载完整安装包。从 0.2.203 及更早版本更新到 0.2.204 仍是完整下载。</li>
+<li><strong>新对话页的标语改为校训「红专并进，理实交融」</strong>（中文界面）。</li>
+<li><strong>侧栏入口重新整理</strong>：依次是插件、技能、MCP、自动化任务。去掉了侧栏的「更多」：它和「插件」页重复，浏览、安装和创建插件统一在「插件」页；以前收进「更多」的入口都回到侧栏。MCP（连接学校业务系统等外部工具的接口）先占一个位置，即将推出。</li>
+<li><strong>技能页改为卡片排列</strong>，一屏能看到更多技能，开关紧挨着名称。页面上不再列出官方底座的几个底层技能（英文名的 office、office-docx、office-pptx、office-xlsx 等）：Word、Excel、PPT 用「Word 文档」「Excel 表格」「PPT 演示文稿」这三项，它们内部用的就是官方的 Office 流程，以前同一件事在页面上看起来有两套。</li>
+<li><strong>使用教程</strong>第 10 节改为「插件、技能、MCP 与自动化任务」，分别说明这四个入口是什么、怎么用。</li>
+</ul>
+<h2 id="修复">修复</h2>
+<ul>
+<li><strong>自己装过「本地记忆」插件后侧栏变空、对话像是丢了</strong>：词元工坊已内置同名插件，用户自己从插件页另装的那份会改掉内置的存储设置。现在启动时自动停用另装的那份，侧栏恢复，并提示一次；另装那份里记下的记忆自动导入内置的记忆。</li>
+<li><strong>新建会话失败，提示 <code>sessionController</code> 不可用</strong>：在插件页按名字装终端、会话搜索、插件市场这几个官方插件时，会装到比安装包自带的更旧的版本，旧版盖住了自带的新版，会话服务起不来。现在启动时自动去掉比自带版本旧的官方插件，改用自带的那份，原来开着的仍然开着。</li>
+<li><strong>0.2.203 的归档补修把导入后又聊过的对话也归档了</strong>：从 0.2.201、0.2.202 直接升级的，导入后又续聊过的对话不再归档；导入后删掉的对话不再每次启动重试。归档了对话的，启动后提示一次，可在「设置 → 归档会话」里恢复。</li>
+<li><strong>新建会话失败只显示一串错误码</strong>：后台服务暂时不可用时，现在提示「后台服务暂时不可用，新会话没有建成」，可以稍后再试，或点「重新启动」重开应用。这类情况同时记进错误上报，带上是哪个服务没起来，便于我们定位。</li>
+<li><strong>会话列表加载失败时显示「暂无会话」</strong>：看起来像对话都丢了。现在会说明是列表没能加载、对话本身没有丢失，可以点「重试」或「重新启动」。</li>
+<li><strong>装插件时拦下会出问题的两类</strong>：已经内置在词元工坊里的插件（或比内置版本旧的）、会改动核心存储设置的插件，安装时直接撤销并说明原因，不再装上后才出问题。</li>
+<li><strong>偶尔新会话的头一两条消息报「agent … has no provider/model」</strong>：刚启动时默认模型有时没能保存上；从微信给词元工坊发消息时，新会话也没有带上默认模型。现在等相关服务都就绪后再设，没设上会再补；微信建的会话和桌面一样跟随默认模型。</li>
+<li><strong>侧栏底部的「新版本」按钮伸出侧栏</strong>：侧栏较窄时按钮文字会缩短，不再盖到对话区上。</li>
+<li><strong>Mac 上「CAD 图纸」技能用不了</strong>：0.2.201 起在 Mac 上启用它后，读图时报找不到 <code>ezdxf</code> 或提示「different Team IDs」，图纸读不出来。原因是新版给自带 Python 的签名不允许加载另装的组件。现在恢复成 0.2.109 时的做法，只对自带 Python 放开这一项。之前装组件失败的，更新后重新调用技能即可，不用重装。Windows、Linux 不受影响。</li>
+<li><strong>Linux 上外观设为「跟随系统」时，用着用着变成浅色</strong>：系统是深色、其他应用都是深色，词元工坊却在使用中途变浅，要重开才恢复。原因是 Linux 上 Electron 有时按 GTK 主题重新判断深浅，而有些 GTK 主题在深色桌面下仍是浅色。现在跟随系统时直接读取桌面的深浅色设置，系统切换时也跟着变。读不到设置的桌面仍照旧跟随。</li>
+<li><strong>Windows 安装时报「无法替换安装目录」</strong>：说明里补上一种原因：有资源管理器或命令行窗口正打开着安装文件夹。</li>
+</ul>
+<h2 id="其他">其他</h2>
+<ul>
+<li>错误上报新增两类：Windows 安装或更新失败时的失败环节和错误码，以及后台服务不可用时缺的是哪个服务。同样只有固定的代码，不含路径和对话内容。</li>
+<li>后台服务的输出现在保存在日志目录的 <code>tokenworks-host.log</code>（Mac 在「~/Library/Logs/词元工坊」）。只在本机，不随错误上报发出；排查问题时可以按需提供。</li>
+</ul>
+</main>
+<footer><div class="wrap">下载最新版：<a href="../#downloads">tokenworks.ustc.edu.cn</a>。已安装的用户在应用内更新即可。</div></footer>
+</body>
+</html>

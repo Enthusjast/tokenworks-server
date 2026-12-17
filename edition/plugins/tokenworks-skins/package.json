@@ -1,0 +1,34 @@
+{
+  "name": "@ustc/tokenworks-skins",
+  "version": "0.0.0-dev",
+  "description": "Four color schemes in Settings → General (DSH, USTC blue, Glasses Lake teal, cherry pink) for light and dark appearance.",
+  "private": true,
+  "type": "module",
+  "main": "lib/index.js",
+  "license": "MIT",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js",
+    "./locale/*": "./locale/*",
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "build": "node ../../../tools/build/build-client-bundles.mjs",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "node --test test/*.test.mjs"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/schemastery": "3.18.2",
+    "react": "^18.2.0 || ^19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.31",
+    "typescript": "^5.9.3"
+  },
+  "dsh": {
+    "client": {
+      "platform": "web",
+      "immediately": true
+    }
+  }
+}

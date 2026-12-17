@@ -1,0 +1,9 @@
+# The source receipt hashes actual bytes. Do not rewrite them during checkout.
+* -text
+# Unified diffs encode an empty context line as one space.
+edition/desktop/deepseek.patch whitespace=-blank-at-eol
+# Published npm files kept byte for byte (see each plugin's LOCK.json).
+edition/plugins/dsh-memory/lib/** whitespace=-blank-at-eol,-trailing-space,-space-before-tab
+# Build-time patches of vendored third-party files (tools/build/vendored-patches.mjs): their context lines copy the
+# published files byte for byte, trailing whitespace included.
+edition/plugins/**/patches/*.patch whitespace=-blank-at-eol,-trailing-space,-space-before-tab,-indent-with-non-tab,-tab-in-indent

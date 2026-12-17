@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "USTC model guide",
+    "description": "Describes each USTC model in Settings → Models, with its capabilities and context limit, and lets you set a local context limit."
+  }
+}

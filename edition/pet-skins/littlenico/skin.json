@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "id": "littlenico",
+  "name": {
+    "zh-CN": "小妮可",
+    "en": "Little Nico"
+  },
+  "description": {
+    "zh-CN": "中国科学技术大学 学生创作形象。作者@见棋落（地球和空间科学学院），经作者许可随词元工坊分发。",
+    "en": "The USTC self-created character by @见棋落 (School of Earth and Space Science), distributed with TokenWorks under the author's permission."
+  },
+  "author": "@见棋落",
+  "license": "MIT",
+  "frame": {
+    "width": 96,
+    "height": 104
+  },
+  "scale": 0.5,
+  "anchors": {
+    "badge": [75, 20]
+  },
+  "animations": {
+    "idle": { "sheet": "atlas.png", "row": 0, "frames": 6, "columns": 8, "frameMs": [170, 170, 170, 170, 170, 170] },
+    "think": { "sheet": "atlas.png", "row": 8, "frames": 6, "columns": 8, "frameMs": [200, 200, 200, 200, 200, 200] },
+    "busy": { "sheet": "atlas.png", "row": 7, "frames": 6, "columns": 8, "frameMs": [230, 230, 230, 230, 230, 230] },
+    "attention": { "sheet": "atlas.png", "row": 6, "frames": 6, "columns": 8, "frameMs": [280, 280, 280, 280, 280, 280] },
+    "done": { "sheet": "atlas.png", "row": 4, "frames": 5, "columns": 8, "frameMs": [130, 130, 130, 130, 130], "playback": "once", "repeat": 2 },
+    "failed": { "sheet": "atlas.png", "row": 6, "frames": 6, "columns": 8, "frameMs": [280, 280, 280, 280, 280, 280] },
+    "sleep": { "sheet": "atlas.png", "row": 0, "frames": 6, "columns": 8, "frameMs": [600, 600, 600, 600, 600, 600] },
+    "drag": { "sheet": "atlas.png", "row": 2, "frames": 8, "columns": 8, "frameMs": [110, 110, 110, 110, 110, 110, 110, 110] },
+    "react": { "sheet": "atlas.png", "row": 3, "frames": 4, "columns": 8, "frameMs": [200, 200, 200, 200], "playback": "once", "repeat": 2 },
+    "greet": { "sheet": "atlas.png", "row": 3, "frames": 4, "columns": 8, "frameMs": [200, 200, 200, 200], "playback": "once", "repeat": 2 },
+    "peek": { "sheet": "atlas.png", "row": 9, "frames": 8, "columns": 8, "frameMs": [260, 260, 260, 260, 260, 260, 260, 260] }
+  },
+  "states": {
+    "idle": ["idle"],
+    "working": ["think", "busy"]
+  }
+}

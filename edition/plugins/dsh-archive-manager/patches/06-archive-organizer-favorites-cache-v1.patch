@@ -1,0 +1,32 @@
+Patch-Id: archive-organizer-favorites-cache-v1
+Package: @michengai/dsh-archive-manager
+Version: 1.8.2
+File: lib/archive-organizer.js
+Before-SHA256: ed3f463894998ffbdc3ded03c57483751ffd01abb7ab4166f6811fcdb00ede6b
+After-SHA256: d0e31b55201b7b59443c853864161f8364ca16d6aa85de4f583ee168aaa04ca4
+
+An idle-archive batch reads the favorites once per batch instead of once per
+session.
+
+diff --git a/lib/archive-organizer.js b/lib/archive-organizer.js
+index 5426cfc39f3f0d241149434cd957343997aa9914..16bf0b0c22cb51f6e2280e342003cc784c9a2b50 100644
+--- a/lib/archive-organizer.js
++++ b/lib/archive-organizer.js
+@@ -68,6 +68,7 @@ async function runSessionBatch(ids, operate, { onProgress, refresh } = {}) {
+ function createSessionOrganizer({ workspaces, sessions, archive, restore, deleteOne, getFavorites, refresh, currentSessionId }) {
+   return async (kind, ids, options = {}) => {
+     if (!["archive", "restore", "undo", "delete"].includes(kind)) throw new TypeError("\u672A\u77E5\u6279\u91CF\u64CD\u4F5C");
++    let cachedFavorites;
+     return runSessionBatch(ids, async (id) => {
+       const before = workspaces.getSnapshot();
+       const archived = before.archivedSessionIds.includes(id);
+@@ -77,7 +78,8 @@ function createSessionOrganizer({ workspaces, sessions, archive, restore, delete
+         const session = snapshot.byId[id];
+         if (!session) return false;
+         if (options.idleDays !== void 0) {
+-          const favorites = new Set((await getFavorites()).favoriteSessionIds);
++          if (cachedFavorites === void 0) cachedFavorites = new Set((await getFavorites()).favoriteSessionIds);
++          const favorites = cachedFavorites;
+           const latest = sessions.getSnapshot();
+           if (!idleArchiveCandidate(latest.byId[id], { days: options.idleDays, favorites, currentId: currentSessionId(latest), pending: options.getPending?.() ?? options.pending })) return false;
+         }

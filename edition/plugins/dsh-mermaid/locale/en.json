@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Mermaid diagrams",
+    "description": "Renders Mermaid code blocks in conversations as flowcharts, sequence diagrams and more, with zoom."
+  }
+}
