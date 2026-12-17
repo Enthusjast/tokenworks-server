@@ -31,6 +31,16 @@ sha256sum ~/nginx/bin/validate-update-map.py ~/nginx/bin/sync-updates.sh   # 与
 - 跳转表的行格式补上 `desktop/nightly`，与服务器端校验器一致。旧脚本不认这一类行：第一条夜间版跳转行进入仓库后，每次同步都会报「跳转表含不允许的行」并停止，正式版的更新也跟着停。**发第一个夜间版之前必须先换脚本。**
 - 锁文件从 `/tmp/tokenworks-updates-sync.lock` 改到工作副本的上一级目录（默认 `~/nginx/.tokenworks-updates-sync.lock`，可用 `UPDATES_LOCK` 指定）。`/tmp` 下的固定文件名，别的本机用户可以预先占住让同步停住，或换成符号链接。换脚本后旧锁文件可以删掉。
 
+## 2026-12-18：无头 Runtime 的更新源
+
+Runtime 用自己的一对 Ed25519 密钥和 `static/runtime/` 下的清单，与桌面更新源分开（`tools/release/runtime-update-source.mjs` 写，`ci/release-runtime.sh` 调用）：
+
+- 公开地址只有新域名这一个：`https://tokenworks.ustc.edu.cn/runtime/<渠道>/…`。nginx 把 `/runtime/` 内部改写到 `/claude/tokenworks-updates/runtime/`，包路径经同一张跳转表指向云盘。
+- 清单：`static/runtime/<渠道>/latest-runtime-linux-x64.json` 与 `.sig`；校验文件 `static/runtime/<渠道>/<版本>/<包名>.sha256`。渠道只有 `stable` 和 `development`（测试包）。
+- 密钥：负责人生成一对 Ed25519，私钥存钥匙串（`security find-generic-password -a tokenworks -s tokenworks-runtime-key -w`），公钥填进 `edition/publisher/runtime-updates.json` 的 `publicKey`（备用密钥填 `backupPublicKey`）。私钥不进仓库、不进 CI。
+- 服务器：`deploy/sync-desktop-tw.sh` 多同步 `static/runtime/` 到 `~/nginx/static/tokenworks-runtime/`；`deploy/validate-update-map.py` 与两个同步脚本的行格式都认 `runtime/<渠道>/…`。**发第一个 Runtime 版本之前要先按上面的办法换服务器上的校验器与同步脚本**，并给 tokenworks.ustc.edu.cn 那台的 nginx 加 `/runtime/` 的 location（与 `/desktop/` 同样内部改写）。
+- 核对：`node tools/release/verify-published-downloads.mjs ../tokenworks-updates --channels stable,development` 现在也核对 Runtime 的包与清单有效期。
+
 ## 定期核对已发布的下载与清单有效期
 
 2026-11-28 审计 N2、N3。云盘分享直链按路径指向文件，Runner 的 rclone 凭据在发版后仍能改写 `TokenWorks/<版本>/`；`ci/release-desktop.sh` 只在发版那一刻核对一次。签名清单（更新清单、迁移清单、签名配置清单）都有 `expiresAt`，过期后客户端收不到更新、迁移提示消失、新装用户没有登录配置。`tools/release/verify-published-downloads.mjs` 把这两件事放在一起定期查：

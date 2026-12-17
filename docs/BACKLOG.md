@@ -833,3 +833,13 @@ Linux 桌面问题（托盘、Dock、密钥环）继续在客户端内修复。�
 ### 安全审计遗留
 
 审计记录见 [audits/](audits/)。2026-10-05 审计的 C1（签名 Runner 隔离）已按 [代码签名](ops/CODESIGN-RUNNER.md) 只在受保护分支或标签上手动运行签名作业。仍待：宠物与 Mermaid 路由的鉴权（只读公开内容，宠物修改需作者同意），随上游或作者更新。
+
+## 无头 Runtime（12-18 记）
+
+第一版代码已入库：`tokenworks` 命令（`edition/runtime/cli/`）、粘贴回调登录、手机远程的私钥包装口令与 owner 口令确认、离线导入签名配置、构建与探针脚本、Runtime 自己的签名更新源。以下事项尚未完成：
+
+- [ ] **P0 真机核验**：在锁定提交上构建 dsh 树，确认 profile 名 `tokenworks` 下三处门控的取值、校园插件随包激活、无桌面外壳时能启动。本机没有上游构建产物，`tools/Build-Runtime.sh` 与两条探针都没有跑过。
+- [ ] **更新密钥与服务器**：生成 Runtime 的 Ed25519 密钥对并填进 `edition/publisher/runtime-updates.json` 的 `publicKey`；tokenworks.ustc.edu.cn 那台给 `/runtime/` 加 location，并换校验器与两个同步脚本（见 [UPDATES-SERVER.md](ops/UPDATES-SERVER.md)）。
+- [ ] **首个发行**：标签流水线跑 `build:runtime:linux`，把 tarball 与 `.sha256` 传到云盘 `TokenWorks/<版本>/`，再运行 `ci/release-runtime.sh <版本>`。
+- [ ] **实施计划第 17 节的取法**（未逐项确认，按推荐值实现）：Runtime 单独一对更新密钥；owner 确认用口令；无浏览器时由监督进程按健康检查确认校园配置（配置里 `confirmConfiguration: false` 可关掉）；`ui-sidebar-browser` 按「与桌面端一致」启用；没有做 `tokenworks run` 一次性任务；安装前缀 `~/.local/tokenworks`，数据目录按 XDG，状态文件 0600。
+- [ ] 实施计划本身（`docs/planning/TOKENWORKS-RUNTIME.md`）按要求没有入库，代码注释里引用的就是它。

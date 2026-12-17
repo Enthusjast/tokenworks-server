@@ -56,7 +56,7 @@ bad=$(grep -n -v -E \
   -e '^[[:space:]]*(#.*)?$' \
   -e '^map \$uri \$tokenworks_update_redirect \{$' \
   -e '^[[:space:]]+default "";$' \
-  -e '^[[:space:]]+/claude/tokenworks-updates/(desktop/nightly|mobile|(desktop/)?(development|stable))/[0-9A-Za-z.-]+/[0-9A-Za-z._-]+ https://pan\.ustc\.edu\.cn/seafile/seafhttp/f/[0-9a-f]+/;$' \
+  -e '^[[:space:]]+/claude/tokenworks-updates/(desktop/nightly|mobile|runtime/(development|stable)|(desktop/)?(development|stable))/[0-9A-Za-z.-]+/[0-9A-Za-z._-]+ https://pan\.ustc\.edu\.cn/seafile/seafhttp/f/[0-9a-f]+/;$' \
   -e '^\}$' "$source_map" || true)
 [[ -z $bad ]] || { echo "跳转表含不允许的行，未同步：" >&2; echo "$bad" >&2; exit 1; }
 while IFS= read -r -d '' f; do

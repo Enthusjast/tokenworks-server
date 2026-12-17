@@ -34,7 +34,8 @@ export function parseUpdateMap(text) {
     if (line === '}' && opened && !closed) { closed = true; continue }
     if (!opened || closed) throw Error('更新跳转表结构无效')
     if (line === 'default "";') continue
-    const match = /^(\/claude\/tokenworks-updates\/(?:desktop\/nightly|mobile|(?:desktop\/)?(?:development|stable))\/[0-9A-Za-z.-]+\/[0-9A-Za-z._-]+) (https:\/\/pan\.ustc\.edu\.cn\/seafile\/seafhttp\/f\/[0-9a-f]+\/);$/.exec(line)
+    // runtime：无头 Runtime 的包路径 /claude/tokenworks-updates/runtime/<渠道>/<版本>/<文件>（tools/release/runtime-update-source.mjs）。
+    const match = /^(\/claude\/tokenworks-updates\/(?:desktop\/nightly|mobile|runtime\/(?:development|stable)|(?:desktop\/)?(?:development|stable))\/[0-9A-Za-z.-]+\/[0-9A-Za-z._-]+) (https:\/\/pan\.ustc\.edu\.cn\/seafile\/seafhttp\/f\/[0-9a-f]+\/);$/.exec(line)
     if (!match || entries.has(match[1])) throw Error('更新跳转行无效或路径重复')
     entries.set(match[1], match[2])
   }

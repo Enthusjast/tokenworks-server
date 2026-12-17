@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "baseURL": "https://tokenworks.ustc.edu.cn/runtime",
+  "distribution": "tokenworks-runtime",
+  "channel": "stable",
+  "publicKey": null,
+  "backupPublicKey": null
+}

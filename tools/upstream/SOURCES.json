@@ -263,17 +263,20 @@
     {
       "source": "packages/dsh-oidc/src/host/typert-schemas.js",
       "path": "edition/plugins/dsh-oidc/src/host/typert-schemas.js",
-      "upstreamSHA256": "f458e5937bd6385c71c1116b65869b62bb6f0782528b66eb72f28fbdb7f0d57a"
+      "upstreamSHA256": "f458e5937bd6385c71c1116b65869b62bb6f0782528b66eb72f28fbdb7f0d57a",
+      "localChange": "无头 Runtime 的粘贴登录：redirect 形态的 begin 结果可带 loginID 与到期时间，新增 callbackURL 入参与 completeLogin 结果（账户状态，不含令牌）。"
     },
     {
       "source": "packages/dsh-oidc/src/host/typert.host.js",
       "path": "edition/plugins/dsh-oidc/src/host/typert.host.js",
-      "upstreamSHA256": "ac2a5b6b42873e13f7d98946b6dfc41e9c259be2a836fa93cb6c7e3edaaac1f8"
+      "upstreamSHA256": "ac2a5b6b42873e13f7d98946b6dfc41e9c259be2a836fa93cb6c7e3edaaac1f8",
+      "localChange": "登记 completeLogin（粘贴回调），供 tokenworks login 经 Host RPC 调用。"
     },
     {
       "source": "packages/dsh-oidc/src/host/typert.remote-client.js",
       "path": "edition/plugins/dsh-oidc/src/host/typert.remote-client.js",
-      "upstreamSHA256": "9340f8c97363506915791eb9f1796ce564f2b20fd5d94f9d87a0a3adf672f726"
+      "upstreamSHA256": "9340f8c97363506915791eb9f1796ce564f2b20fd5d94f9d87a0a3adf672f726",
+      "localChange": "登记 completeLogin（粘贴回调），与宿主侧的方法列表保持一致。"
     },
     {
       "source": "packages/dsh-oidc/test/account-state.test.js",
@@ -6720,6 +6723,16 @@
   ],
   "addedFiles": [
     {
+      "path": "ci/build-runtime-test.sh",
+      "source": "词元工坊本仓新增文件",
+      "description": "无头 Runtime 的 Linux x64 构建作业脚本：锁定的工具链、官方检出、tools/Build-Runtime.sh，归档 tarball 与来源回执。"
+    },
+    {
+      "path": "ci/release-runtime.sh",
+      "source": "词元工坊本仓新增文件",
+      "description": "无头 Runtime 发版收尾：核对云盘 tarball 与该标签 CI 作业留下的校验值，取分享直链，写 tokenworks-updates 的 runtime 更新源。"
+    },
+    {
       "path": "ci/stage-nightly-update.mjs",
       "source": "词元工坊本仓新增文件",
       "description": "核对 nightly 云盘文件与构建证据，在本地生成独立更新源。"
@@ -7030,6 +7043,11 @@
       "description": "保留认证协议；改用官方构建依赖与 Host 学校配置，桌面处理浏览器打开和复制链接。"
     },
     {
+      "path": "edition/plugins/dsh-oidc/src/host/paste-oidc.js",
+      "source": "词元工坊本仓新增文件",
+      "description": "无头 Runtime 的粘贴回调后端：与本机浏览器的 web 回调路由共用同一份按 state 存的 PKCE flows，谁先到谁消费；attempt 记下登录结局，供命令轮询、重试和取消。"
+    },
+    {
       "path": "edition/plugins/dsh-oidc/src/host/provider/api-key.js",
       "source": "词元工坊 DSH 0.3 迁移本仓新增文件",
       "description": "自带 API Key 校验（可打印 ASCII、去首尾空白、INVALID_CREDENTIAL 报错不回显 Key），代替 DSH 0.3 已删除的 dsh-llm assertUsableApiKey。"
@@ -7040,9 +7058,19 @@
       "description": "验证自带 API Key 校验的去空白、空白与非法字符报错及不回显 Key。"
     },
     {
+      "path": "edition/plugins/dsh-oidc/test/helpers/paste-fixture.js",
+      "source": "词元工坊本仓新增文件",
+      "description": "粘贴回调测试的宿主：假 IdP 与只记路由、不监听的假 WebServer。"
+    },
+    {
       "path": "edition/plugins/dsh-oidc/test/image-budget.test.js",
       "source": "词元工坊 DSH 0.3 迁移本仓新增文件",
       "description": "验证学校线路带上 DSH 0.3 pi-ai 的图片预算字段，每张图的字节上限为正整数，不合理的取值被拒绝。"
+    },
+    {
+      "path": "edition/plugins/dsh-oidc/test/paste.test.js",
+      "source": "词元工坊本仓新增文件",
+      "description": "粘贴回调的行为验证：一次性消费、地址与 state 校验不消费 attempt、拒绝与过期、取消、与 web 回调路由共用 flows、退出登录取消待完成的登录。"
     },
     {
       "path": "edition/plugins/dsh-oidc/test/responses-provider.test.js",
@@ -7435,6 +7463,11 @@
       "description": "更新受影响的行为验证：在官方桌面接入已验签学校配置、离线导入和隔离的软件更新验收。"
     },
     {
+      "path": "edition/plugins/tokenworks-desktop/test/configuration-import-path.test.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "无头 Runtime 离线导入的行为验证：只接受绝对路径，校验仍走启动事务的 importOffline。"
+    },
+    {
       "path": "edition/plugins/tokenworks-desktop/test/configuration-issue.test.mjs",
       "source": "TokenWorks 官方桌面迁移中的本仓新增文件",
       "description": "配置失败提示的测试：各类原因对应的说明和代码。"
@@ -7670,6 +7703,141 @@
       "description": "技能迁移的测试：导入、同名保留、不合格跳过、单文件技能、失败重试次数和只运行一次。"
     },
     {
+      "path": "edition/publisher/runtime-updates.json",
+      "source": "词元工坊本仓新增文件",
+      "description": "无头 Runtime 更新源的发行方配置：地址、发行标识与 Ed25519 公钥（公钥由负责人按 docs/ops/UPDATES-SERVER.md 生成后填入）。"
+    },
+    {
+      "path": "edition/runtime/README.md",
+      "source": "词元工坊本仓新增文件",
+      "description": "无头 Runtime 的使用说明：安装、命令、访问方式、学校登录、手机远程、目录与已知边界。"
+    },
+    {
+      "path": "edition/runtime/cli/bin/supervisor.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "监督进程：拉起 Host、读启动行拿 token、写 0600 状态文件、涂改日志、转发信号；Host 意外退出不自动重启。"
+    },
+    {
+      "path": "edition/runtime/cli/bin/tokenworks.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "tokenworks 命令入口。"
+    },
+    {
+      "path": "edition/runtime/cli/install.sh",
+      "source": "词元工坊本仓新增文件",
+      "description": "安装脚本：核对 .sha256、解包到 <前缀>/versions/<版本>、原子切换 current、在 ~/.local/bin 建启动器。"
+    },
+    {
+      "path": "edition/runtime/cli/lib/cli.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "命令分发与退出码。"
+    },
+    {
+      "path": "edition/runtime/cli/lib/commands/account.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "login / logout / whoami：学校统一身份认证的粘贴回调。"
+    },
+    {
+      "path": "edition/runtime/cli/lib/commands/config.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "config import <文件>：没有原生文件选择框时离线导入签名配置。"
+    },
+    {
+      "path": "edition/runtime/cli/lib/commands/doctor.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "doctor / version：环境自检、版本与全量核对安装清单。"
+    },
+    {
+      "path": "edition/runtime/cli/lib/commands/lifecycle.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "start / stop / restart / status / url / logs。"
+    },
+    {
+      "path": "edition/runtime/cli/lib/commands/plugin.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "plugin：转发 dsh plugin --profile tokenworks，PATH 前置自带 pnpm。"
+    },
+    {
+      "path": "edition/runtime/cli/lib/commands/remote.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "remote：手机远程的私钥包装口令，owner 口令确认的列出、确认、取消与换口令。"
+    },
+    {
+      "path": "edition/runtime/cli/lib/commands/service.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "service install|uninstall|status：写 systemd user 单元，不替用户启用。"
+    },
+    {
+      "path": "edition/runtime/cli/lib/commands/update.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "update：拉签名清单、验签、下载核对、原子切换 current，健康检查失败切回上一版。"
+    },
+    {
+      "path": "edition/runtime/cli/lib/config.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "用户配置：监听地址只接受具体 IP，默认只监听 127.0.0.1。"
+    },
+    {
+      "path": "edition/runtime/cli/lib/host-client.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "命令调 Host 远程方法的协议：/connect 换签名 cookie，POST /api/<namespace>/<method>。"
+    },
+    {
+      "path": "edition/runtime/cli/lib/options.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "命令行参数解析；plugin 子命令原样转发。"
+    },
+    {
+      "path": "edition/runtime/cli/lib/owner-passphrase.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "owner 确认口令的首次设置：在本机写 scrypt 摘要文件（格式同 tokenworks-remote 的 owner-confirm.js），不经 Host RPC。"
+    },
+    {
+      "path": "edition/runtime/cli/lib/paths.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "安装布局与数据目录；profile 名 tokenworks，数据目录与桌面端分开。"
+    },
+    {
+      "path": "edition/runtime/cli/lib/process.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "进程管理：拉起监督进程、等就绪、停、端口是否空闲。"
+    },
+    {
+      "path": "edition/runtime/cli/lib/profile.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "profile 初始化：首次 start 用官方 app-boot 的 initProfile 写 profile 目录。"
+    },
+    {
+      "path": "edition/runtime/cli/lib/prompt.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "不回显地读一行（口令、粘贴的回调 URL）。"
+    },
+    {
+      "path": "edition/runtime/cli/lib/redact.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "日志里的凭据涂改：启动 token 与签名 cookie 不进日志。"
+    },
+    {
+      "path": "edition/runtime/cli/lib/session.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "命令共用的前置：安装是否完整、Host 是否在跑、怎么连上去。"
+    },
+    {
+      "path": "edition/runtime/cli/lib/software-update-protocol.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "源码树里转一手的共享文件；打包时由 tools/build/build-runtime.mjs 换成 edition/shared 的文件本身。"
+    },
+    {
+      "path": "edition/runtime/cli/lib/state.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "状态文件（0600）：原子写、读、清理与进程是否存活。"
+    },
+    {
+      "path": "edition/runtime/runtime.patch.yml",
+      "source": "词元工坊本仓新增文件",
+      "description": "无头 Runtime 的覆盖层：把学校登录改成 web 后端加粘贴回调。"
+    },
+    {
       "path": "edition/shared/atomic-write.mjs",
       "source": "词元工坊本仓新增文件",
       "description": "插件共用的原子写（同目录临时文件、fsync、改名，Windows 上改名被占用时退避重试），合并了 desktop、remote、workbench-native 各自的写法。"
@@ -7693,6 +7861,16 @@
       "path": "edition/shared/typert-manifest.mjs",
       "source": "词元工坊本仓新增文件",
       "description": "自研插件 typert.host.js 与 typert.remote-client.js 的按包名生成函数，合并了 desktop、failure-report、remote、usage、workbench-native 各自的胶水。"
+    },
+    {
+      "path": "tools/Build-Runtime.sh",
+      "source": "词元工坊本仓新增文件",
+      "description": "无头 Runtime 的构建脚本：上游构建、校园包、dsh 树、Node 与媒体浏览器，组装、核对、探针、打包。"
+    },
+    {
+      "path": "tools/build/build-runtime.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "组装无头 Runtime 的发行目录、写清单、核对清单、打包 tar.zst。"
     },
     {
       "path": "tools/build/check-runtime-patch-inputs.mjs",
@@ -7750,6 +7928,21 @@
       "description": "面向大模型公共服务平台的 Responses API 兼容矩阵探针脚本（零外部依赖，输出 Go/No-Go 与推荐 compat 配置）。"
     },
     {
+      "path": "tools/probes/probe-runtime-cli.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "tokenworks 命令的真实进程往返：start → status → url → stop → restart，核对状态文件权限、日志涂改与退出码。"
+    },
+    {
+      "path": "tools/probes/smoke-runtime.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "随包插件的纯 Node 冒烟：profile 名、workspace-dependencies 门控、没有桌面外壳。"
+    },
+    {
+      "path": "tools/release/runtime-update-source.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "把一个 Runtime 版本写进 tokenworks-updates：跳转表、.sha256、签名清单，写前按客户端自己的校验核对。"
+    },
+    {
       "path": "tools/sign-content.sh",
       "source": "词元工坊本仓新增文件",
       "description": "转发到 tools/release/sign-content.sh：tools 分目录（2026-12）后为负责人按旧路径手动签名配置保留，tokenworks-updates 的 README 改成新路径并用新路径签过一次后删除。"
@@ -7798,6 +7991,21 @@
       "path": "tools/test/probe-responses-gateway.test.mjs",
       "source": "词元工坊 Responses API 接入本仓新增文件",
       "description": "网关 Responses API 探针的参数解析、密钥脱敏、SSE 分析与报告评估单测。"
+    },
+    {
+      "path": "tools/test/runtime-cli.test.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "tokenworks 命令模块的单测：参数、配置、状态文件、涂改、布局、owner 口令摘要与 update 流程。"
+    },
+    {
+      "path": "tools/test/runtime-gating.test.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "profile 名门控与覆盖层的单测：三处判断放行 tokenworks，遥测与 desktopPlatform 不改。"
+    },
+    {
+      "path": "tools/test/runtime-update.test.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "runtime 更新源工具的单测：清单可被客户端接受、渠道与不可变路径、参数与密钥校验。"
     },
     {
       "path": "tools/test/shared-atomic-write.test.mjs",

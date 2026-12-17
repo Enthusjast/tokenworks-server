@@ -22,7 +22,8 @@ def read_mapping(path):
             raise ValueError("更新跳转表结构无效")
         if line == 'default "";':
             continue
-        match = re.fullmatch(r"(/claude/tokenworks-updates/(?:desktop/nightly|mobile|(?:desktop/)?(?:development|stable))/[0-9A-Za-z.-]+/[0-9A-Za-z._-]+) (https://pan\.ustc\.edu\.cn/seafile/seafhttp/f/[0-9a-f]+/);", line)
+        # runtime：无头 Runtime 的包路径（tools/release/runtime-update-source.mjs），与 update-map.mjs、两个同步脚本的格式一致。
+        match = re.fullmatch(r"(/claude/tokenworks-updates/(?:desktop/nightly|mobile|runtime/(?:development|stable)|(?:desktop/)?(?:development|stable))/[0-9A-Za-z.-]+/[0-9A-Za-z._-]+) (https://pan\.ustc\.edu\.cn/seafile/seafhttp/f/[0-9a-f]+/);", line)
         if not match or match[1] in entries:
             raise ValueError("更新跳转行无效或路径重复")
         entries[match[1]] = match[2]

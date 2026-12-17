@@ -20,3 +20,6 @@ logs/
 /out/
 /codesign-test/
 migration-*.json
+
+# 本仓的开发计划文档：只在本地，不入库。
+plan.md

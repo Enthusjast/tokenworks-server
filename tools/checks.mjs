@@ -5,6 +5,7 @@
 //   node tools/checks.mjs list [组]          列出各组的检查项
 //   node tools/checks.mjs run repo           不需要构建：回执与来源审计、发布文档、tools 测试、自研插件单测（CI 的 check、提交前）
 //   node tools/checks.mjs run nightly        nightly 发版前的检查（check:nightly）
+//   node tools/checks.mjs run runtime [--runtime <runtime 树>]   无头 Runtime：命令与更新源单测、随包插件冒烟、命令往返（Build-Runtime.sh）
 //   node tools/checks.mjs run campus [--upstream <官方检出> --campus <校园构建目录>] [--fast]
 //                                            需要官方检出和校园构建：插件行为测试与运行时探针（Check-Campus.ps1、Linux 合并请求检查）。
 //                                            不给目录时取本检出上一次构建写的 .local/desktop-build.json。
@@ -67,6 +68,9 @@ const TOOL_TESTS = [
   'tools/test/cua-rebrand.test.mjs',
   'tools/test/docs-only-change.test.mjs',
   'tools/test/desktop-update-source.test.mjs',
+  'tools/test/runtime-cli.test.mjs',
+  'tools/test/runtime-gating.test.mjs',
+  'tools/test/runtime-update.test.mjs',
 ]
 
 // 插件自己的单测，从随包插件清单（edition/distribution.json 的 plugins，见 tools/build/plugin-registry.mjs）生成：
@@ -145,6 +149,13 @@ const groups = {
       'edition/plugins/tokenworks-desktop/test/memory-remember-model.test.mjs',
       'edition/plugins/tokenworks-desktop/test/workspace-skills-model.test.mjs',
       'edition/plugins/dsh-skill-control/test/workspace-approval.test.js'] },
+  ],
+
+  // 无头 Runtime（docs/planning/TOKENWORKS-RUNTIME.md §14.2）：单测在 repo 组也跑，这里再跑两条要打包产物的探针。
+  runtime: context => [
+    { name: 'Runtime 命令、更新源与门控', command: ['node', '--test', 'tools/test/runtime-cli.test.mjs', 'tools/test/runtime-update.test.mjs', 'tools/test/runtime-gating.test.mjs'] },
+    { name: '随包插件冒烟（纯 Node）', probe: true, command: ['node', 'tools/probes/smoke-runtime.mjs', context.runtime] },
+    { name: 'tokenworks 命令往返', probe: true, command: ['node', 'tools/probes/probe-runtime-cli.mjs', context.runtime] },
   ],
 
   // 顺序和环境变量与原 Check-Campus.ps1 相同：env 是累加的，后面的步骤看得到前面设过的变量。
@@ -272,7 +283,7 @@ function parseOptions(args) {
   for (let index = 0; index < args.length; index++) {
     const arg = args[index]
     if (arg === '--fast') options.fast = true
-    else if (arg === '--upstream' || arg === '--campus') options[arg.slice(2)] = resolve(args[++index] ?? '')
+    else if (arg === '--upstream' || arg === '--campus' || arg === '--runtime') options[arg.slice(2)] = resolve(args[++index] ?? '')
     else if (arg === '--only') options.only = args[++index] ?? ''
     else throw Error(`未知参数：${arg}`)
   }
@@ -299,6 +310,17 @@ function campusContext(options) {
     if (source && source !== root && existsSync(join(source, 'tools/checks.mjs'))) return { delegate: source, toolPath, upstream: options.upstream, campus: options.campus }
   }
   return { upstream: options.upstream, campus: options.campus, toolPath, binaries: desktopBinaries(options.upstream, options.campus) }
+}
+
+/** 没给 --runtime 时用本检出上一次构建的记录（.local/runtime-build.json，Build-Runtime.sh 写）。 */
+function runtimeContext(options) {
+  if (!options.runtime) {
+    const file = join(root, '.local/runtime-build.json')
+    if (!existsSync(file)) throw Error('runtime 组需要 --runtime <runtime 树>，或者先在本检出构建一次（写 .local/runtime-build.json）')
+    options.runtime = resolve(JSON.parse(readFileSync(file, 'utf8')).runtime)
+    console.log(`runtime 检查目录取自 ${relative(root, file)}：${options.runtime}`)
+  }
+  return { runtime: options.runtime }
 }
 
 function steps(group, context) {
@@ -348,7 +370,7 @@ function rememberPass(step, reuse) {
 }
 
 function run(group, options, args) {
-  const context = group === 'campus' ? campusContext(options) : {}
+  const context = group === 'campus' ? campusContext(options) : group === 'runtime' ? runtimeContext(options) : {}
   const env = { ...process.env }
   const pathKey = Object.keys(env).find(key => key.toUpperCase() === 'PATH') ?? 'PATH'
   if (context.delegate) {
@@ -420,7 +442,7 @@ function run(group, options, args) {
 }
 
 function list(group) {
-  const placeholder = { upstream: '<官方检出>', campus: '<校园构建目录>', binaries: { target: '<目标>', electron: '<Electron>', python: '<python>', node: '<node>', browser: '<浏览器>' } }
+  const placeholder = { upstream: '<官方检出>', campus: '<校园构建目录>', runtime: '<runtime 树>', binaries: { target: '<目标>', electron: '<Electron>', python: '<python>', node: '<node>', browser: '<浏览器>' } }
   for (const name of group ? [group] : Object.keys(groups)) {
     console.log(`${name}:`)
     for (const step of steps(name, placeholder)) {
@@ -436,7 +458,7 @@ try {
   if (action === 'list') list(group)
   else if (action === 'run' && group) run(group, parseOptions(rest), rest)
   else {
-    console.error('用法：node tools/checks.mjs list [组] | run <repo|nightly|campus> [--upstream <目录> --campus <目录>] [--fast]')
+    console.error('用法：node tools/checks.mjs list [组] | run <repo|nightly|campus|runtime> [--upstream <目录> --campus <目录>] [--runtime <目录>] [--fast]')
     process.exit(2)
   }
 } catch (error) {

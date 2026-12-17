@@ -22,7 +22,8 @@ test('CI 标签规则、正式构建和发版脚本用同一条版本规则', ()
   for (const path of ['tools/build/desktop-identity.mjs', 'tools/release/desktop-update-source.mjs', 'tools/release/check-release-docs.mjs', 'ci/stage-nightly-update.mjs']) {
     assert.match(read(path), js, path)
   }
-  assert.equal(read('.gitlab-ci.yml').match(/\$CI_COMMIT_TAG =~ \/\^v0\\\.\(2\\\.2\\d\\d\|3\\\.\[1-9\]\\d\*\)\$\//g)?.length, 3)
+  // 四个标签作业用同一条规则：三个桌面包和一个无头 Runtime 包（build:runtime:linux）。
+  assert.equal(read('.gitlab-ci.yml').match(/\$CI_COMMIT_TAG =~ \/\^v0\\\.\(2\\\.2\\d\\d\|3\\\.\[1-9\]\\d\*\)\$\//g)?.length, 4)
   for (const path of ['ci/build-desktop-release.ps1', 'ci/upload-release.ps1']) assert.match(read(path), /\^0\\\.\(2\\\.2\\d\\d\|3\\\.\[1-9\]\\d\*\)/, path)
   for (const path of ['ci/build-desktop-release.sh', 'ci/release-desktop.sh']) assert.match(read(path), /\^0\\\.\(2\\\.2\[0-9\]\[0-9\]\|3\\\.\[1-9\]\[0-9\]\*\)\$/, path)
   const left = ['.gitlab-ci.yml', 'ci/build-desktop-release.ps1', 'ci/build-desktop-release.sh', 'ci/release-desktop.sh', 'ci/stage-nightly-update.mjs',

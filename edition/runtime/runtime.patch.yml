@@ -1,0 +1,17 @@
+# 无头 Runtime 的覆盖层（docs/planning/TOKENWORKS-RUNTIME.md §5.2）。
+# 构建时复制到 share/runtime.patch.yml；`tokenworks start` 把它作为最后一个 --patch 传给 Host。
+#
+# 只覆盖校园统一身份认证这一行：Runtime 没有桌面外壳，openExternal 不可用，改用 Web 后端 + 粘贴回调
+# （edition/plugins/dsh-oidc/src/host/paste-oidc.js）。补丁会替换整行 config，所以这一行用到的键要写全。
+#
+# 不覆盖 `web` 行：它是 `@deepseek-ai/dsh-web`（searchProvider / fetchProvider），校园补丁已经设好；
+# printUrl、openBrowser 属于 `web-runtime` 行，由命令行的 --no-open 控制，不需要覆盖层。
+- id: enterprise-oidc
+  config:
+    backend: web
+    uiMode: models-only
+    manageProductBrand: false
+    authorizedOrigins:
+      - https://id.ustc.edu.cn
+    web:
+      paste: true

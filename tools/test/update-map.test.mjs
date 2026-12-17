@@ -141,3 +141,30 @@ test('both server sync scripts accept the mobile fixed entry line, like the vali
  }
 })
 
+test('headless Runtime routes share the map, its immutability rules and both server sync scripts',()=>{
+ const runtime='/claude/tokenworks-updates/runtime/stable/0.3.4/tokenworks-runtime-0.3.4-linux-x64.tar.zst'
+ const development='/claude/tokenworks-updates/runtime/development/0.3.4-test.20261218.1/tokenworks-runtime-0.3.4-test.20261218.1-linux-x64.tar.zst'
+ const next=addImmutableRedirect(addImmutableRedirect(previous,runtime,link),development,link)
+ assert.equal(parseUpdateMap(next).get(runtime),link)
+ assert.equal(parseUpdateMap(next).get(development),link)
+ assert.throws(()=>addImmutableRedirect(next,runtime,link.replace('abc123','deadbeef')),/不能改指向/)
+ assert.throws(()=>addImmutableRedirect(previous,'/claude/tokenworks-updates/runtime/0.3.4/tokenworks-runtime-0.3.4-linux-x64.tar.zst',link),/无效/)
+ const dir=mkdtempSync(join(tmpdir(),'runtime-map-'))
+ try{
+  const file=join(dir,'map.conf'); writeFileSync(file,next)
+  const check=spawnSync('python3',['-I','deploy/validate-update-map.py',file,join(dir,'installed.conf')],{encoding:'utf8'})
+  assert.equal(check.status,0,check.stderr)
+  writeFileSync(join(dir,'installed.conf'),next)
+  writeFileSync(file,previous)
+  assert.equal(spawnSync('python3',['-I','deploy/validate-update-map.py',file,join(dir,'installed.conf')],{encoding:'utf8'}).status,1)
+  const line=`    ${runtime} ${link};`
+  for(const script of ['deploy/sync-updates.sh','deploy/sync-desktop-tw.sh']){
+   const text=readFileSync(script,'utf8')
+   const pattern=/-e '\^\[\[:space:\]\]\+(\/claude\/tokenworks-updates\/[^']*)'/.exec(text)
+   assert.ok(pattern,script)
+   const r=spawnSync('grep',['-E','-x','^[[:space:]]+'+pattern[1]],{input:line+'\n',encoding:'utf8'})
+   assert.equal(r.status,0,`${script} rejects the runtime line`)
+  }
+ }finally{rmSync(dir,{recursive:true,force:true})}
+})
+

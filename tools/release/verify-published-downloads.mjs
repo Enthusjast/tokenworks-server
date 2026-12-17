@@ -34,6 +34,10 @@ export const desktopFeeds = [
   {origin: 'https://tokenworks.ustc.edu.cn', publicPath: '/desktop/', dir: 'static/desktop-tw'},
 ]
 const desktopRoute = '/claude/tokenworks-updates/desktop/'
+// 无头 Runtime 的更新源（tools/release/runtime-update-source.mjs）：只有新域名这一个公开地址，nginx 把 /runtime/ 内部改写到
+// /claude/tokenworks-updates/runtime/，包同样经跳转表指向云盘。
+const runtimeFeed = {origin: 'https://tokenworks.ustc.edu.cn', publicPath: '/runtime/', dir: 'static/runtime'}
+const runtimeRoute = '/claude/tokenworks-updates/runtime/'
 const day = 864e5
 
 const readJSON = path => JSON.parse(readFileSync(path, 'utf8'))
@@ -53,8 +57,11 @@ function signedBy(document, signatureText, keys) {
 export function repositoryKeys(repoRoot = root) {
   const desktop = readJSON(join(repoRoot, 'edition/publisher/desktop-updates.json'))
   const content = readJSON(join(repoRoot, 'edition/publisher/publisher-bootstrap.json')).contentUpdates
+  // 公钥还没生成时（edition/publisher/runtime-updates.json 的 publicKey 为 null）为空：清单验不过签，按问题报出来。
+  const runtime = readJSON(join(repoRoot, 'edition/publisher/runtime-updates.json'))
   return {
     desktop: [desktop.publicKey, desktop.backupPublicKey].filter(Boolean).map(rawKey),
+    runtime: [runtime.publicKey, runtime.backupPublicKey].filter(Boolean).map(rawKey),
     // 迁移清单与旧更新源（0.2.109 及更早）用的公钥。
     legacy: [readJSON(join(repoRoot, 'edition/desktop/windows-updates.json')).publicKey,
       readJSON(join(repoRoot, 'edition/desktop/linux-updates.json')).publicKey].map(rawKey),
@@ -105,6 +112,7 @@ export function planPublished(updatesRepo, {keys = repositoryKeys(), channels = 
     for (const feed of desktopFeeds) {
       if (parsed.origin === feed.origin && parsed.pathname.startsWith(feed.publicPath)) return desktopRoute + parsed.pathname.slice(feed.publicPath.length)
     }
+    if (parsed.origin === runtimeFeed.origin && parsed.pathname.startsWith(runtimeFeed.publicPath)) return runtimeRoute + parsed.pathname.slice(runtimeFeed.publicPath.length)
     if (parsed.origin === publicOrigin && parsed.pathname.startsWith('/doc/claude/tokenworks-updates/')) return parsed.pathname.slice('/doc'.length)
     return undefined
   }
@@ -112,7 +120,7 @@ export function planPublished(updatesRepo, {keys = repositoryKeys(), channels = 
     const path = join(updatesRepo, 'static', relative, `${fileName}.sha256`)
     try { return readSha256File(path, fileName) } catch (error) { problems.push(error.message); return undefined }
   }
-  const addRelease = (url, fileName, version, source, values) => {
+  const addRelease = (url, fileName, version, source, values, sidecarDir = `desktop/stable/${version}`) => {
     const route = routeOf(url)
     if (!route) { problems.push(`${source}：${fileName} 的下载地址不在更新路径下：${url}`); return }
     const link = map.get(route)
@@ -122,7 +130,7 @@ export function planPublished(updatesRepo, {keys = repositoryKeys(), channels = 
     expect(entry, 'sha256', values.sha256, source)
     expect(entry, 'sha512', values.sha512, source)
     expect(entry, 'bytes', values.bytes, source)
-    if (version) expect(entry, 'sha256', sha256Files(`desktop/stable/${version}`, fileName), `static/desktop/stable/${version}/${fileName}.sha256`)
+    if (version) expect(entry, 'sha256', sha256Files(sidecarDir, fileName), `static/${sidecarDir}/${fileName}.sha256`)
   }
 
   // 1. 新底座当前正式版：两个域名各一份签名清单（Windows、Linux，0.2.206 起还有 macOS）与两边共用的 electron-updater yml。
@@ -168,6 +176,25 @@ export function planPublished(updatesRepo, {keys = repositoryKeys(), channels = 
     for (const {origin, publicPath} of desktopFeeds) {
       addRelease(`${origin}${publicPath}stable/${folder}/${feed.path}`, feed.path, undefined, `static/desktop/stable/${folder}/${yml}（未签名）`,
         {sha512: feed.sha512, bytes: feed.bytes})
+    }
+  }
+
+  // 1b. 无头 Runtime：每个渠道一份签名清单（static/runtime/<渠道>/latest-runtime-linux-x64.json），包经跳转表指向云盘。
+  for (const channel of channels) {
+    const relative = `static/runtime/${channel}/latest-runtime-linux-x64.json`
+    const path = join(updatesRepo, relative)
+    if (!existsSync(path)) continue
+    const document = readFileSync(path)
+    const signature = existsSync(`${path}.sig`) ? readFileSync(`${path}.sig`, 'utf8') : ''
+    if (!signedBy(document, signature, keys.runtime ?? [])) { manifestProblems.push(`${relative} 的签名无效，不用它的校验值`); continue }
+    const manifest = JSON.parse(document.toString('utf8'))
+    expiry.push({name: relative, expiresAt: manifest.expiresAt, signed: true})
+    const prefix = `${runtimeFeed.origin}${runtimeFeed.publicPath}${channel}/`
+    if (manifest.channel !== channel || manifest.target !== 'runtime-linux-x64') manifestProblems.push(`${relative}：渠道或目标不对（${manifest.channel}、${manifest.target}）`)
+    for (const artifact of Array.isArray(manifest.artifacts) ? manifest.artifacts : []) {
+      if (!String(artifact.url).startsWith(prefix) || !String(artifact.sha256Url).startsWith(prefix)) manifestProblems.push(`${relative}：${artifact.fileName} 的地址不在 ${prefix} 下`)
+      addRelease(artifact.url, artifact.fileName, manifest.version, `${relative}（签名）`,
+        {sha256: artifact.sha256, sha512: artifact.sha512, bytes: artifact.bytes}, `runtime/${channel}/${manifest.version}`)
     }
   }
 

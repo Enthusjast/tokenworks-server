@@ -8,6 +8,8 @@
 #
 # 取仓库里的：
 #   nginx/tokenworks-updates-map.conf   安装包路径 → 科大云盘直链（与 id 同一张表，键是内部路径 /claude/tokenworks-updates/…）
+#   static/runtime/<渠道>/…             无头 Runtime 的更新源（tools/release/runtime-update-source.mjs），公开地址
+#                                       https://tokenworks.ustc.edu.cn/runtime/，放到 static/tokenworks-runtime/
 #   static/desktop/<渠道>/…             两边共用的文件：.sha256、mac-arm64/、linux-x64/ 下的 yml。这里的签名清单是 id 前缀的，不放到这台机器上
 #   static/desktop-tw/<渠道>/latest-*.json(.sig)  新域名前缀的签名清单（tools/release/desktop-update-source.mjs 与 id 那份同时写）
 # 放到 static/tokenworks-desktop/<渠道>/（容器内 /usr/share/nginx/html/tokenworks-desktop/），nginx 把 /desktop/ 内部改写过去。
@@ -22,6 +24,7 @@ static=${DESKTOP_STATIC:-$base/static/tokenworks-desktop}
 map=${UPDATES_MAP:-$base/conf.d/tokenworks-updates-map.conf}
 state=${DESKTOP_STATE:-$base/.tokenworks-desktop-deployed}   # 不放在对外目录里
 public_base=https://tokenworks.ustc.edu.cn/desktop
+runtime_base=https://tokenworks.ustc.edu.cn/runtime
 # 跳转表校验器装在服务器上，不从待部署的仓库里取：同一提交不能顺手关掉「不改已发布地址」的检查。
 validator=${UPDATE_MAP_VALIDATOR:-$base/bin/validate-update-map.py}
 [[ -f $validator && ! -L $validator ]] || { echo "缺少服务器端校验器 $validator，未同步（安装方法见 docs/ops/UPDATES-SERVER.md）" >&2; exit 1; }
@@ -51,7 +54,7 @@ bad=$(grep -n -v -E \
   -e '^[[:space:]]*(#.*)?$' \
   -e '^map \$uri \$tokenworks_update_redirect \{$' \
   -e '^[[:space:]]+default "";$' \
-  -e '^[[:space:]]+/claude/tokenworks-updates/(desktop/nightly|mobile|(desktop/)?(development|stable))/[0-9A-Za-z.-]+/[0-9A-Za-z._-]+ https://pan\.ustc\.edu\.cn/seafile/seafhttp/f/[0-9a-f]+/;$' \
+  -e '^[[:space:]]+/claude/tokenworks-updates/(desktop/nightly|mobile|runtime/(development|stable)|(desktop/)?(development|stable))/[0-9A-Za-z.-]+/[0-9A-Za-z._-]+ https://pan\.ustc\.edu\.cn/seafile/seafhttp/f/[0-9a-f]+/;$' \
   -e '^\}$' "$source_map" || true)
 [[ -z $bad ]] || { echo "跳转表含不允许的行，未同步：" >&2; echo "$bad" >&2; exit 1; }
 
@@ -126,6 +129,49 @@ if [[ -d $signed ]]; then
     mkdir -p "$(dirname "$static/$f")"
     for g in "$f.sig" "$f"; do
       cp "$signed/$g" "$static/$g.tmp" && mv "$static/$g.tmp" "$static/$g"
+    done
+  done
+fi
+
+# 4. 无头 Runtime 的更新源：先放校验文件，最后换签名清单（签名紧挨着清单替换）。只增不删。
+runtime=$work/static/runtime
+runtime_static=${RUNTIME_STATIC:-$base/static/tokenworks-runtime}
+if [[ -d $runtime ]]; then
+  python3 -I - "$runtime" "$runtime_base" <<'PY' || { echo "Runtime 更新源校验失败，未同步" >&2; exit 1; }
+import json, os, re, sys
+runtime, public_base = sys.argv[1:]
+safe = re.compile(r'[0-9A-Za-z._-]+')
+for root, dirs, files in os.walk(runtime):
+  for name in dirs + files:
+    if not safe.fullmatch(name): sys.exit(f'不允许的文件名：{os.path.join(root, name)}')
+  for name in files:
+    path = os.path.join(root, name)
+    if os.path.islink(path): sys.exit(f'不允许符号链接：{path}')
+    if name.endswith('.json'): json.load(open(path))
+    if name.endswith('.sha256') and not re.fullmatch(r'[0-9a-f]{64}  ' + re.escape(name[:-7]) + r'\n?', open(path).read()): sys.exit(f'校验文件格式不对：{path}')
+    if name.endswith('.json.sig'):
+      if not re.fullmatch(r'[A-Za-z0-9+/]{86}==\n?', open(path).read()): sys.exit(f'签名格式无效：{path}')
+      if not os.path.isfile(path[:-4]): sys.exit(f'签名没有对应的清单：{path}')
+for channel in sorted(os.listdir(runtime)):
+  folder = os.path.join(runtime, channel)
+  if not os.path.isdir(folder): continue
+  if channel not in ('stable', 'development'): sys.exit(f'runtime 下不允许的渠道：{channel}')
+  for name in sorted(os.listdir(folder)):
+    if not re.fullmatch(r'latest-runtime-linux-x64\.json', name): continue
+    manifest = json.load(open(os.path.join(folder, name)))
+    prefix = f'{public_base}/{channel}/'
+    if manifest.get('channel') != channel or manifest.get('target') != 'runtime-linux-x64': sys.exit(f'{channel}/{name}: 渠道或目标不对')
+    for artifact in manifest.get('artifacts') or [None]:
+      url = (artifact or {}).get('url', '')
+      if not url.startswith(prefix) or artifact.get('sha256Url') != url + '.sha256': sys.exit(f'{channel}/{name}: 安装包地址不在 {prefix} 下')
+PY
+  (cd "$runtime" && find . -type f ! -name 'latest-*.json' ! -name 'latest-*.json.sig' -print0) | while IFS= read -r -d '' f; do
+    mkdir -p "$(dirname "$runtime_static/$f")" && cp "$runtime/$f" "$runtime_static/$f"
+  done
+  (cd "$runtime" && find . -type f -name 'latest-*.json' -print0) | while IFS= read -r -d '' f; do
+    mkdir -p "$(dirname "$runtime_static/$f")"
+    for g in "$f.sig" "$f"; do
+      cp "$runtime/$g" "$runtime_static/$g.tmp" && mv "$runtime_static/$g.tmp" "$runtime_static/$g"
     done
   done
 fi

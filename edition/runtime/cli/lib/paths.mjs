@@ -1,0 +1,69 @@
+// 安装布局与数据目录（docs/planning/TOKENWORKS-RUNTIME.md §4）。
+// 一个 Runtime 属于一个系统用户：数据目录与桌面端（tokenworks-desktop-harness）分开。
+import { realpathSync } from 'node:fs'
+import { homedir } from 'node:os'
+import path from 'node:path'
+
+/** profile 名：不用 desktop（CLI 保留名，事实 6），语义上 Runtime 也不是桌面。 */
+export const PROFILE_NAME = 'tokenworks'
+
+/** 校园 profile 的 bundle 组成（事实 1、10）。 */
+export const PROFILE_BUNDLES = Object.freeze(['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app', '@ustc/tokenworks-desktop'])
+
+const xdg = (env, variable, fallback) => {
+  const base = env[variable]
+  return typeof base === 'string' && base.length > 0 ? path.resolve(base) : path.join(homedir(), ...fallback)
+}
+
+/**
+ * 解析一个版本目录里的全部路径。
+ * @param {NodeJS.ProcessEnv} [env]
+ * @returns {ReturnType<typeof resolve>} 布局；`versionRoot` 为 null 表示还没安装
+ */
+export function resolve(env = process.env) {
+  const prefix = typeof env.TOKENWORKS_PREFIX === 'string' && env.TOKENWORKS_PREFIX.length > 0
+    ? path.resolve(env.TOKENWORKS_PREFIX)
+    : path.join(homedir(), '.local', 'tokenworks')
+  const current = path.join(prefix, 'current')
+  let versionRoot = null
+  try { versionRoot = realpathSync(current) } catch { versionRoot = null }
+  const dataHome = path.join(xdg(env, 'XDG_DATA_HOME', ['.local', 'share']), 'tokenworks-runtime')
+  const stateHome = path.join(xdg(env, 'XDG_STATE_HOME', ['.local', 'state']), 'tokenworks-runtime')
+  const configHome = path.join(xdg(env, 'XDG_CONFIG_HOME', ['.config']), 'tokenworks')
+  const runtimeTree = versionRoot === null ? null : path.join(versionRoot, 'runtime', 'dsh')
+  const campusPackage = runtimeTree === null ? null : path.join(runtimeTree, 'node_modules', '@ustc', 'tokenworks-desktop')
+  return {
+    prefix,
+    current,
+    versionRoot,
+    dataHome,
+    stateHome,
+    configFile: path.join(configHome, 'runtime.json'),
+    runtimeTree,
+    campusPackage,
+    node: versionRoot === null ? null : path.join(versionRoot, 'runtime', 'node', 'bin', 'node'),
+    dshBin: runtimeTree === null ? null : path.join(runtimeTree, 'node_modules', '@deepseek-ai', 'dsh', 'lib', 'bin.js'),
+    dshPackage: runtimeTree === null ? null : path.join(runtimeTree, 'node_modules', '@deepseek-ai', 'dsh', 'package.json'),
+    policyFile: campusPackage === null ? null : path.join(campusPackage, 'distribution-policy.json'),
+    runtimePatch: versionRoot === null ? null : path.join(versionRoot, 'share', 'runtime.patch.yml'),
+    manifestFile: versionRoot === null ? null : path.join(versionRoot, 'share', 'manifest.json'),
+    buildFile: versionRoot === null ? null : path.join(versionRoot, 'share', 'build.json'),
+    primaryRuntime: versionRoot === null ? null : path.join(versionRoot, 'runtime', 'primary-runtime'),
+    mediaBrowser: versionRoot === null ? null : path.join(versionRoot, 'media-browser', 'chrome-linux64', 'chrome'),
+    stateFile: path.join(stateHome, 'runtime.json'),
+    logFile: path.join(stateHome, 'runtime.log'),
+    updateFile: path.join(stateHome, 'update.json'),
+    profileDir: path.join(dataHome, 'profiles', PROFILE_NAME),
+  }
+}
+
+/** 布局里必须存在的文件（doctor 与 start 的前置检查）。 */
+export function requiredFiles(layout) {
+  return [
+    ['DSH 启动器', layout.dshBin],
+    ['校园包', layout.campusPackage],
+    ['停用清单', layout.policyFile],
+    ['Runtime 覆盖层', layout.runtimePatch],
+    ['构建信息', layout.buildFile],
+  ]
+}

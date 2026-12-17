@@ -311,6 +311,30 @@ release:desktop:linux:
     - if [ -n "${CI_COMMIT_TAG:-}" ] || { [ "${BUILD_NIGHTLY_DESKTOP:-}" = 1 ] && [ "$CI_PIPELINE_SOURCE" = schedule ]; }; then pwsh -NoProfile -File ci/upload-release.ps1 -Output .local/release-output -RequireUpload; fi
     - pwsh -NoProfile -File ci/nightly-skip.ps1 -Platform linux -Mark
 
+# 无头 Runtime（Linux x64）：标签流水线出正式版；受保护 dev 上设 BUILD_RUNTIME=1 出未签名测试包，只归档、不发布。
+# 构建、探针和检查都是纯 Node（tools/Build-Runtime.sh），不需要显示器。tarball 由负责人传到云盘后运行 ci/release-runtime.sh。
+build:runtime:linux:
+  stage: build
+  tags: [linux, tokenworks]
+  needs:
+    - job: check
+      optional: true
+  resource_group: tokenworks-linux-release
+  variables: *linux-download-variables
+  timeout: 6h
+  rules:
+    - if: $CI_COMMIT_TAG =~ /^v0\.(2\.2\d\d|3\.[1-9]\d*)$/ && $CI_COMMIT_REF_PROTECTED == "true"
+    - if: $BUILD_RUNTIME == "1" && ($CI_PIPELINE_SOURCE == "web" || $CI_PIPELINE_SOURCE == "api") && $CI_COMMIT_BRANCH == "dev" && $CI_COMMIT_REF_PROTECTED == "true"
+  script:
+    - bash ci/build-runtime-test.sh .local/release-output
+  artifacts:
+    expire_in: 14 days
+    paths:
+      - .local/release-output/version.txt
+      - .local/release-output/publish/tokenworks-runtime-*.tar.zst
+      - .local/release-output/publish/*.sha256
+      - .local/release-output/evidence/
+
 # 代码签名链路测试：签名机生成未签名 exe 并签名（YubiKey）→ dev 机校验。
 # 不进入发版流程。在 main 上“运行流水线”并设变量 CODESIGN_TEST=1 触发。
 .codesign-test: &codesign-test
