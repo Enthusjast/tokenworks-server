@@ -80,8 +80,13 @@ try {
   assert.equal(status.stdout.includes(new URL(state.launchURL).searchParams.get('token')), false, 'status must not print the token')
   assert.equal(status.stdout.includes('launchURL'), false, 'status must not print the launch URL')
 
-  const url = await cli_(['url'])
+  // 默认输出不带登录凭据；`--token` 才给带凭据的启动地址。
+  const plain = await cli_(['url'])
+  assert.equal(plain.stdout.trim(), state.baseURL)
+  assert.equal(plain.stdout.includes(new URL(state.launchURL).searchParams.get('token')), false, 'url must not print the token by default')
+  const url = await cli_(['url', '--token'])
   assert.equal(url.stdout.trim(), state.launchURL)
+  assert.equal(started.stdout.includes(new URL(state.launchURL).searchParams.get('token')), false, 'start must not print the token')
 
   const log = await readFile(join(stateHome, 'tokenworks-runtime', 'runtime.log'), 'utf8')
   assert.equal(log.includes(new URL(state.launchURL).searchParams.get('token')), false, 'The log must not carry the token')

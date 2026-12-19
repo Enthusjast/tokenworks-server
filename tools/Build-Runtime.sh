@@ -81,7 +81,8 @@ node tools/build/build-runtime.mjs assemble \
 node tools/build/build-runtime.mjs verify "$version_dir"
 
 # 探针与检查（§12.1 第 12 步）：Runtime 单测、纯 Node 冒烟、命令往返。
-node --test tools/test/runtime-cli.test.mjs tools/test/runtime-update.test.mjs tools/test/runtime-gating.test.mjs
+node --test tools/test/runtime-cli.test.mjs tools/test/runtime-update.test.mjs tools/test/runtime-gating.test.mjs \
+  tools/test/runtime-package.test.mjs tools/test/runtime-plugin.test.mjs tools/test/install-script.test.mjs
 node tools/probes/smoke-runtime.mjs "$version_dir/runtime/dsh"
 node tools/probes/probe-runtime-cli.mjs "$version_dir/runtime/dsh"
 
@@ -89,6 +90,9 @@ artifacts="$edition_root/.local/runtime-artifacts"
 mkdir -p "$artifacts"
 archive="$artifacts/tokenworks-runtime-$build_version-linux-x64.tar.zst"
 node tools/build/build-runtime.mjs package "$version_dir" --out "$archive"
+
+# 真实包的验收：解包、安装、清单核对、启动、状态、停止。
+node tools/probes/probe-runtime-package.mjs "$archive"
 
 mkdir -p "$checkout/.local"
 node -e 'const [file, upstream, runtime, version, archive] = process.argv.slice(1)

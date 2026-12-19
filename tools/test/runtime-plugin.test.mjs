@@ -1,0 +1,138 @@
+// tokenworks plugin：默认不执行改依赖的命令；安装里的 pnpm.cjs / pnpm.mjs 找到后生成垫片再转发。
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { EventEmitter } from 'node:events'
+import { existsSync, mkdirSync, mkdtempSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { READ_ONLY_PLUGIN_COMMANDS, ensurePnpmShim, findPnpm, plugin, pluginSubcommand } from '../../edition/runtime/cli/lib/commands/plugin.mjs'
+import { resolve } from '../../edition/runtime/cli/lib/paths.mjs'
+
+const write = (file, content, mode) => {
+  mkdirSync(join(file, '..'), { recursive: true })
+  writeFileSync(file, content, mode === undefined ? {} : { mode })
+}
+
+function installation({ pnpm = 'bin/pnpm.cjs' } = {}) {
+  const root = mkdtempSync(join(tmpdir(), 'tokenworks-plugin-'))
+  const prefix = join(root, 'prefix')
+  const version = join(prefix, 'versions', '0.3.3')
+  const marker = join(root, 'dsh-ran')
+  // 假的 dsh：真被拉起时会留下痕迹（被拒绝的命令不能留下）。
+  write(join(version, 'bin', 'supervisor.mjs'), '// supervisor\n')
+  write(join(version, 'runtime', 'dsh', 'node_modules', '@deepseek-ai', 'dsh', 'lib', 'bin.js'),
+    `require('node:fs').writeFileSync(${JSON.stringify(marker)}, '1')\n`)
+  write(join(version, 'runtime', 'dsh', 'node_modules', '@deepseek-ai', 'dsh', 'package.json'), '{"version":"0.3.0-rc.3"}\n')
+  write(join(version, 'runtime', 'dsh', 'node_modules', '@ustc', 'tokenworks-desktop', 'distribution-policy.json'), '[]\n')
+  write(join(version, 'share', 'runtime.patch.yml'), '- id: x\n')
+  write(join(version, 'share', 'build.json'), '{"schemaVersion":1,"version":"0.3.3"}\n')
+  if (pnpm !== null) write(join(version, 'runtime', 'primary-runtime', 'dependencies', 'pnpm', pnpm), "console.log('PNPM ' + process.argv.slice(2).join(' '))\n")
+  mkdirSync(join(version, 'runtime', 'node', 'bin'), { recursive: true })
+  symlinkSync(process.execPath, join(version, 'runtime', 'node', 'bin', 'node'))
+  symlinkSync(version, join(prefix, 'current'), 'dir')
+  const env = { TOKENWORKS_PREFIX: prefix, XDG_DATA_HOME: join(root, 'data'), XDG_STATE_HOME: join(root, 'state'), XDG_CONFIG_HOME: join(root, 'config') }
+  return { root, prefix, version, marker, env, layout: resolve(env), cleanup: () => rmSync(root, { recursive: true, force: true }) }
+}
+
+async function withInstallation(options, body) {
+  const fixture = installation(options)
+  const saved = {}
+  for (const [key, value] of Object.entries(fixture.env)) { saved[key] = process.env[key]; process.env[key] = value }
+  try { return await body(fixture) } finally {
+    for (const [key, value] of Object.entries(saved)) { if (value === undefined) delete process.env[key]; else process.env[key] = value }
+    fixture.cleanup()
+  }
+}
+
+/** 跑 plugin() 并收集 stdout/stderr。 */
+async function runPlugin(args) {
+  const lines = { out: [], err: [] }
+  const saved = { out: process.stdout.write, err: process.stderr.write }
+  process.stdout.write = chunk => { lines.out.push(String(chunk)); return true }
+  process.stderr.write = chunk => { lines.err.push(String(chunk)); return true }
+  try { return { code: await plugin(args), stdout: lines.out.join(''), stderr: lines.err.join('') } } finally {
+    process.stdout.write = saved.out
+    process.stderr.write = saved.err
+  }
+}
+
+test('the subcommand is the first non-option argument', () => {
+  assert.equal(pluginSubcommand(['ls']), 'ls')
+  assert.equal(pluginSubcommand(['--registry=https://registry.example', 'add', 'left-pad']), 'add')
+  assert.equal(pluginSubcommand(['--', 'remove', 'x']), 'remove')
+  assert.equal(pluginSubcommand(['--help']), null)
+  assert.equal(pluginSubcommand([]), null)
+  for (const command of ['add', 'install', 'i', 'update', 'up', 'remove', 'rm', 'uninstall', 'link', 'import', 'exec', 'dlx', 'create', 'init',
+    'allow-version', 'revoke-version', 'publish', 'store', 'config', 'patch', 'rebuild', 'dedupe', 'prune']) {
+    assert.equal(READ_ONLY_PLUGIN_COMMANDS.includes(command), false, `${command} 不应放行`)
+  }
+  for (const command of ['ls', 'list', 'why', 'outdated', 'audit', 'view', 'info', 'licenses', 'version-exemptions']) {
+    assert.equal(READ_ONLY_PLUGIN_COMMANDS.includes(command), true, `${command} 应放行`)
+  }
+})
+
+test('pnpm is found wherever the package puts it, and the shim runs it with the bundled Node', async () => {
+  await withInstallation({ pnpm: 'bin/pnpm.cjs' }, async fixture => {
+    const entry = await findPnpm(fixture.layout)
+    assert.equal(entry, join(fixture.version, 'runtime', 'primary-runtime', 'dependencies', 'pnpm', 'bin', 'pnpm.cjs'))
+    const shim = await ensurePnpmShim(fixture.layout, entry)
+    assert.equal(shim, join(fixture.layout.stateHome, 'bin', 'pnpm'))
+    assert.equal(statSync(shim).mode & 0o777, 0o755)
+    assert.equal(statSync(join(fixture.layout.stateHome, 'bin')).mode & 0o777, 0o700)
+    const run = spawnSync('sh', [shim, '--version'], { encoding: 'utf8' })
+    assert.equal(run.status, 0, run.stderr)
+    assert.equal(run.stdout.trim(), 'PNPM --version')
+    // 入口换了就重写垫片。
+    const other = join(fixture.version, 'runtime', 'primary-runtime', 'dependencies', 'pnpm', 'dist', 'pnpm.mjs')
+    write(other, "console.log('PNPM2 ' + process.argv.slice(2).join(' '))\n")
+    await ensurePnpmShim(fixture.layout, other)
+    assert.equal(spawnSync('sh', [shim], { encoding: 'utf8' }).stdout.trim(), 'PNPM2')
+  })
+  await withInstallation({ pnpm: 'pnpm' }, async fixture => {
+    assert.equal(await findPnpm(fixture.layout), join(fixture.version, 'runtime', 'primary-runtime', 'dependencies', 'pnpm', 'pnpm'))
+  })
+  await withInstallation({ pnpm: null }, async fixture => {
+    assert.equal(await findPnpm(fixture.layout), undefined)
+    const result = await runPlugin(['ls'])
+    assert.equal(result.code, 1)
+    assert.match(result.stderr, /没有自带 pnpm/)
+  })
+})
+
+test('commands that change the profile dependencies are refused without running anything', async () => {
+  await withInstallation({}, async fixture => {
+    for (const args of [['add', 'left-pad'], ['install'], ['update'], ['remove', 'left-pad'], ['allow-version', 'x@1', '--dsh-version', '1'], ['exec', 'sh'], ['link', '../x']]) {
+      const result = await runPlugin(args)
+      assert.equal(result.code, 1, args.join(' '))
+      assert.match(result.stderr, /不会执行/)
+      assert.equal(existsSync(fixture.marker), false, `被拒绝的命令不能启动 dsh：${args.join(' ')}`)
+      assert.equal(existsSync(join(fixture.layout.stateHome, 'bin', 'pnpm')), false, '被拒绝的命令不生成垫片')
+    }
+  })
+})
+
+test('read-only queries are forwarded to dsh with the pnpm shim first on PATH', async () => {
+  await withInstallation({}, async fixture => {
+    const calls = []
+    const spawnImpl = (command, argv, options) => {
+      calls.push({ command, argv, options })
+      const child = new EventEmitter()
+      queueMicrotask(() => child.emit('exit', 0))
+      return child
+    }
+    const code = await plugin(['--registry=https://registry.example', 'outdated'], { spawnImpl })
+    assert.equal(code, 0)
+    assert.equal(calls.length, 1)
+    assert.equal(calls[0].command, process.execPath)
+    assert.deepEqual(calls[0].argv, [fixture.layout.dshBin, 'plugin', '--profile', 'tokenworks', '--registry=https://registry.example', 'outdated'])
+    assert.equal(calls[0].options.env.DSH_HOME, fixture.layout.dataHome)
+    const pathEntries = calls[0].options.env.PATH.split(':')
+    assert.equal(pathEntries[0], join(fixture.layout.stateHome, 'bin'))
+    assert.equal(pathEntries[1], join(fixture.version, 'runtime', 'node', 'bin'))
+    assert.equal(existsSync(join(fixture.layout.stateHome, 'bin', 'pnpm')), true)
+    // 垫片真的能跑：把 pnpm 入口换成会打标记的那份。
+    const shim = join(fixture.layout.stateHome, 'bin', 'pnpm')
+    assert.equal(spawnSync('sh', [shim, 'outdated'], { encoding: 'utf8' }).stdout.trim(), 'PNPM outdated')
+  })
+})

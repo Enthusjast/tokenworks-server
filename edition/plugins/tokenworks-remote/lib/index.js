@@ -52,8 +52,9 @@ export default class TokenworksRemote extends TypertRemoteService {
     // 开发联调时，有桌面服务就照样用系统凭据存储（真机验证要测到它）；只有无界面的 dsh 才退回进程内的临时密钥。
     const desktopBox = new DesktopSecretBox(() => ctx.get('desktopServices'))
     // 无头 Runtime（§10.1 方案 A）：没有桌面外壳时用口令封装；桌面服务在就照旧用系统凭据存储。
+    // 直接给的口令只读一次（读走就从环境里删掉），之后用缓存；文件来源每次重读，口令文件换了不必重启。
     const passphraseSource = passphraseFromEnvironment()
-    const passphraseBox = new PassphraseSecretBox(async () => passphraseFromEnvironment().passphrase, { unavailableReason: passphraseSource.reason })
+    const passphraseBox = new PassphraseSecretBox(async () => passphraseSource.passphrase ?? passphraseFromEnvironment().passphrase, { unavailableReason: passphraseSource.reason })
     const secretBox = development ? new FallbackSecretBox(desktopBox, new EphemeralSecretBox()) : new RuntimeSecretBox(desktopBox, passphraseBox)
     this.secretBox = secretBox
     // 扩大权限动作的 owner 口令确认（§10.2）：桌面上有原生对话框，Runtime 上只有口令。

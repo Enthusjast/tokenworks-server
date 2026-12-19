@@ -47,12 +47,23 @@ test('没有口令时按暂时不可用处理，不当成身份读不出来', as
 test('口令来源：环境变量、0600 文件；权限不对或读不出来就报原因', async t => {
   const dir = await directory(t)
   assert.deepEqual(passphraseFromEnvironment({}), {})
-  assert.deepEqual(passphraseFromEnvironment({ TOKENWORKS_REMOTE_PASSPHRASE: 'from-env' }), { passphrase: 'from-env' })
+  // 直接给的口令读走就从环境里删掉：不能留给 Host 之后拉起的子进程。
+  const direct = { TOKENWORKS_REMOTE_PASSPHRASE: 'from-env' }
+  assert.deepEqual(passphraseFromEnvironment(direct), { passphrase: 'from-env' })
+  assert.equal('TOKENWORKS_REMOTE_PASSPHRASE' in direct, false)
+  // 调用方缓存一次的结果，删掉环境变量之后密钥盒照常可用。
+  const cached = passphraseFromEnvironment({ TOKENWORKS_REMOTE_PASSPHRASE: 'from-env' })
+  const box = new PassphraseSecretBox(async () => cached.passphrase ?? passphraseFromEnvironment({}).passphrase)
+  const sealed = await box.encrypt(secret())
+  assert.deepEqual(await box.decrypt(sealed), secret())
 
   const file = path.join(dir, 'passphrase')
   await writeFile(file, 'from-file\n')
   await chmod(file, 0o600)
-  assert.deepEqual(passphraseFromEnvironment({ TOKENWORKS_REMOTE_PASSPHRASE_FILE: file }), { passphrase: 'from-file' })
+  // 文件来源不删环境变量：口令文件换了不必重启。
+  const viaFile = { TOKENWORKS_REMOTE_PASSPHRASE_FILE: file }
+  assert.deepEqual(passphraseFromEnvironment(viaFile), { passphrase: 'from-file' })
+  assert.equal(viaFile.TOKENWORKS_REMOTE_PASSPHRASE_FILE, file)
 
   await chmod(file, 0o644)
   assert.deepEqual(passphraseFromEnvironment({ TOKENWORKS_REMOTE_PASSPHRASE_FILE: file }), { reason: 'passphrase-file-permissions' })

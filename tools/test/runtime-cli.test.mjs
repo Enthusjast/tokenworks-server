@@ -3,14 +3,15 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash, generateKeyPairSync, sign } from 'node:crypto'
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { DEFAULT_CONFIG, concreteHost, readConfig } from '../../edition/runtime/cli/lib/config.mjs'
 import { parseOptions, seconds } from '../../edition/runtime/cli/lib/options.mjs'
 import { PROFILE_NAME, resolve } from '../../edition/runtime/cli/lib/paths.mjs'
-import { findLaunchURL, redact, tokenOf } from '../../edition/runtime/cli/lib/redact.mjs'
+import { ensurePrivateDir } from '../../edition/runtime/cli/lib/private-dir.mjs'
+import { findLaunchURL, redact, tokenOf, withoutToken } from '../../edition/runtime/cli/lib/redact.mjs'
 import { clearState, readState, runningState, writeState } from '../../edition/runtime/cli/lib/state.mjs'
 import { update } from '../../edition/runtime/cli/lib/commands/update.mjs'
 import { writeOwnerPassphrase } from '../../edition/runtime/cli/lib/owner-passphrase.mjs'
@@ -29,7 +30,7 @@ test('option parsing keeps forwarded arguments intact and rejects unknown flags'
   for (const value of ['0', '-1', 'abc']) assert.throws(() => seconds(value, 5), { code: 'usage' })
 })
 
-test('launch tokens and auth cookies never survive redaction', () => {
+test('launch tokens, cookies, authorization codes and bearer tokens never survive redaction', () => {
   const line = 'Open http://127.0.0.1:3080/?token=abc123XYZ&x=1 cookie dsh-auth-web=secret-value; other=1'
   const masked = redact(line)
   assert.equal(masked.includes('abc123XYZ'), false)
@@ -40,6 +41,23 @@ test('launch tokens and auth cookies never survive redaction', () => {
   assert.equal(tokenOf(url.href), 'abc123XYZ')
   assert.equal(findLaunchURL('no url here'), undefined)
   assert.equal(tokenOf('not a url'), undefined)
+  assert.equal(withoutToken(url.href), 'http://127.0.0.1:3080/?x=1')
+  assert.equal(withoutToken('not a url'), undefined)
+
+  const secrets = ['oidc-code-123', 'at-456', 'it-789', 'rt-012', 'bearer-abc', 'cookie-value', 'json-token', 'json-pass']
+  const noisy = [
+    'callback https://id.ustc.edu.cn/cb?code=oidc-code-123&state=s1',
+    'GET /x?access_token=at-456&id_token=it-789&refresh_token=rt-012',
+    'Authorization: Bearer bearer-abc',
+    'Set-Cookie: host-authentication-token=cookie-value; Path=/',
+    'Cookie: a=1; b=2',
+    '{"token":"json-token","passphrase":"json-pass","keep":"visible"}',
+  ].join('\n')
+  const clean = redact(noisy)
+  for (const secret of secrets) assert.equal(clean.includes(secret), false, secret)
+  assert.match(clean, /code=\*\*\*/)
+  assert.match(clean, /Bearer \*\*\*/)
+  assert.match(clean, /"keep":"visible"/)
 })
 
 test('the listening address must be a concrete IP and the config rejects unknown fields', async () => {
@@ -57,6 +75,19 @@ test('the listening address must be a concrete IP and the config rejects unknown
       writeFileSync(layout.configFile, raw)
       await assert.rejects(readConfig(layout), { code: 'invalid-config' })
     }
+  } finally { rmSync(root, { recursive: true, force: true }) }
+})
+
+test('private directories are created 0700 and an existing loose one is tightened', async () => {
+  const root = temp('tokenworks-runtime-private-')
+  try {
+    const directory = join(root, 'data', 'tokenworks-runtime')
+    await ensurePrivateDir(directory)
+    assert.equal(statSync(directory).mode & 0o777, 0o700)
+    // profile 初始化先按默认权限建出来的情况：再调一次要收紧。
+    chmodSync(directory, 0o775)
+    await ensurePrivateDir(directory)
+    assert.equal(statSync(directory).mode & 0o777, 0o700)
   } finally { rmSync(root, { recursive: true, force: true }) }
 })
 

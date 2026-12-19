@@ -9,16 +9,16 @@ import path from 'node:path'
 import { createInterface } from 'node:readline'
 import { parseOptions } from '../options.mjs'
 import { resolve } from '../paths.mjs'
+import { ensurePrivateDir } from '../private-dir.mjs'
 import { softwareUpdateSource, verifiedSoftwareRelease } from '../software-update-protocol.mjs'
-import { hashFile, versions } from './doctor.mjs'
+import { verifyPackageTree } from '../verify-package.mjs'
+import { versions } from './doctor.mjs'
 
 const out = line => process.stdout.write(`${line}\n`)
 const err = line => process.stderr.write(`${line}\n`)
 const failure = (code, message) => Object.assign(new Error(message), { code })
 const TARGET = 'runtime-linux-x64'
 const MANIFEST_NAME = `latest-${TARGET}.json`
-/** 解包后必须核对的可执行文件（其余文件由安装清单在发版时核对过）。 */
-const KEY_PREFIXES = ['bin/', 'lib/tokenworks/', 'share/']
 
 async function readJson(file) {
   try { return JSON.parse(await readFile(file, 'utf8')) } catch { return undefined }
@@ -163,14 +163,9 @@ export async function update(args, { fetchImpl = fetch, run = runCli, extract = 
     await mkdir(unpacked, { recursive: true, mode: 0o700 })
     if (!(await extract(archive, unpacked))) throw failure('extract-failed', '解包失败（需要支持 --zstd 的 tar 和 zstd）')
 
-    const manifest = await readJson(path.join(unpacked, 'share', 'manifest.json'))
-    if (manifest === undefined || !Array.isArray(manifest.files)) throw failure('package-invalid', '包里没有 share/manifest.json')
-    const key = manifest.files.filter(entry => KEY_PREFIXES.some(prefix => String(entry.path).startsWith(prefix)))
-    for (const entry of key) {
-      const file = path.join(unpacked, entry.path)
-      if (await hashFile(file).catch(() => undefined) !== entry.sha256) throw failure('package-invalid', `包里的 ${entry.path} 与清单不一致`)
-    }
-    out(`已核对 ${key.length} 个关键文件。`)
+    // 整棵树按包内清单核对：每个文件的大小与摘要一致，没有清单外的文件、符号链接或别的特殊文件。
+    const verified = await verifyPackageTree(unpacked).catch(error => { throw failure('package-invalid', error?.message ?? String(error)) })
+    out(`已按包内清单核对 ${verified.files} 个文件。`)
 
     await rm(target, { recursive: true, force: true })
     await rename(unpacked, target)
@@ -191,7 +186,7 @@ export async function update(args, { fetchImpl = fetch, run = runCli, extract = 
     await run(path.join(layout.versionRoot, 'bin', 'tokenworks.mjs'), ['restart'])
     return 1
   }
-  await mkdir(layout.stateHome, { recursive: true, mode: 0o700 })
+  await ensurePrivateDir(layout.stateHome)
   await writeFile(layout.updateFile, `${JSON.stringify({ highestVersion: release.version }, null, 2)}\n`, { mode: 0o600 })
   await pruneVersions(layout.prefix, [target, layout.versionRoot])
   out(`已升级到 ${release.version}。`)

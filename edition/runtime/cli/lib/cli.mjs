@@ -23,7 +23,7 @@ const USAGE = `tokenworks — 词元工坊 Runtime（无头）
   stop [--timeout 30]
   restart [--safe]
   status [--json]
-  url
+  url [--token]
   logs [-f] [-n N]
   login [--profile ID]
   logout

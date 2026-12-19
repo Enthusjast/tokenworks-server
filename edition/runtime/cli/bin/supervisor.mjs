@@ -2,12 +2,13 @@
 // 监督进程（docs/planning/TOKENWORKS-RUNTIME.md §6.2）：
 // 拉起 Host、读启动行拿 token、写状态文件、涂改日志、转发信号。Host 意外退出时记下退出码后退出，不自动重启。
 import { spawn } from 'node:child_process'
-import { appendFile, mkdir, readFile, stat } from 'node:fs/promises'
+import { appendFile, readFile, stat } from 'node:fs/promises'
 import path from 'node:path'
 import process from 'node:process'
 import { readConfig } from '../lib/config.mjs'
 import { call, openSession, probeIndex } from '../lib/host-client.mjs'
 import { PROFILE_NAME, requiredFiles, resolve } from '../lib/paths.mjs'
+import { ensurePrivateDir } from '../lib/private-dir.mjs'
 import { findLaunchURL, redact } from '../lib/redact.mjs'
 import { clearState, runningState, writeState } from '../lib/state.mjs'
 
@@ -38,7 +39,7 @@ const layout = resolve()
 async function fatal(message, code = 1) {
   process.stderr.write(`tokenworks: ${message}\n`)
   try {
-    await mkdir(layout.stateHome, { recursive: true, mode: 0o700 })
+    await ensurePrivateDir(layout.stateHome)
     await appendFile(layout.logFile, `${new Date().toISOString()} 监督进程启动失败：${message}\n`)
   } catch { /* 日志写不进去就算了，stderr 已经说过。 */ }
   process.exit(code)
@@ -61,8 +62,8 @@ for (const [label, file] of requiredFiles(layout)) {
 const { running } = await runningState(layout)
 if (running) await fatal('已经在运行。', 3)
 
-await mkdir(layout.dataHome, { recursive: true, mode: 0o700 })
-await mkdir(layout.stateHome, { recursive: true, mode: 0o700 })
+await ensurePrivateDir(layout.dataHome)
+await ensurePrivateDir(layout.stateHome)
 
 const build = await readFile(layout.buildFile, 'utf8').then(text => JSON.parse(text)).catch(() => ({}))
 const version = typeof build.version === 'string' ? build.version : '0.0.0'
@@ -107,8 +108,10 @@ delete env.TOKENWORKS_DESKTOP_BRIDGE_FD
 delete env.ELECTRON_RUN_AS_NODE
 if (options.safe) env.TOKENWORKS_SAFE_MODE = '1'
 else delete env.TOKENWORKS_SAFE_MODE
+// 口令只经文件路径传：直接给口令的环境变量一律不继承，免得它留在 Host 及其子进程的环境里。
+delete env.TOKENWORKS_REMOTE_PASSPHRASE
 if (typeof passphraseFile === 'string' && passphraseFile.length > 0) env.TOKENWORKS_REMOTE_PASSPHRASE_FILE = passphraseFile
-else delete env.TOKENWORKS_REMOTE_PASSPHRASE
+else delete env.TOKENWORKS_REMOTE_PASSPHRASE_FILE
 
 const child = spawn(process.execPath, args, { env, stdio: ['ignore', 'pipe', 'pipe'] })
 const localBase = `http://${host}:${port}/`

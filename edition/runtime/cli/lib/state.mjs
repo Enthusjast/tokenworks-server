@@ -1,7 +1,8 @@
 // 状态文件（`${XDG_STATE_HOME}/tokenworks-runtime/runtime.json`，0600）。
 // launchURL 是凭据：不进日志、不进 status 的默认输出、不进对话。
 import { randomUUID } from 'node:crypto'
-import { chmod, mkdir, open, readFile, rename, rm } from 'node:fs/promises'
+import { chmod, open, readFile, rename, rm } from 'node:fs/promises'
+import { ensurePrivateDir } from './private-dir.mjs'
 
 export const STATE_SCHEMA_VERSION = 1
 
@@ -14,7 +15,7 @@ export async function readState(layout) {
 
 /** 原子写，权限 0600。 */
 export async function writeState(layout, state) {
-  await mkdir(layout.stateHome, { recursive: true, mode: 0o700 })
+  await ensurePrivateDir(layout.stateHome)
   const temporary = `${layout.stateFile}.${randomUUID()}.tmp`
   const handle = await open(temporary, 'wx', 0o600)
   try {

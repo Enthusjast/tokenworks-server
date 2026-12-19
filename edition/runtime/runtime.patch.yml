@@ -15,3 +15,11 @@
       - https://id.ustc.edu.cn
     web:
       paste: true
+
+# 服务器安全基线：Runtime 不开放安装第三方插件，也不让 Agent 创建插件。
+# 没有这一条，拿到 WebUI 或 Agent 的人就能把任意插件装进 Host 进程（插件与 Host 同权限）。
+# 桌面端保持默认打开；这一行只在 Runtime 的覆盖层里。覆盖层每次启动都重写这一行 config，
+# 本机配置里存的值盖不过它。
+- id: tokenworks-desktop
+  config:
+    allowPluginAuthoring: false

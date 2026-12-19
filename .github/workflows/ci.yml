@@ -29,8 +29,19 @@ jobs:
         with:
           node-version: ${{ steps.lock.outputs.node }}
 
+      # 安装脚本的测试要打 zstd 包。
+      - name: 系统依赖
+        run: |
+          if ! command -v zstd >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq --no-install-recommends zstd
+          fi
+
       - name: 单元测试
-        run: node --test tools/test/runtime-cli.test.mjs tools/test/runtime-update.test.mjs tools/test/runtime-gating.test.mjs tools/test/source-receipt.test.mjs
+        run: |
+          node --test tools/test/runtime-cli.test.mjs tools/test/runtime-update.test.mjs tools/test/runtime-gating.test.mjs \
+            tools/test/runtime-package.test.mjs tools/test/runtime-plugin.test.mjs tools/test/install-script.test.mjs \
+            tools/test/source-receipt.test.mjs
 
       # 与构建同一个口径：审计的是导出的源码快照，不是带本机残留文件的工作区。
       - name: 来源回执、审计与登记

@@ -11,11 +11,11 @@
 // 这里只负责把树、primary runtime、Node、媒体浏览器和 tokenworks 命令摆成 §4 的布局，写清单并打包。
 import { createHash } from 'node:crypto'
 import { spawnSync } from 'node:child_process'
-import { createReadStream } from 'node:fs'
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { constants, copyFileSync, createReadStream, chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { verifyPackageTree } from '../../edition/runtime/cli/lib/verify-package.mjs'
 import { bundleSharedFiles } from './shared-files.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
@@ -56,8 +56,33 @@ function walk(directory, base = directory) {
     const path = join(directory, entry.name)
     if (entry.isDirectory()) files.push(...walk(path, base))
     else if (entry.isFile()) files.push(relative(base, path).split(sep).join('/'))
+    // 版本目录里只允许普通文件：符号链接（cpSync 的 dereference 对嵌套链接不生效，见 copyTree）与别的特殊文件都算错。
+    else fail(`版本目录里有不允许的条目：${relative(base, path)}`)
   }
   return files.sort()
+}
+
+/**
+ * 逐项复制并解引用符号链接。fs.cpSync 的 dereference 只管顶层：嵌套的符号链接会按「解析成绝对路径的链接」复制，
+ * 包里就会带上指向构建机路径的死链接（npm/npx/corepack、python/python3），到别的机器上 Office 的 Python 直接不可用。
+ * 版本目录里不留任何符号链接：悬空链接、链接环、套接字之类的特殊文件一律让构建失败。
+ */
+function copyTree(source, target, seen = new Set()) {
+  let info
+  try { info = statSync(source) } catch (error) { fail(`源目录里有读不到的文件（悬空链接？）：${source}（${error?.code ?? error}）`) }
+  if (info.isDirectory()) {
+    const real = realpathSync(source)
+    if (seen.has(real)) fail(`符号链接成环：${source} -> ${real}`)
+    seen.add(real)
+    mkdirSync(target, { recursive: true })
+    for (const name of readdirSync(source)) copyTree(join(source, name), join(target, name), seen)
+    seen.delete(real)
+    return
+  }
+  if (!info.isFile()) fail(`源目录里有不支持的文件类型：${source}`)
+  mkdirSync(dirname(target), { recursive: true })
+  copyFileSync(source, target, constants.COPYFILE_FICLONE)
+  chmodSync(target, info.mode & 0o777)
 }
 
 const launcher = () => `#!/bin/sh
@@ -120,10 +145,10 @@ async function assemble(options) {
   mkdirSync(join(out, 'bin'), { recursive: true })
   mkdirSync(join(out, 'lib', 'tokenworks'), { recursive: true })
   mkdirSync(join(out, 'share'), { recursive: true })
-  cpSync(dsh, join(out, 'runtime', 'dsh'), { recursive: true, dereference: true })
-  cpSync(resolve(options['primary-runtime']), join(out, 'runtime', 'primary-runtime'), { recursive: true, dereference: true })
-  cpSync(resolve(options.node), join(out, 'runtime', 'node'), { recursive: true, dereference: true })
-  cpSync(resolve(options['media-browser']), join(out, 'media-browser'), { recursive: true, dereference: true })
+  copyTree(dsh, join(out, 'runtime', 'dsh'))
+  copyTree(resolve(options['primary-runtime']), join(out, 'runtime', 'primary-runtime'))
+  copyTree(resolve(options.node), join(out, 'runtime', 'node'))
+  copyTree(resolve(options['media-browser']), join(out, 'media-browser'))
 
   // 命令：bin/ 放入口，lib/tokenworks/ 放模块（入口里的 ../lib/ 引用在复制时改写）。
   console.log(`build-runtime: 共享文件已换成自带副本：${stageCli(out).join('、')}`)
@@ -166,15 +191,9 @@ async function manifest(directory) {
 
 async function verify(directory) {
   const out = resolve(directory)
-  const manifestFile = readJson(join(out, 'share/manifest.json'))
-  const wrong = []
-  for (const entry of manifestFile.files) {
-    const file = join(out, entry.path)
-    if (!existsSync(file)) { wrong.push(`${entry.path}（缺失）`); continue }
-    if (await hashFile(file) !== entry.sha256) wrong.push(entry.path)
-  }
-  if (wrong.length > 0) fail(`清单核对不一致：${wrong.slice(0, 20).join('、')}${wrong.length > 20 ? ` 等 ${wrong.length} 个` : ''}`)
-  console.log(`build-runtime: 清单核对通过（${manifestFile.files.length} 个文件）`)
+  // 与安装脚本、update、doctor --verify 同一个核对：大小、摘要、清单外文件、符号链接。
+  const verified = await verifyPackageTree(out).catch(error => fail(`清单核对不一致：${error?.message ?? error}`))
+  console.log(`build-runtime: 清单核对通过（${verified.files} 个文件）`)
 }
 
 async function packageArchive(directory, target) {

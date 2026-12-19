@@ -5,8 +5,10 @@ import { concreteHost, readConfig } from '../config.mjs'
 import { call } from '../host-client.mjs'
 import { parseOptions, seconds } from '../options.mjs'
 import { resolve } from '../paths.mjs'
+import { ensurePrivateDir } from '../private-dir.mjs'
 import { ensureProfile } from '../profile.mjs'
 import { logTail, portFree, spawnSupervisor, stopSupervisor, waitForReady } from '../process.mjs'
+import { withoutToken } from '../redact.mjs'
 import { runningState } from '../state.mjs'
 import { hostSession, profileId, requireInstalled } from '../session.mjs'
 
@@ -35,6 +37,8 @@ export async function start(args) {
     return 1
   }
 
+  // profile 初始化会按默认权限建出数据目录：先把它收紧到 0700。
+  await ensurePrivateDir(layout.dataHome)
   const profile = await ensureProfile(layout)
   if (profile.created) out(`已初始化 profile：${layout.profileDir}`)
   else if (profile.added) out(`profile 补齐了 bundle：${profile.added.join('、')}`)
@@ -60,8 +64,9 @@ export async function start(args) {
     return 1
   }
   out(`已启动：${ready.state.baseURL}`)
-  out(`打开：${ready.state.launchURL}`)
-  out('（tokenworks url 可再次打印地址；tokenworks status 看状态；tokenworks login 登录学校账号。）')
+  // 启动地址带一次性登录凭据：不进默认输出，要用就显式 `tokenworks url --token`。
+  out('打开 Web 界面：tokenworks url --token（地址里带一次性登录凭据，所以不在默认输出里）')
+  out('（tokenworks status 看状态；tokenworks login 登录学校账号。）')
   return 0
 }
 
@@ -131,14 +136,17 @@ async function accountSummary(layout) {
   } catch { return '未知' }
 }
 
-export async function url() {
+/** 默认只给不带凭据的地址；`--token` 才给带一次性登录凭据的启动地址。 */
+export async function url(args = []) {
+  const options = parseOptions(args, { booleans: ['token'] })
   const layout = resolve()
   const { state, running } = await runningState(layout)
   if (!running || typeof state?.launchURL !== 'string' || state.launchURL.length === 0) {
     err('没有在运行，或状态文件里没有启动地址。')
     return 2
   }
-  out(state.launchURL)
+  if (options.token === true) { out(state.launchURL); return 0 }
+  out(withoutToken(state.launchURL) ?? state.baseURL)
   return 0
 }
 

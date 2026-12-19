@@ -106,9 +106,11 @@ test('argument and key checks refuse everything that is not a Runtime tarball fr
 })
 
 // —— tools/release/runtime-update-manifest.mjs：GitHub Releases 的渠道指针清单 ——
+// 签名作业只拿摘要：下面的用例里根本没有包文件，工具能出清单就说明它不读 tarball。
 
 const manifestTool = fileURLToPath(new URL('../release/runtime-update-manifest.mjs', import.meta.url))
 const GH_BASE = 'https://github.com/Enthusjast/tokenworks-server/releases/download'
+const SHA512 = createHash('sha512').update(PAYLOAD).digest('base64')
 
 function githubFeed() {
   const root = mkdtempSync(join(tmpdir(), 'tokenworks-runtime-github-'))
@@ -118,18 +120,18 @@ function githubFeed() {
   writeFileSync(config, JSON.stringify({ schemaVersion: 1, baseURL: GH_BASE, distribution: 'tokenworks-runtime', channel: 'stable', publicKey: raw }))
   const key = join(root, 'key.pem')
   writeFileSync(key, privateKey.export({ format: 'pem', type: 'pkcs8' }))
-  const archive = version => {
-    const path = join(root, fileName(version))
-    writeFileSync(path, PAYLOAD)
-    return path
+  const publish = (version, overrides = {}, extra = []) => {
+    const values = {
+      version, key, 'file-name': fileName(version), bytes: String(PAYLOAD.length), sha256: SHA256, sha512: SHA512,
+      out: join(root, 'out', version), ...overrides,
+    }
+    const argv = Object.entries(values).flatMap(([name, value]) => [`--${name}`, String(value)])
+    return spawnSync(process.execPath, [manifestTool, ...argv, ...extra], { encoding: 'utf8', env: { ...process.env, TOKENWORKS_RUNTIME_UPDATES_CONFIG: config } })
   }
-  const run = (version, keyFile, target, extra = []) => spawnSync(process.execPath, [manifestTool, version, keyFile, target, '--out', join(root, 'out', version), ...extra],
-    { encoding: 'utf8', env: { ...process.env, TOKENWORKS_RUNTIME_UPDATES_CONFIG: config } })
-  const publish = (version, extra = []) => run(version, key, archive(version), extra)
-  return { root, raw, key, config, run, publish, cleanup: () => rmSync(root, { recursive: true, force: true }) }
+  return { root, raw, key, config, publish, cleanup: () => rmSync(root, { recursive: true, force: true }) }
 }
 
-test('the GitHub channel manifest points at the channel release assets and the Runtime accepts it', () => {
+test('the channel manifest carries exactly the digests the signing job was given and the Runtime accepts it', () => {
   const feed = githubFeed()
   try {
     const result = feed.publish('0.3.4')
@@ -144,7 +146,10 @@ test('the GitHub channel manifest points at the channel release assets and the R
       { source, selectedChannel: 'stable', currentVersion: '0.3.3', highestVersion: null })
     assert.equal(release.format, 'runtime-tarball')
     assert.equal(release.available, true)
-    assert.deepEqual([release.artifact.fileName, release.artifact.bytes, release.artifact.sha256], [fileName('0.3.4'), PAYLOAD.length, SHA256])
+    assert.deepEqual(release.artifact, {
+      fileName: fileName('0.3.4'), bytes: PAYLOAD.length, sha256: SHA256, sha512: SHA512,
+      url: `${GH_BASE}/stable/${fileName('0.3.4')}`, sha256Url: `${GH_BASE}/stable/${fileName('0.3.4')}.sha256`,
+    })
     // 测试包走 development 渠道：同一个 baseURL 下换成另一个 Release。
     const test = feed.publish('0.3.4-test.20261218.1')
     assert.equal(test.status, 0, test.stderr)
@@ -152,26 +157,54 @@ test('the GitHub channel manifest points at the channel release assets and the R
   } finally { feed.cleanup() }
 })
 
-test('the manifest tool refuses a stale channel, a foreign key and a wrong file name, and tampering breaks the signature', () => {
+test('malformed digests, a wrong file name, a foreign key, an unsigned publisher and a stale channel write nothing', () => {
   const feed = githubFeed()
   try {
-    assert.equal(feed.publish('0.3.4').status, 0)
     const stranger = join(feed.root, 'stranger.pem')
     writeFileSync(stranger, generateKeyPairSync('ed25519').privateKey.export({ format: 'pem', type: 'pkcs8' }))
-    const previous = join(feed.root, 'previous.json')
-    writeFileSync(previous, JSON.stringify({ version: '0.3.5' }))
+    const higher = join(feed.root, 'higher.json')
+    writeFileSync(higher, JSON.stringify({ channel: 'stable', version: '0.3.5' }))
+    const other = join(feed.root, 'other.json')
+    writeFileSync(other, JSON.stringify({ channel: 'development', version: '0.3.5' }))
+    const unsigned = join(feed.root, 'unsigned.json')
+    writeFileSync(unsigned, JSON.stringify({ schemaVersion: 1, baseURL: GH_BASE, distribution: 'tokenworks-runtime', channel: 'stable', publicKey: null }))
+    const unsignedRun = values => spawnSync(process.execPath, [manifestTool, ...Object.entries(values).flatMap(([name, value]) => [`--${name}`, String(value)])],
+      { encoding: 'utf8', env: { ...process.env, TOKENWORKS_RUNTIME_UPDATES_CONFIG: unsigned } })
+    const base = { version: '0.3.4', key: feed.key, 'file-name': fileName('0.3.4'), bytes: String(PAYLOAD.length), sha256: SHA256, sha512: SHA512, out: join(feed.root, 'out', 'unsigned') }
     const cases = [
-      ['渠道已有更高版本', feed.publish('0.3.4', ['--previous', previous]), /更高版本/],
-      ['私钥不匹配', feed.run('0.3.4', stranger, join(feed.root, fileName('0.3.4'))), /不匹配/],
-      ['包名不对', feed.run('0.3.4', feed.key, feed.config), /包名应为/],
+      ['SHA-256 不是 64 位小写十六进制', feed.publish('0.3.4', { sha256: SHA256.toUpperCase() }), /SHA-256/],
+      ['SHA-256 太短', feed.publish('0.3.4', { sha256: SHA256.slice(0, 63) }), /SHA-256/],
+      ['SHA-512 不是规范 base64', feed.publish('0.3.4', { sha512: `${SHA512}AA` }), /SHA-512/],
+      ['字节数不是正整数', feed.publish('0.3.4', { bytes: '0' }), /字节数/],
+      ['字节数不是数字', feed.publish('0.3.4', { bytes: '12.5' }), /字节数/],
+      ['包名与版本不符', feed.publish('0.3.4', { 'file-name': fileName('0.3.3') }), /包名应为/],
+      ['版本号不合法', feed.publish('0.3.4', { version: '0.9.0' }), /版本应为/],
+      ['私钥不匹配', feed.publish('0.3.4', { key: stranger }), /不匹配/],
+      ['渠道已有更高版本', feed.publish('0.3.4', {}, ['--previous', higher]), /更高版本/],
+      ['现有清单属于别的渠道', feed.publish('0.3.4', {}, ['--previous', other]), /渠道/],
+      ['发行方没有公钥', unsignedRun(base), /未签名/],
     ]
     for (const [label, result, pattern] of cases) {
       assert.notEqual(result.status, 0, `${label} 应被拒绝`)
       assert.match(result.stderr, pattern, label)
     }
-    const manifest = readFileSync(join(feed.root, 'out', '0.3.4', 'latest-runtime-linux-x64.json'))
-    const signature = readFileSync(join(feed.root, 'out', '0.3.4', 'latest-runtime-linux-x64.json.sig'))
+    assert.equal(existsSync(join(feed.root, 'out')), false, '被拒绝的签名不写任何文件')
+  } finally { feed.cleanup() }
+})
+
+test('tampering with a signed manifest breaks the signature the Runtime checks', () => {
+  const feed = githubFeed()
+  try {
+    const result = feed.publish('0.3.4')
+    assert.equal(result.status, 0, result.stderr)
+    const summary = JSON.parse(result.stdout)
+    const manifest = readFileSync(summary.manifest)
+    const signature = readFileSync(summary.signature)
     const source = softwareUpdateSource({ manifestURL: `${GH_BASE}/stable/latest-runtime-linux-x64.json`, publicKey: feed.raw, distribution: 'tokenworks-runtime', target: 'runtime-linux-x64' })
+    // 换成别的包的摘要：签名对不上，客户端拒绝。
+    assert.throws(() => verifiedSoftwareRelease(Buffer.from(manifest.toString().replace(SHA256, createHash('sha256').update('swapped').digest('hex'))), signature,
+      { source, selectedChannel: 'stable', currentVersion: '0.3.3', highestVersion: null }), { code: 'invalid-signature' })
+    // 版本号被改大也一样。
     assert.throws(() => verifiedSoftwareRelease(Buffer.from(manifest.toString().replace('"version": "0.3.4"', '"version": "0.3.9"')), signature,
       { source, selectedChannel: 'stable', currentVersion: '0.3.3', highestVersion: null }), { code: 'invalid-signature' })
   } finally { feed.cleanup() }

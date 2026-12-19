@@ -1,7 +1,5 @@
-// doctor / version（§6.1）：环境自检；`--verify` 全量核对 manifest.json。
+// doctor / version（§6.1）：环境自检；`--verify` 按 share/manifest.json 逐文件核对安装目录。
 import { spawnSync } from 'node:child_process'
-import { createHash } from 'node:crypto'
-import { createReadStream } from 'node:fs'
 import { readFile, stat } from 'node:fs/promises'
 import path from 'node:path'
 import { readConfig } from '../config.mjs'
@@ -9,6 +7,7 @@ import { parseOptions } from '../options.mjs'
 import { requiredFiles, resolve } from '../paths.mjs'
 import { portFree } from '../process.mjs'
 import { readState, runningState } from '../state.mjs'
+import { verifyPackageTree } from '../verify-package.mjs'
 
 const out = line => process.stdout.write(`${line}\n`)
 
@@ -23,12 +22,6 @@ const PACKAGE_HINTS = {
 
 async function exists(file) {
   try { await stat(file); return true } catch { return false }
-}
-
-export async function hashFile(file) {
-  const hash = createHash('sha256')
-  for await (const chunk of createReadStream(file)) hash.update(chunk)
-  return hash.digest('hex')
 }
 
 async function readJson(file) {
@@ -139,16 +132,13 @@ export async function doctor(args) {
   }
 
   if (options.verify === true) {
-    const manifest = await readJson(layout.manifestFile)
-    if (manifest === undefined || !Array.isArray(manifest.files)) check(false, '安装清单', `${layout.manifestFile} 不可读`)
+    if (layout.versionRoot === null) check(false, '安装清单核对', '没有安装目录')
     else {
-      const wrong = []
-      for (const entry of manifest.files) {
-        const file = path.join(layout.versionRoot, entry.path)
-        if (!(await exists(file))) { wrong.push(`${entry.path}（缺失）`); continue }
-        if (await hashFile(file) !== entry.sha256) wrong.push(entry.path)
-      }
-      check(wrong.length === 0, '安装清单核对', wrong.length === 0 ? `${manifest.files.length} 个文件全部一致` : `不一致：${wrong.slice(0, 10).join('、')}${wrong.length > 10 ? ` 等 ${wrong.length} 个` : ''}`)
+      const verified = await verifyPackageTree(layout.versionRoot, { manifestFile: layout.manifestFile }).then(
+        result => ({ ok: true, detail: `${result.files} 个文件全部一致` }),
+        error => ({ ok: false, detail: error?.message ?? String(error) }),
+      )
+      check(verified.ok, '安装清单核对', verified.detail)
     }
   }
 

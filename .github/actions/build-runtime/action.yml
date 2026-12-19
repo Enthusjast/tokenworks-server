@@ -28,6 +28,15 @@ outputs:
   archive:
     description: 安装包绝对路径
     value: ${{ steps.package.outputs.archive }}
+  bytes:
+    description: 安装包字节数
+    value: ${{ steps.package.outputs.bytes }}
+  sha256:
+    description: 安装包 SHA-256（十六进制）
+    value: ${{ steps.package.outputs.sha256 }}
+  sha512:
+    description: 安装包 SHA-512（base64）
+    value: ${{ steps.package.outputs.sha512 }}
 
 runs:
   using: composite
@@ -58,12 +67,14 @@ runs:
         node tools/release/release-version.mjs "$version" >> "$GITHUB_OUTPUT"
 
     # 锁定的官方提交：Build-Runtime.sh 会核对 HEAD 与 desktop.lock.json 的 commit 一致。
+    # 检出后不留凭据：之后只有需要 gh 的步骤自己注入令牌。
     - name: 检出锁定的官方源码
       uses: actions/checkout@v4
       with:
         repository: ${{ steps.lock.outputs.repository }}
         ref: ${{ steps.lock.outputs.commit }}
         path: .local/dsh-p0
+        persist-credentials: false
 
     # 构建要放下上游源码树、pnpm 仓库、校园包、primary runtime、媒体浏览器和约 0.9 GB 的安装包。
     - name: 腾出磁盘空间
@@ -148,8 +159,8 @@ runs:
       shell: bash
       run: |
         archive=$(node -p "require('./.local/runtime-build.json').archive")
-        echo "file=$(basename "$archive")" >> "$GITHUB_OUTPUT"
-        echo "archive=$archive" >> "$GITHUB_OUTPUT"
+        file=$(basename "$archive")
+        echo "file=$file" >> "$GITHUB_OUTPUT"
         mkdir -p .local/release/evidence
         cp "$archive" "$archive.sha256" .local/release/
         receipts=(.local/src-*/source-receipt.json)
@@ -158,4 +169,20 @@ runs:
           exit 1
         fi
         cp "${receipts[0]}" desktop.lock.json .local/release/evidence/
-        (cd .local/release && sha256sum -c "$(basename "$archive").sha256")
+        (cd .local/release && sha256sum -c "$file.sha256")
+        # 摘要从归档现场算出并作为输出交给签名作业；签名作业只拿这些数，不接触包。
+        node -e '
+          const { createHash } = require("node:crypto")
+          const { createReadStream, writeFileSync } = require("node:fs")
+          const { basename } = require("node:path")
+          const file = process.argv[1]
+          const sha256 = createHash("sha256")
+          const sha512 = createHash("sha512")
+          let bytes = 0
+          createReadStream(file).on("data", chunk => { sha256.update(chunk); sha512.update(chunk); bytes += chunk.length })
+            .on("end", () => {
+              const digests = { fileName: basename(file), bytes, sha256: sha256.digest("hex"), sha512: sha512.digest("base64") }
+              writeFileSync(".local/release/evidence/digests.json", `${JSON.stringify(digests, null, 2)}\n`)
+              for (const [key, value] of Object.entries(digests)) console.log(`${key}=${value}`)
+            })' ".local/release/$file" >> "$GITHUB_OUTPUT"
+        echo "archive=$archive" >> "$GITHUB_OUTPUT"

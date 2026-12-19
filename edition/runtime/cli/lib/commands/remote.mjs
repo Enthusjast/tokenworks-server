@@ -1,10 +1,10 @@
 // remote（§10）：手机远程在无头 Runtime 里的两件事——私钥包装口令、扩大权限动作的 owner 口令确认。
-import { mkdir, writeFile } from 'node:fs/promises'
-import { access } from 'node:fs/promises'
+import { access, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { call } from '../host-client.mjs'
 import { MIN_PASSPHRASE_LENGTH, writeOwnerPassphrase } from '../owner-passphrase.mjs'
 import { resolve } from '../paths.mjs'
+import { ensurePrivateDir } from '../private-dir.mjs'
 import { readSecret, readSecretTwice } from '../prompt.mjs'
 import { hostSession } from '../session.mjs'
 
@@ -93,7 +93,7 @@ async function init() {
     return 1
   }
   const passphrase = await readSecretTwice('设置手机远程的私钥包装口令：')
-  await mkdir(layout.stateHome, { recursive: true, mode: 0o700 })
+  await ensurePrivateDir(layout.stateHome)
   await writeFile(file, `${passphrase}\n`, { mode: 0o600 })
   out(`已写入 ${file}（0600）。`)
   out(`启用：tokenworks start --remote-passphrase-file ${file}`)

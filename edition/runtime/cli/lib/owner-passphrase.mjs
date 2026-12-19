@@ -2,9 +2,10 @@
 // 摘要文件的格式与 edition/plugins/tokenworks-remote/lib/owner-confirm.js 读的那一份相同（版本 1、scrypt、0600）。
 // 不经 Host RPC：只有网关凭据的人若也能设口令，owner 确认就挡不住任何人了。口令本身不落盘，只写摘要。
 import { randomBytes, scrypt as scryptCallback } from 'node:crypto'
-import { mkdir, open, rename, stat } from 'node:fs/promises'
+import { open, rename, stat } from 'node:fs/promises'
 import path from 'node:path'
 import { promisify } from 'node:util'
+import { ensurePrivateDir } from './private-dir.mjs'
 
 const scrypt = promisify(scryptCallback)
 const PARAMS = Object.freeze({ N: 32768, r: 8, p: 1 })
@@ -39,7 +40,7 @@ export async function writeOwnerPassphrase(dataHome, passphrase) {
   const salt = randomBytes(SALT_BYTES)
   const digest = await scrypt(passphrase, salt, KEY_BYTES, { ...PARAMS, maxmem: MAXMEM })
   try {
-    await mkdir(path.dirname(file), { recursive: true, mode: 0o700 })
+    await ensurePrivateDir(path.dirname(file))
     const temporary = `${file}.${randomBytes(8).toString('hex')}.tmp`
     const handle = await open(temporary, 'wx', 0o600)
     try {

@@ -35,7 +35,11 @@ export function isPassphraseEnvelope(bytes) {
  */
 export function passphraseFromEnvironment(env = process.env) {
   const direct = env.TOKENWORKS_REMOTE_PASSPHRASE
-  if (typeof direct === 'string' && direct.length > 0) return { passphrase: direct }
+  if (typeof direct === 'string' && direct.length > 0) {
+    // 读走就删：口令不能留在进程环境里，被 Host 之后拉起的子进程继承。
+    delete env.TOKENWORKS_REMOTE_PASSPHRASE
+    return { passphrase: direct }
+  }
   const file = env.TOKENWORKS_REMOTE_PASSPHRASE_FILE
   if (typeof file !== 'string' || file.length === 0) return {}
   try {
