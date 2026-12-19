@@ -5,13 +5,14 @@ import { doctor, version } from './commands/doctor.mjs'
 import { logs, restart, start, status, stop, url } from './commands/lifecycle.mjs'
 import { plugin } from './commands/plugin.mjs'
 import { remote } from './commands/remote.mjs'
+import { rollback } from './commands/rollback.mjs'
 import { service } from './commands/service.mjs'
 import { update } from './commands/update.mjs'
 
 const COMMANDS = {
   start, stop, restart, status, url, logs,
   login, logout, whoami,
-  doctor, version, update,
+  doctor, version, update, rollback,
   plugin, service,
   config: configCommand,
   remote,
@@ -30,13 +31,14 @@ const USAGE = `tokenworks — 词元工坊 Runtime（无头）
   whoami
   doctor [--verify]
   version
-  update [--check] [--yes]
+  update [--check] [--yes] [--allow-blocked]
+  rollback [--yes]
   plugin <参数>
   service install|uninstall|status
   config import <文件>
   remote init|status|pending|confirm <编号>|cancel <编号>|passphrase set|rotate
 
-退出码：0 成功；1 失败；2 未运行（status/url/logs/whoami）；3 已运行或另一个操作正在进行（start/restart/update）。`
+退出码：0 成功；1 失败；2 未运行（status/url/logs/whoami）；3 已运行或另一个操作正在进行（start/stop/restart/update/rollback/plugin）。`
 
 /**
  * @param {string[]} argv

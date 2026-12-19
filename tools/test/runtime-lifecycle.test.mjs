@@ -331,6 +331,27 @@ test('a state file whose pid now belongs to another process is not running, and 
   } finally { fixture.cleanup() }
 })
 
+test('start migrates the data once, and refuses data that a newer version migrated', async () => {
+  const fixture = installation()
+  try {
+    const port = await freePort()
+    assert.equal(cli(fixture, ['start', '--port', String(port)]).status, 0)
+    assert.equal(cli(fixture, ['stop']).status, 0)
+    const journalFile = join(fixture.layout.stateHome, 'migrations.json')
+    assert.deepEqual(JSON.parse(readFileSync(journalFile, 'utf8')).versions, { config: 2, profile: 2, remote: 2, credentials: 2 })
+
+    // 比本版本新的数据（schema 3）：不迁、不改、不拉起 Host。
+    const newer = `${JSON.stringify({ schemaVersion: 1, versions: { config: 3, profile: 2, remote: 2, credentials: 2 }, steps: [], failure: null })}\n`
+    writeFileSync(journalFile, newer)
+    const refused = cli(fixture, ['start', '--port', String(port)])
+    assert.equal(refused.status, 1)
+    assert.match(refused.stderr, /数据已经迁移到 schema 3/)
+    assert.equal(readFileSync(journalFile, 'utf8'), newer)
+    assert.equal(existsSync(lockFiles(fixture.layout).instance), false)
+    assert.equal(existsSync(fixture.layout.stateFile), false)
+  } finally { fixture.cleanup() }
+})
+
 /** 不起服务，按 URL 直接回放假 Host 的响应。 */
 function fakeTransport({ failConnect = 0, noOidc = false, noConfiguration = false } = {}) {
   const seen = []

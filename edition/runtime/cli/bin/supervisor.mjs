@@ -148,6 +148,8 @@ let state = {
   ...(hostIdentity === null ? {} : { hostPidStartTime: hostIdentity.startTime }),
   instanceId: layout.instanceId,
   phase: 'starting',
+  // 升级后照着它恢复：safe 模式与口令文件不在配置里。
+  options: { safe: options.safe, remotePassphraseFile: passphraseFile ?? null },
   baseURL: localBase,
   version,
   dshVersion,

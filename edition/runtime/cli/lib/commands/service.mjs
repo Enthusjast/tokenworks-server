@@ -48,6 +48,12 @@ WantedBy=default.target
 
 const systemctl = (...args) => spawnSync('systemctl', ['--user', ...args], { encoding: 'utf8' })
 
+/** tokenworks.service 现在是不是 active（systemd 托管着）：升级与回退时由 systemd 负责重启。 */
+export function serviceActive() {
+  const active = systemctl('is-active', 'tokenworks.service')
+  return active.error === undefined && active.status === 0 && active.stdout.trim() === 'active'
+}
+
 export async function service(args) {
   const [action] = args
   const layout = resolve()

@@ -7690,6 +7690,11 @@
       "description": "包内安装脚本：解包前检查目录结构，按包内清单逐文件核对，解包到 <前缀>/versions/<版本>、原子切换 current、在 ~/.local/bin 建启动器。"
     },
     {
+      "path": "edition/runtime/cli/lib/archive.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "安全解包：流式读 tar（可套 zstd），只写普通文件与目录，拒绝越界路径、链接、重复路径与超限的大小和文件数。"
+    },
+    {
       "path": "edition/runtime/cli/lib/cli.mjs",
       "source": "词元工坊本仓新增文件",
       "description": "命令分发与退出码。"
@@ -7725,6 +7730,11 @@
       "description": "remote：手机远程的私钥包装口令，owner 口令确认的列出、确认、取消与换口令。"
     },
     {
+      "path": "edition/runtime/cli/lib/commands/rollback.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "rollback：把 current 换成保留着的另一版，按迁移 journal 还原数据，按原来的参数恢复运行。"
+    },
+    {
       "path": "edition/runtime/cli/lib/commands/service.mjs",
       "source": "词元工坊本仓新增文件",
       "description": "service install|uninstall|status：写 systemd user 单元，不替用户启用。"
@@ -7732,12 +7742,17 @@
     {
       "path": "edition/runtime/cli/lib/commands/update.mjs",
       "source": "词元工坊本仓新增文件",
-      "description": "update：拉签名清单、验签、下载核对、按包内清单核对整棵树、原子切换 current，健康检查失败切回上一版。"
+      "description": "update：拉签名清单、验签、带上限的下载、安全解包、按包内清单核对整棵树、原子切换 current、健康检查，失败按 journal 回退并屏蔽坏版本。"
     },
     {
       "path": "edition/runtime/cli/lib/config.mjs",
       "source": "词元工坊本仓新增文件",
       "description": "用户配置：监听地址只接受具体 IP，默认只监听 127.0.0.1。"
+    },
+    {
+      "path": "edition/runtime/cli/lib/disk.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "磁盘剩余空间：升级下载前的预检用。"
     },
     {
       "path": "edition/runtime/cli/lib/host-client.mjs",
@@ -7748,6 +7763,31 @@
       "path": "edition/runtime/cli/lib/lock.mjs",
       "source": "词元工坊本仓新增文件",
       "description": "实例锁与操作锁：O_EXCL 锁文件记持有者进程身份，死锁按身份校验清理；会改状态的命令共用操作锁。"
+    },
+    {
+      "path": "edition/runtime/cli/lib/migrations.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "数据迁移框架：备份、journal、可重复执行、失败自还原、按 journal 逆序还原，以及数据比本版本新时的拒绝。"
+    },
+    {
+      "path": "edition/runtime/cli/lib/migrations/config-001-to-002.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "配置 schema 1 → 2：从 env 里拿掉明文口令。"
+    },
+    {
+      "path": "edition/runtime/cli/lib/migrations/credentials-001-to-002.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "凭据 schema 1 → 2：数据目录、tokenworks-remote 目录与 owner 确认摘要文件收紧到 0700 / 0600。"
+    },
+    {
+      "path": "edition/runtime/cli/lib/migrations/profile-001-to-002.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "profile schema 1 → 2：目录收紧到 0700，bundle 补齐到当前校园 profile 的组成。"
+    },
+    {
+      "path": "edition/runtime/cli/lib/migrations/remote-001-to-002.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "远程口令 schema 1 → 2：状态目录与手机远程口令文件收紧到 0700 / 0600。"
     },
     {
       "path": "edition/runtime/cli/lib/options.mjs",
@@ -7818,6 +7858,11 @@
       "path": "edition/runtime/cli/lib/state.mjs",
       "source": "词元工坊本仓新增文件",
       "description": "状态文件（0600）：原子写、读、清理与进程是否存活。"
+    },
+    {
+      "path": "edition/runtime/cli/lib/update-journal.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "升级事务的 journal：阶段、读写与判定，update、rollback 与 doctor 共用。"
     },
     {
       "path": "edition/runtime/cli/lib/verify-package.mjs",
@@ -7942,7 +7987,7 @@
     {
       "path": "tools/test/runtime-cli.test.mjs",
       "source": "词元工坊本仓新增文件",
-      "description": "tokenworks 命令模块的单测：参数、配置、状态文件、涂改、布局、owner 口令摘要与 update 流程。"
+      "description": "tokenworks 命令模块的单测：参数、配置、状态文件、涂改、布局与 owner 口令摘要。"
     },
     {
       "path": "tools/test/runtime-gating.test.mjs",
@@ -7968,6 +8013,11 @@
       "path": "tools/test/runtime-plugin.test.mjs",
       "source": "词元工坊本仓新增文件",
       "description": "tokenworks plugin 的单测：改依赖的命令一律拒绝，只读查询转发，pnpm 入口探测与垫片。"
+    },
+    {
+      "path": "tools/test/runtime-transaction.test.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "升级事务与数据迁移的测试：下载上限、安全解包、journal 各阶段、回退与屏蔽、rollback 命令、doctor 的恢复说明与四个迁移。"
     },
     {
       "path": "tools/test/runtime-update.test.mjs",

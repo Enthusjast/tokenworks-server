@@ -6,28 +6,45 @@ import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { PROFILE_BUNDLES } from './paths.mjs'
 
+export const profileManifestFile = layout => path.join(layout.profileDir, 'package.json')
+
+/** profile 的 package.json；不存在或不是 JSON 对象时返回 null。 */
+export async function readProfileManifest(layout) {
+  let manifest
+  try { manifest = JSON.parse(await readFile(profileManifestFile(layout), 'utf8')) } catch (error) {
+    if (error?.code === 'ENOENT') return null
+    throw error
+  }
+  return manifest !== null && typeof manifest === 'object' && !Array.isArray(manifest) ? manifest : null
+}
+
+/** 补上缺的 bundle；一个都不缺返回 null。 */
+export function manifestWithBundles(manifest) {
+  const bundles = manifest?.dsh?.profile?.bundles
+  const missing = PROFILE_BUNDLES.filter(bundle => !Array.isArray(bundles) || !bundles.includes(bundle))
+  if (missing.length === 0) return null
+  return {
+    added: missing,
+    manifest: {
+      ...manifest,
+      dsh: { ...manifest.dsh, profile: { ...manifest.dsh?.profile, bundles: [...(Array.isArray(bundles) ? bundles : []), ...missing] } },
+    },
+  }
+}
+
 /**
  * @returns {Promise<{created: boolean, added?: string[]}>}
  */
 export async function ensureProfile(layout) {
-  const manifestPath = path.join(layout.profileDir, 'package.json')
-  let manifest = null
-  try { manifest = JSON.parse(await readFile(manifestPath, 'utf8')) } catch (error) {
-    if (error?.code !== 'ENOENT') throw error
-  }
+  const manifest = await readProfileManifest(layout)
   if (manifest === null) {
     const require = createRequire(path.join(layout.runtimeTree, 'package.json'))
     const boot = await import(pathToFileURL(require.resolve('@deepseek-ai/dsh-app-boot')).href)
     boot.initProfile(layout.profileDir, PROFILE_BUNDLES)
     return { created: true }
   }
-  const bundles = manifest?.dsh?.profile?.bundles
-  const missing = PROFILE_BUNDLES.filter(bundle => !Array.isArray(bundles) || !bundles.includes(bundle))
-  if (missing.length === 0) return { created: false }
-  const next = {
-    ...manifest,
-    dsh: { ...manifest.dsh, profile: { ...manifest.dsh?.profile, bundles: [...(Array.isArray(bundles) ? bundles : []), ...missing] } },
-  }
-  await writeFile(manifestPath, `${JSON.stringify(next, null, 2)}\n`)
-  return { created: false, added: missing }
+  const next = manifestWithBundles(manifest)
+  if (next === null) return { created: false }
+  await writeFile(profileManifestFile(layout), `${JSON.stringify(next.manifest, null, 2)}\n`)
+  return { created: false, added: next.added }
 }

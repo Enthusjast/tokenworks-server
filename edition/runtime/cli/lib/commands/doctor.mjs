@@ -4,12 +4,14 @@ import { readFile, stat } from 'node:fs/promises'
 import path from 'node:path'
 import { readConfig } from '../config.mjs'
 import { readInstanceLock } from '../lock.mjs'
+import { DATA_SCHEMA_VERSION, journalSchemaVersion, readMigrationJournal } from '../migrations.mjs'
 import { parseOptions } from '../options.mjs'
 import { requiredFiles, resolve } from '../paths.mjs'
 import { pidIdentity } from '../pid-identity.mjs'
 import { findOrphans, orphanPorts } from '../process-tree.mjs'
 import { portFree } from '../process.mjs'
 import { readState, runningState } from '../state.mjs'
+import { SWITCHED_PHASES, readUpdateJournal } from '../update-journal.mjs'
 import { verifyPackageTree } from '../verify-package.mjs'
 
 const out = line => process.stdout.write(`${line}\n`)
@@ -122,6 +124,33 @@ export async function doctor(args) {
     if (orphans.length > 0) {
       check(false, '孤儿 Runtime', `本实例的 Runtime 进程还在监听（PID ${orphans.map(identity => identity.pid).join('、')}），状态文件已丢；tokenworks stop 清理`)
     } else check(await portFree(config.port, config.host), '端口', `${config.host}:${config.port} 空闲`)
+  }
+
+  // 升级事务：journal 停在中途或回退失败时，这里说明怎么恢复。
+  const journal = await readUpdateJournal(layout)
+  if (journal === null) check(true, '升级事务', '没有记录')
+  else if (journal.phase === 'committed') check(true, '升级事务', `上次升级 ${journal.oldVersion} → ${journal.newVersion} 已完成`)
+  else if (journal.phase === 'rolled-back') {
+    check(true, '升级事务', `上次从 ${journal.oldVersion} 升到 ${journal.newVersion} 失败，已切回（${journal.rollback?.reason ?? journal.failure?.message ?? '原因未记'}）`, 'warn')
+  } else if (journal.phase === 'rollback-failed') {
+    check(false, '升级事务', `升级到 ${journal.newVersion} 失败且没能切回（${journal.rollback?.reason ?? '原因未记'}）：手工把 ${layout.current} 指向 ${path.join(layout.prefix, 'versions', journal.oldVersion)}，再 tokenworks restart`)
+  } else if (journal.failure?.classification === 'environment') {
+    check(true, '升级事务', `${journal.newVersion} 的文件完整，但在当前环境里起不来；已保留该版本，没有屏蔽`, 'warn')
+  } else {
+    check(true, '升级事务', `上次升级 ${journal.oldVersion} → ${journal.newVersion} 在 ${journal.phase} 阶段中断；tokenworks update 会先${SWITCHED_PHASES.has(journal.phase) ? '切回上一版' : '清掉临时目录再重来'}`, 'warn')
+  }
+  const blocked = (await readJson(layout.updateFile))?.blocked
+  if (Array.isArray(blocked) && blocked.length > 0) {
+    check(true, '屏蔽的版本', blocked.map(entry => `${entry?.version}（${entry?.reason}）`).join('；'), 'warn')
+  }
+  const migrations = await readMigrationJournal(layout)
+  const schema = journalSchemaVersion(migrations)
+  if (schema > DATA_SCHEMA_VERSION) {
+    check(false, '数据迁移', `数据在 schema ${schema}，本版本只认到 ${DATA_SCHEMA_VERSION}；升级到匹配的版本，或 tokenworks rollback 还原数据备份`)
+  } else if (migrations.failure !== null) {
+    check(false, '数据迁移', `上次迁移 ${migrations.failure.kind} 失败：${migrations.failure.message}；tokenworks start 会重试`)
+  } else {
+    check(true, '数据迁移', `schema ${schema}${schema < DATA_SCHEMA_VERSION ? `（tokenworks start 时迁到 ${DATA_SCHEMA_VERSION}）` : ''}`)
   }
 
   const python = path.join(layout.primaryRuntime ?? '', 'dependencies', 'python', 'bin', 'python3')

@@ -5,6 +5,7 @@ import { open, readFile, stat } from 'node:fs/promises'
 import { concreteHost, readConfig } from '../config.mjs'
 import { call } from '../host-client.mjs'
 import { readInstanceLock, withOperationLock } from '../lock.mjs'
+import { assertDataCompatible, runMigrations } from '../migrations.mjs'
 import { parseOptions, seconds } from '../options.mjs'
 import { resolve } from '../paths.mjs'
 import { ensurePrivateDir } from '../private-dir.mjs'
@@ -25,6 +26,8 @@ const orphansOn = (layout, port) => findOrphans(layout, [port])
 
 async function startUnlocked(layout, options) {
   await requireInstalled(layout)
+  // 数据比本版本新（更新的版本迁移过）就拒绝启动，不去改它。
+  await assertDataCompatible(layout)
   const config = await readConfig(layout)
   const port = Number(options.port ?? config.port)
   const host = String(options.host ?? config.host)
@@ -60,6 +63,8 @@ async function startUnlocked(layout, options) {
   if (options.safe) supervisorArgs.push('--safe')
   if (options.foreground) supervisorArgs.push('--foreground')
   if (options['remote-passphrase-file'] !== undefined) supervisorArgs.push('--remote-passphrase-file', String(options['remote-passphrase-file']))
+  // 数据迁移：每步有备份和 journal；失败就停在这里，不拉起 Host。
+  await runMigrations(layout, { log: out })
   const child = spawnSupervisor({ layout, args: supervisorArgs, foreground: options.foreground === true })
   if (options.foreground === true) {
     const [code] = await once(child, 'exit')

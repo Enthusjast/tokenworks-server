@@ -1,9 +1,9 @@
-// tokenworks 命令的模块（edition/runtime/cli）：参数、配置、状态文件、涂改、安装布局与 update 流程。
+// tokenworks 命令的模块（edition/runtime/cli）：参数、配置、状态文件、涂改、安装布局与 owner 口令。
+// 升级事务与数据迁移的测试在 runtime-transaction.test.mjs。
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createHash, generateKeyPairSync, sign } from 'node:crypto'
 import { spawnSync } from 'node:child_process'
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -14,7 +14,6 @@ import { identityFields, pidIdentity } from '../../edition/runtime/cli/lib/pid-i
 import { ensurePrivateDir } from '../../edition/runtime/cli/lib/private-dir.mjs'
 import { findLaunchURL, redact, tokenOf, withoutToken } from '../../edition/runtime/cli/lib/redact.mjs'
 import { clearState, readState, runningState, writeState } from '../../edition/runtime/cli/lib/state.mjs'
-import { update } from '../../edition/runtime/cli/lib/commands/update.mjs'
 import { writeOwnerPassphrase } from '../../edition/runtime/cli/lib/owner-passphrase.mjs'
 import { OwnerConfirmation } from '../../edition/plugins/tokenworks-remote/lib/owner-confirm.js'
 
@@ -174,110 +173,4 @@ test('the owner passphrase written by the command is the digest the remote plugi
     await assert.rejects(writeOwnerPassphrase(dataHome, 'another passphrase'), { code: 'confirm-already-configured' })
     confirmation.close()
   } finally { rmSync(root, { recursive: true, force: true }) }
-})
-
-// —— update：签名清单 → 下载核对 → 解包 → 原子切换 → 健康检查，失败切回 ——
-
-const BASE = 'https://tokenworks.ustc.edu.cn/runtime'
-const FILE = 'tokenworks-runtime-0.3.4-linux-x64.tar.zst'
-const PAYLOAD = Buffer.from('synthetic runtime tarball')
-const sha256 = bytes => createHash('sha256').update(bytes).digest('hex')
-
-function installation() {
-  const root = temp('tokenworks-runtime-update-')
-  const prefix = join(root, 'prefix')
-  const installed = join(prefix, 'versions', '0.3.3')
-  mkdirSync(join(installed, 'bin'), { recursive: true })
-  mkdirSync(join(installed, 'share'), { recursive: true })
-  writeFileSync(join(installed, 'bin', 'tokenworks.mjs'), '// installed\n')
-  writeFileSync(join(installed, 'share', 'build.json'), JSON.stringify({ schemaVersion: 1, version: '0.3.3' }))
-  const { publicKey, privateKey } = generateKeyPairSync('ed25519')
-  writeFileSync(join(installed, 'share', 'runtime-updates.json'), JSON.stringify({
-    schemaVersion: 1, baseURL: BASE, distribution: 'tokenworks-runtime', channel: 'stable',
-    publicKey: publicKey.export({ format: 'der', type: 'spki' }).subarray(-32).toString('base64'),
-  }))
-  symlinkSync(installed, join(prefix, 'current'), 'dir')
-  mkdirSync(join(prefix, 'versions', '0.2.9'), { recursive: true })
-  const manifest = {
-    schemaVersion: 1, distribution: 'tokenworks-runtime', channel: 'stable', target: 'runtime-linux-x64', version: '0.3.4',
-    publishedAt: '2026-12-18T00:00:00Z', expiresAt: '2027-03-18T00:00:00Z',
-    artifacts: [{ flavor: 'tarball', shell: 'runtime', fileName: FILE, bytes: PAYLOAD.length, sha256: sha256(PAYLOAD), url: `${BASE}/stable/0.3.4/${FILE}` }],
-  }
-  const body = Buffer.from(JSON.stringify(manifest))
-  const signature = key => Buffer.from(`${sign(null, body, key).toString('base64')}\n`)
-  const fetched = []
-  const fetchImpl = async (url, { artifact = PAYLOAD, key = privateKey } = {}) => {
-    fetched.push(String(url))
-    if (String(url).endsWith('.json')) return new Response(body, { status: 200 })
-    if (String(url).endsWith('.json.sig')) return new Response(signature(key), { status: 200 })
-    return new Response(artifact, { status: 200 })
-  }
-  const extract = async (archive, directory) => {
-    for (const folder of ['bin', 'lib/tokenworks', 'share']) mkdirSync(join(directory, folder), { recursive: true })
-    writeFileSync(join(directory, 'bin', 'tokenworks.mjs'), '// upgraded\n')
-    writeFileSync(join(directory, 'lib', 'tokenworks', 'cli.mjs'), '// upgraded lib\n')
-    writeFileSync(join(directory, 'share', 'build.json'), JSON.stringify({ schemaVersion: 1, version: '0.3.4' }))
-    const files = ['bin/tokenworks.mjs', 'lib/tokenworks/cli.mjs', 'share/build.json']
-      .map(path => ({ path, bytes: statSync(join(directory, path)).size, sha256: sha256(readFileSync(join(directory, path))) }))
-    writeFileSync(join(directory, 'share', 'manifest.json'), JSON.stringify({ schemaVersion: 1, version: '0.3.4', target: 'linux-x64', files }))
-    return true
-  }
-  const calls = []
-  const run = (entry, args) => { calls.push([entry, ...args]); return Promise.resolve(0) }
-  const env = { TOKENWORKS_PREFIX: prefix, XDG_DATA_HOME: join(root, 'data'), XDG_STATE_HOME: join(root, 'state'), XDG_CONFIG_HOME: join(root, 'config') }
-  const current = () => realpathSync(join(prefix, 'current'))
-  const versions = () => readdirSync(join(prefix, 'versions')).sort()
-  return { root, prefix, installed, privateKey, fetched, fetchImpl, extract, run, calls, env, current, versions }
-}
-
-async function withInstallation(options, body) {
-  const fixture = installation()
-  const saved = {}
-  for (const [key, value] of Object.entries(fixture.env)) { saved[key] = process.env[key]; process.env[key] = value }
-  try { return await body(fixture, options) } finally {
-    for (const [key, value] of Object.entries(saved)) { if (value === undefined) delete process.env[key]; else process.env[key] = value }
-    rmSync(fixture.root, { recursive: true, force: true })
-  }
-}
-
-test('a signed release is verified, unpacked, switched atomically and pruned to two versions', async () => {
-  await withInstallation({}, async fixture => {
-    const code = await update(['--yes'], { fetchImpl: fixture.fetchImpl, run: fixture.run, extract: fixture.extract })
-    assert.equal(code, 0)
-    assert.equal(fixture.current(), join(fixture.prefix, 'versions', '0.3.4'))
-    assert.deepEqual(fixture.versions(), ['0.3.3', '0.3.4'], '只保留当前版本和升级前的那一版')
-    assert.deepEqual(JSON.parse(readFileSync(join(fixture.env.XDG_STATE_HOME, 'tokenworks-runtime', 'update.json'), 'utf8')), { highestVersion: '0.3.4' })
-    assert.deepEqual(fixture.calls.map(([entry, ...args]) => [entry.replace(fixture.prefix, '<prefix>'), ...args]), [
-      ['<prefix>/versions/0.3.4/bin/tokenworks.mjs', 'restart'],
-      ['<prefix>/versions/0.3.4/bin/tokenworks.mjs', 'status'],
-      ['<prefix>/versions/0.3.4/bin/tokenworks.mjs', 'doctor'],
-    ])
-    assert.equal(fixture.fetched.includes(`${BASE}/stable/0.3.4/${FILE}`), true)
-  })
-})
-
-test('a new version that fails its health check is rolled back to the previous one', async () => {
-  await withInstallation({}, async fixture => {
-    const run = (entry, args) => { fixture.calls.push([entry, ...args]); return Promise.resolve(args[0] === 'status' ? 1 : 0) }
-    const code = await update(['--yes'], { fetchImpl: fixture.fetchImpl, run, extract: fixture.extract })
-    assert.equal(code, 1)
-    assert.equal(fixture.current(), fixture.installed)
-    assert.equal(fixture.calls.at(-1)[1], 'restart', '切回后要重启旧版本')
-  })
-})
-
-test('a tampered download and a manifest signed by another key never replace the installation', async () => {
-  await withInstallation({}, async fixture => {
-    const tampered = await update(['--yes'], { fetchImpl: (url, init) => fixture.fetchImpl(url, { ...init, artifact: Buffer.from('swapped') }), run: fixture.run, extract: fixture.extract })
-    assert.equal(tampered, 1)
-    assert.equal(fixture.current(), fixture.installed)
-    assert.deepEqual(fixture.versions(), ['0.2.9', '0.3.3'], '失败的升级不留临时目录')
-
-    const stranger = generateKeyPairSync('ed25519').privateKey
-    const forged = await update(['--yes'], { fetchImpl: (url, init) => fixture.fetchImpl(url, { ...init, key: stranger }), run: fixture.run, extract: fixture.extract })
-    assert.equal(forged, 1)
-    assert.equal(fixture.current(), fixture.installed)
-    assert.equal(fixture.fetched.filter(url => url.endsWith(FILE)).length, 1, '清单验不过签就不下载')
-    assert.deepEqual(fixture.calls, [])
-  })
 })
