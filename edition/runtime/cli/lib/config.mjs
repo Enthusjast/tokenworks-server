@@ -18,6 +18,25 @@ export const DEFAULT_CONFIG = Object.freeze({
   remotePassphraseFile: null,
   /** 开发用：允许在没有 TLS 的非回环地址上监听（§10.3）。默认关：明文监听会把凭据和对话暴露给网络上的人。 */
   allowInsecureHttp: false,
+  /** Runtime API（/runtime/v1）：默认只开本机 Unix 套接字；listen 非空才对外监听。 */
+  api: Object.freeze({
+    enabled: true,
+    /** null = 用布局里的 <stateHome>/api.sock。 */
+    socketPath: null,
+    /** null | { host, port }；port 为 0 表示让系统挑一个空闲端口。 */
+    listen: null,
+    /** null | { cert, key }；给了就走 https。 */
+    tls: null,
+    /** 空数组 = 只允许布局里的 <dataHome>/api-workspaces。 */
+    workspaceRoots: Object.freeze([]),
+    maxConcurrentRuns: 4,
+    maxRunSeconds: 3600,
+    maxInputBytes: 262144,
+    artifactMaxBytes: 67108864,
+    artifactScanMaxFiles: 20000,
+    rateLimit: Object.freeze({ perMinute: 120, burst: 30 }),
+    waitTimeoutMs: 20000,
+  }),
 })
 
 const fail = message => { throw Object.assign(new Error(message), { code: 'invalid-config' }) }
@@ -35,6 +54,41 @@ export function concreteHost(host) {
     throw Object.assign(new Error('host 必须是一个具体的 IP 地址（不接受通配符）'), { code: 'invalid-config' })
   }
   return host
+}
+
+const API_POSITIVE_INTEGERS = Object.freeze(['maxConcurrentRuns', 'maxRunSeconds', 'maxInputBytes', 'artifactMaxBytes', 'artifactScanMaxFiles', 'waitTimeoutMs'])
+
+/** 校验 api 段；返回一份新的对象（默认值是冻结的，不能把引用直接发出去）。 */
+function validateApi(raw) {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) fail('api 必须是一个 JSON 对象')
+  const unknown = Object.keys(raw).filter(key => !Object.hasOwn(DEFAULT_CONFIG.api, key))
+  if (unknown.length > 0) fail(`api 里有不认识的字段：${unknown.join('、')}`)
+  const api = { ...DEFAULT_CONFIG.api, ...raw }
+  if (typeof api.enabled !== 'boolean') fail('api.enabled 必须是布尔值')
+  if (api.socketPath !== null && (typeof api.socketPath !== 'string' || !path.isAbsolute(api.socketPath))) fail('api.socketPath 必须是绝对路径或 null')
+  if (api.listen !== null) {
+    if (typeof api.listen !== 'object' || Array.isArray(api.listen)) fail('api.listen 必须是 { host, port } 或 null')
+    concreteHost(api.listen.host)
+    if (!Number.isInteger(api.listen.port) || api.listen.port < 0 || api.listen.port > 65535) fail('api.listen.port 必须是 0–65535 的整数')
+    api.listen = { host: api.listen.host, port: api.listen.port }
+  }
+  if (api.tls !== null && (typeof api.tls !== 'object' || Array.isArray(api.tls)
+    || typeof api.tls.cert !== 'string' || typeof api.tls.key !== 'string')) fail('api.tls 必须是 { cert, key } 或 null')
+  if (!Array.isArray(api.workspaceRoots) || api.workspaceRoots.some(root => typeof root !== 'string' || !path.isAbsolute(root))) {
+    fail('api.workspaceRoots 必须是绝对路径数组')
+  }
+  for (const key of API_POSITIVE_INTEGERS) {
+    if (!Number.isInteger(api[key]) || api[key] <= 0) fail(`api.${key} 必须是正整数`)
+  }
+  if (api.rateLimit === null || typeof api.rateLimit !== 'object' || Array.isArray(api.rateLimit)) fail('api.rateLimit 必须是 { perMinute, burst }')
+  const unknownRate = Object.keys(api.rateLimit).filter(key => key !== 'perMinute' && key !== 'burst')
+  if (unknownRate.length > 0) fail(`api.rateLimit 里有不认识的字段：${unknownRate.join('、')}`)
+  for (const key of ['perMinute', 'burst']) {
+    if (!Number.isInteger(api.rateLimit[key]) || api.rateLimit[key] <= 0) fail(`api.rateLimit.${key} 必须是正整数`)
+  }
+  api.rateLimit = { perMinute: api.rateLimit.perMinute, burst: api.rateLimit.burst }
+  api.workspaceRoots = [...api.workspaceRoots]
+  return api
 }
 
 /** 校验一份配置（读文件、写文件前都过这一关）。 */
@@ -63,6 +117,8 @@ export function validateConfig(raw) {
     fail('remotePassphraseFile 必须是绝对路径或 null')
   }
   if (typeof config.allowInsecureHttp !== 'boolean') fail('allowInsecureHttp 必须是布尔值')
+  // api 段单独校验：默认值是冻结对象，这里换一份可用的新对象。
+  config.api = validateApi(raw.api === undefined ? {} : raw.api)
   return config
 }
 

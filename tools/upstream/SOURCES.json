@@ -7702,6 +7702,51 @@
       "description": "包内安装脚本：解包前检查目录结构，按包内清单逐文件核对，解包到 <前缀>/versions/<版本>、原子切换 current、在 ~/.local/bin 建启动器。"
     },
     {
+      "path": "edition/runtime/cli/lib/api/audit.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "Runtime API 的审计日志：追加写 JSONL、涂改凭据、限长与轮转。"
+    },
+    {
+      "path": "edition/runtime/cli/lib/api/bridge.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "Runtime API 到 Host 的桥接：进程令牌换连接凭据，连接失效时重开一次再试。"
+    },
+    {
+      "path": "edition/runtime/cli/lib/api/host-api.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "Runtime API 的装配：令牌、运行记录、执行循环、限流、审计与 HTTP 服务接到监督进程上。"
+    },
+    {
+      "path": "edition/runtime/cli/lib/api/normalize.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "把 Host 的会话事件归一成 Runtime API 的事件词汇表，涂改凭据并限长。"
+    },
+    {
+      "path": "edition/runtime/cli/lib/api/ratelimit.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "Runtime API 的令牌桶限流（按令牌计数）。"
+    },
+    {
+      "path": "edition/runtime/cli/lib/api/runner.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "执行 run：建会话、发输入、等空闲、归一事件、收集产物与用量，收尾写回运行记录。"
+    },
+    {
+      "path": "edition/runtime/cli/lib/api/runs.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "run 记录与事件的存储：0600 原子写、事件按序号追加、幂等键查询、重启后标记中断。"
+    },
+    {
+      "path": "edition/runtime/cli/lib/api/server.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "Runtime API 的 HTTP 服务（/runtime/v1）：Unix 套接字与可选的 TCP/TLS、令牌作用域、限流、SSE 事件流、产物下载与审批。"
+    },
+    {
+      "path": "edition/runtime/cli/lib/api/tokens.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "Runtime API 的作用域令牌：只存 sha256，口令只在创建时返回一次。"
+    },
+    {
       "path": "edition/runtime/cli/lib/archive.mjs",
       "source": "词元工坊本仓新增文件",
       "description": "安全解包：流式读 tar（可套 zstd），只写普通文件与目录，拒绝越界路径、链接、重复路径与超限的大小和文件数。"
@@ -7715,6 +7760,11 @@
       "path": "edition/runtime/cli/lib/commands/account.mjs",
       "source": "词元工坊本仓新增文件",
       "description": "login / logout / whoami：学校统一身份认证的粘贴回调。"
+    },
+    {
+      "path": "edition/runtime/cli/lib/commands/api.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "tokenworks api：API 状态与令牌的创建、列出、吊销。"
     },
     {
       "path": "edition/runtime/cli/lib/commands/approvals.mjs",
@@ -7997,9 +8047,19 @@
       "description": "按包内 share/manifest.json 核对整棵版本目录：大小、摘要、清单外文件与符号链接；安装脚本、update 与 doctor --verify 共用。"
     },
     {
+      "path": "edition/runtime/components.json",
+      "source": "词元工坊本仓新增文件",
+      "description": "按需组件的划分：浏览器、Office、媒体各自成包，登记路径与默认是否安装。"
+    },
+    {
       "path": "edition/runtime/runtime.patch.yml",
       "source": "词元工坊本仓新增文件",
       "description": "无头 Runtime 的覆盖层：把学校登录改成 web 后端加粘贴回调，并关闭插件 authoring（服务器安全基线）。"
+    },
+    {
+      "path": "edition/runtime/sdk/tokenworks-runtime.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "Runtime API 的无依赖客户端（Node 内置模块）：Unix 套接字或 http(s)、SSE 事件流、产物下载。"
     },
     {
       "path": "edition/shared/atomic-write.mjs",
@@ -8067,6 +8127,16 @@
       "description": "把 distribution.json 预设行的 persona 覆盖合并进从官方模式复制的 persona 行，用于按模式追加系统提示词；复制结果没有 persona 行时直接报错。"
     },
     {
+      "path": "tools/build/runtime-components.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "按需组件的清单解析与划分：核心包与组件包各拿各的路径，组件归档的命名与摘要。"
+    },
+    {
+      "path": "tools/build/runtime-sbom.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "发行包的 SBOM（CycloneDX、SPDX）、构建出处与第三方声明的生成。"
+    },
+    {
       "path": "tools/build/shared-files.mjs",
       "source": "词元工坊本仓新增文件",
       "description": "打包时把插件 lib 里转一手 edition/shared 的文件换成共享文件本身，并检查安装包里的插件自包含。"
@@ -8075,6 +8145,11 @@
       "path": "tools/build/vendored-patches.mjs",
       "source": "词元工坊本仓新增文件",
       "description": "随包第三方插件的构建期补丁：按文件名顺序应用 patches/ 里的 unified diff 和替换清单，改前改后按 SHA-256 锁定，写 runtime-patches.json 的记录；另有维护用的 workdir/export（审计 1215 第 4-2 节）。"
+    },
+    {
+      "path": "tools/build/verify-reproducible.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "比较两次构建的产物是否逐字节相同（可复现构建的核对）。"
     },
     {
       "path": "tools/probes/probe-runtime-cli.mjs",
@@ -8115,6 +8190,31 @@
       "path": "tools/test/install-script.test.mjs",
       "source": "词元工坊本仓新增文件",
       "description": "一键安装与包内安装脚本的测试：签名清单、摘要核对、过期与渠道、镜像公钥、清单外文件。"
+    },
+    {
+      "path": "tools/test/runtime-api-core.test.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "Runtime API 基础模块的测试：令牌、审计、限流、事件归一、运行记录。"
+    },
+    {
+      "path": "tools/test/runtime-api-runner.test.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "Runtime API 执行循环的测试：假桥接与假存储下的状态机、分页、产物、审批、并发与取消。"
+    },
+    {
+      "path": "tools/test/runtime-api-server.test.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "Runtime API HTTP 服务的测试：鉴权与作用域、限流、校验、幂等、SSE、产物、审批与装配。"
+    },
+    {
+      "path": "tools/test/runtime-api.test.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "Runtime API 的端到端接线测试：真实模块加脚本化的假 Host。"
+    },
+    {
+      "path": "tools/test/runtime-build.test.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "构建脚本的测试：确定性归档参数、权限归一、组件划分、SBOM 与出处、合成树上的打包。"
     },
     {
       "path": "tools/test/runtime-cli.test.mjs",
@@ -8180,6 +8280,11 @@
       "path": "tools/test/runtime-remote.test.mjs",
       "source": "词元工坊本仓新增文件",
       "description": "确认中心、审批与事件流的集成测试：按序号确认与取消、提权审批要口令、watch 增量输出。"
+    },
+    {
+      "path": "tools/test/runtime-sdk.test.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "Runtime API 客户端的测试：请求形状、错误映射、SSE 解析、产物下载与摘要校验。"
     },
     {
       "path": "tools/test/runtime-transaction.test.mjs",

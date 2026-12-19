@@ -8,6 +8,7 @@ import { randomUUID } from 'node:crypto'
 import { readFile, stat } from 'node:fs/promises'
 import path from 'node:path'
 import process from 'node:process'
+import { createRuntimeApi } from '../lib/api/host-api.mjs'
 import { readConfig, trustedCa } from '../lib/config.mjs'
 import { call, openSession, probeIndex } from '../lib/host-client.mjs'
 import { createLogWriter } from '../lib/log-file.mjs'
@@ -17,7 +18,7 @@ import { PROFILE_NAME, requiredFiles, resolve } from '../lib/paths.mjs'
 import { ensurePrivateDir } from '../lib/private-dir.mjs'
 import { RUN_MARKER, findByRunMarker, terminateTree } from '../lib/process-tree.mjs'
 import { runReadiness } from '../lib/readiness.mjs'
-import { findLaunchURL, redact } from '../lib/redact.mjs'
+import { findLaunchURL, redact, tokenOf } from '../lib/redact.mjs'
 import { clearState, runningState, writeState } from '../lib/state.mjs'
 
 /** 转发 SIGTERM 之后等 Host 自己退出；超过这个时间才强杀。DSH 首次 SIGTERM 优雅退出最长 5 秒。 */
@@ -188,6 +189,32 @@ const onLine = line => {
   void becomeReady(url)
 }
 
+/** Runtime API 的句柄：只有一份，Host 退出或就绪失败时都要先收掉。 */
+let apiHandle = null
+
+async function closeApi() {
+  const handle = apiHandle
+  apiHandle = null
+  if (handle === null) return
+  try { await handle.close() } catch (error) { await log(`关闭 Runtime API 失败：${error?.message ?? error}`) }
+}
+
+/** 就绪之后才起 API：它要拿启动行里的进程 token 连 Host。起不来只记日志，不能拦住 Host。 */
+async function startApi(ready) {
+  try {
+    apiHandle = await createRuntimeApi({
+      layout,
+      config,
+      host: { baseURL: ready.baseURL, token: tokenOf(ready.launchURL), ca },
+      log,
+    })
+    await log(`Runtime API 已启动（${apiHandle.server?.socketPath ?? '未监听'}）。`)
+  } catch (error) {
+    apiHandle = null
+    await log(`Runtime API 没有启动：${error?.message ?? error}`)
+  }
+}
+
 async function becomeReady(url) {
   const result = await runReadiness({ baseURL: localBase, launchURL: url.href, advertisedOrigin, ca, timeoutMs: READINESS_TIMEOUT_MS, signal: readiness.signal, log: line => log(line) })
   // 检查期间 Host 已经退出或正在停止：状态由退出流程收尾，这里不再写。
@@ -196,6 +223,8 @@ async function becomeReady(url) {
     await log(`就绪检查没有通过：${result.failures.join('；')}`)
     state = { ...state, phase: 'failed', launchURL: url.href, checks: result.checks, failedAt: new Date().toISOString() }
     await writeState(layout, state)
+    // Host 要被结束：先把接口收掉，别让还在跑的请求挂在半路。
+    await closeApi()
     // Host 起来了但不能用：结束它，状态文件留着失败原因。
     signalHost('SIGTERM')
     killTimer = setTimeout(() => { void log('Host 没有按时退出，强制结束。'); signalHost('SIGKILL') }, KILL_GRACE_MS)
@@ -206,6 +235,7 @@ async function becomeReady(url) {
   state = { ...state, phase: 'ready', readyAt: new Date().toISOString(), launchURL: url.href, checks: result.checks }
   await writeState(layout, state)
   await log('已就绪，状态文件已写。')
+  await startApi(state)
   void confirmConfiguration(state)
 }
 
@@ -277,6 +307,8 @@ child.on('exit', (code, signal) => {
   const exitCode = stopping ? 0 : (code === null ? 1 : code)
   const finish = async () => {
     await log(`Host 退出（code=${code ?? 'null'} signal=${signal ?? 'null'}）。`)
+    // Host 没了，接口再留着只会对着一个死掉的 Host 报错：先收掉。
+    await closeApi()
     const stubborn = await terminateTree({ root: child.pid, group: child.pid, pids: findByRunMarker(`${RUN_MARKER}=${runId}`), graceMs: stopping ? 3000 : 1000 }).catch(() => [])
     if (stubborn.length > 0) await log(`强制结束了 ${stubborn.length} 个残留进程：${stubborn.join('、')}`)
     await queue

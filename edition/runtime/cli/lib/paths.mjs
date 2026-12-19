@@ -59,6 +59,14 @@ export function resolve(env = process.env) {
     logFile: path.join(stateHome, 'runtime.log'),
     updateFile: path.join(stateHome, 'update.json'),
     profileDir: path.join(dataHome, 'profiles', PROFILE_NAME),
+    // Runtime API（/runtime/v1）：本地通道、令牌、run 记录与审计都在 stateHome（0700）下，
+    // 只有给 run 用的工作区落在 dataHome。
+    apiDir: path.join(stateHome, 'api'),
+    apiSocket: path.join(stateHome, 'api.sock'),
+    apiTokensFile: path.join(stateHome, 'api-tokens.json'),
+    apiRunsDir: path.join(stateHome, 'api', 'runs'),
+    apiAuditFile: path.join(stateHome, 'api', 'audit.jsonl'),
+    apiWorkspacesDir: path.join(dataHome, 'api-workspaces'),
   }
 }
 

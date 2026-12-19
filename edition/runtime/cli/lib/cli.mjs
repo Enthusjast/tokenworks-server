@@ -1,5 +1,6 @@
 // 命令分发、退出码与统一的错误输出（§6.1、§9.2、§9.3、§9.4）。
 import { login, logout, whoami } from './commands/account.mjs'
+import { api } from './commands/api.mjs'
 import { approvals } from './commands/approvals.mjs'
 import { component } from './commands/component.mjs'
 import { COMMAND_NAMES, completion } from './commands/completion.mjs'
@@ -27,7 +28,7 @@ const COMMANDS = {
   doctor, version, update, rollback, token,
   plugin, service,
   config: configCommand,
-  remote, approvals, watch, 'proxy-check': proxyCheck, component,
+  remote, approvals, api, watch, 'proxy-check': proxyCheck, component,
   'support-bundle': supportBundle,
   uninstall,
   completion,
@@ -60,6 +61,10 @@ const USAGE = `tokenworks — 词元工坊 Runtime（无头）
   config get [KEY] | set KEY VALUE | unset KEY | import <文件>
   remote init|status|pending|confirm <序号>|cancel <序号>|passphrase set|rotate
   approvals list|allow <id>|deny <id>
+  api status [--json]
+  api token create --name <名字> --scope <a,b> [--ttl <秒|1h|30m|7d>] [--workspace-root <目录>]… [--json]
+  api token list [--json]
+  api token revoke <id> [--json]
   watch [--json] [--since N] [--timeout 秒] [--once]
   proxy-check [--url <地址>] [--json]
   component list | install <id> | remove <id> | verify

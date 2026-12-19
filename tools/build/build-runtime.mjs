@@ -251,6 +251,8 @@ async function assemble(options) {
   writeFileSync(join(out, 'bin', 'tokenworks'), launcher())
   chmodSync(join(out, 'bin', 'tokenworks'), 0o755)
   chmodSync(join(out, 'install.sh'), 0o755)
+  // 无依赖的 Runtime API 客户端随包发出（share/sdk），调用方不依赖 CLI 的模块布局。
+  cpSync(join(root, 'edition/runtime/sdk'), join(out, 'share', 'sdk'), { recursive: true })
 
   cpSync(join(root, 'edition/runtime/runtime.patch.yml'), join(out, 'share', 'runtime.patch.yml'))
   // 更新源配置默认取仓库里的发行方配置；TOKENWORKS_RUNTIME_UPDATES_CONFIG 让分叉或演练换一份
