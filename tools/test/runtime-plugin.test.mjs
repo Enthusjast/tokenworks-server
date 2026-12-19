@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { READ_ONLY_PLUGIN_COMMANDS, ensurePnpmShim, findPnpm, plugin, pluginSubcommand } from '../../edition/runtime/cli/lib/commands/plugin.mjs'
 import { acquireOperationLock } from '../../edition/runtime/cli/lib/lock.mjs'
+import { setOutput } from '../../edition/runtime/cli/lib/output.mjs'
 import { resolve } from '../../edition/runtime/cli/lib/paths.mjs'
 
 const write = (file, content, mode) => {
@@ -57,16 +58,12 @@ function fakeChild(code = 0) {
   return child
 }
 
-/** 跑 plugin() 并收集 stdout/stderr。 */
+/** 跑 plugin() 并收集 stdout/stderr（经 setOutput 接走，不改全局的标准流）。 */
 async function runPlugin(args) {
   const lines = { out: [], err: [] }
-  const saved = { out: process.stdout.write, err: process.stderr.write }
-  process.stdout.write = chunk => { lines.out.push(String(chunk)); return true }
-  process.stderr.write = chunk => { lines.err.push(String(chunk)); return true }
-  try { return { code: await plugin(args), stdout: lines.out.join(''), stderr: lines.err.join('') } } finally {
-    process.stdout.write = saved.out
-    process.stderr.write = saved.err
-  }
+  const stream = key => ({ write: chunk => { lines[key].push(String(chunk)); return true } })
+  setOutput({ out: stream('out'), err: stream('err') })
+  try { return { code: await plugin(args), stdout: lines.out.join(''), stderr: lines.err.join('') } } finally { setOutput() }
 }
 
 test('the subcommand is the first non-option argument', () => {

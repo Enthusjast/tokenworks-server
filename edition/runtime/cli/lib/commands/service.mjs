@@ -1,11 +1,11 @@
-// service install|uninstall|status（§6.1、附录 C）：写 systemd user 单元，不替用户启用。
+// service install|uninstall|status（§6.1、附录 C、§7.4）：写 systemd user 单元，不替用户启用。
 import { spawnSync } from 'node:child_process'
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
+import { EXIT, failure } from '../errors.mjs'
+import { parseMachineOptions } from '../options.mjs'
+import { emitJson, err, out } from '../output.mjs'
 import { resolve } from '../paths.mjs'
-
-const out = line => process.stdout.write(`${line}\n`)
-const err = line => process.stderr.write(`${line}\n`)
 
 const unitPath = () => path.join(
   process.env.XDG_CONFIG_HOME && process.env.XDG_CONFIG_HOME.length > 0 ? path.resolve(process.env.XDG_CONFIG_HOME) : path.join(process.env.HOME ?? '', '.config'),
@@ -54,6 +54,15 @@ export function serviceActive() {
   return active.error === undefined && active.status === 0 && active.stdout.trim() === 'active'
 }
 
+/** 删掉单元文件并让 systemd 重新加载（uninstall 与卸载共用）；返回单元文件路径。 */
+export async function removeUnit() {
+  const file = unitPath()
+  await rm(file, { force: true })
+  const reload = systemctl('daemon-reload')
+  if (reload.error === undefined && reload.status !== 0) err(reload.stderr.trim())
+  return file
+}
+
 export async function service(args) {
   const [action] = args
   const layout = resolve()
@@ -67,23 +76,26 @@ export async function service(args) {
     else if (reload.status !== 0) err(reload.stderr.trim())
     out('启用：systemctl --user enable --now tokenworks.service')
     out('无人值守（退出登录后继续运行）：sudo loginctl enable-linger $USER')
-    return 0
+    return EXIT.ok
   }
   if (action === 'uninstall') {
-    await rm(file, { force: true })
-    const reload = systemctl('daemon-reload')
-    if (reload.error === undefined && reload.status !== 0) err(reload.stderr.trim())
+    await removeUnit()
     out(`已删除 ${file}`)
-    return 0
+    return EXIT.ok
   }
   if (action === 'status' || action === undefined) {
+    const options = parseMachineOptions(action === undefined ? args : args.slice(1))
     const installed = await readFile(file, 'utf8').then(() => true, () => false)
-    out(`单元文件：${installed ? file : '未安装'}`)
     const active = systemctl('is-active', 'tokenworks.service')
-    if (active.error !== undefined) out('没有找到 systemctl，无法查询运行状态。')
-    else out(`systemd：${active.stdout.trim() || active.stderr.trim()}`)
-    return 0
+    const state = active.error !== undefined ? null : active.stdout.trim() || active.stderr.trim() || 'unknown'
+    if (options.json === true) {
+      emitJson({ ok: true, unitFile: file, installed, active: serviceActive(), state })
+      return EXIT.ok
+    }
+    out(`单元文件：${installed ? file : '未安装'}`)
+    if (state === null) out('没有找到 systemctl，无法查询运行状态。')
+    else out(`systemd：${state}`)
+    return EXIT.ok
   }
-  err('用法：tokenworks service install|uninstall|status')
-  return 1
+  throw failure('usage', '用法：tokenworks service install|uninstall|status')
 }

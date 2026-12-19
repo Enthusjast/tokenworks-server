@@ -11,15 +11,17 @@ import { once } from 'node:events'
 import { createWriteStream, openSync } from 'node:fs'
 import { mkdir, readFile, readdir, rename, rm, stat, symlink, writeFile } from 'node:fs/promises'
 import path from 'node:path'
-import { createInterface } from 'node:readline'
 import { extractArchive } from '../archive.mjs'
 import { readConfig } from '../config.mjs'
 import { freeBytes } from '../disk.mjs'
+import { EXIT, failure } from '../errors.mjs'
 import { withOperationLock } from '../lock.mjs'
 import { restoreMigrations } from '../migrations.mjs'
-import { parseOptions } from '../options.mjs'
+import { parseMachineOptions } from '../options.mjs'
+import { emitJson, out } from '../output.mjs'
 import { resolve } from '../paths.mjs'
 import { ensurePrivateDir } from '../private-dir.mjs'
+import { confirm } from '../prompt.mjs'
 import { runningState } from '../state.mjs'
 import { softwareUpdateSource, verifiedSoftwareRelease } from '../software-update-protocol.mjs'
 import { SWITCHED_PHASES, TERMINAL_PHASES, readUpdateJournal, writeUpdateJournal } from '../update-journal.mjs'
@@ -27,9 +29,6 @@ import { verifyPackageTree } from '../verify-package.mjs'
 import { versions } from './doctor.mjs'
 import { serviceActive } from './service.mjs'
 
-const out = line => process.stdout.write(`${line}\n`)
-const err = line => process.stderr.write(`${line}\n`)
-const failure = (code, message) => Object.assign(new Error(message), { code })
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 const TARGET = 'runtime-linux-x64'
 const MANIFEST_NAME = `latest-${TARGET}.json`
@@ -75,20 +74,15 @@ async function blockVersion(layout, version, reason) {
   await writeUpdateState(layout, { ...state, blocked: [...state.blocked, { version, reason, at: new Date().toISOString() }] })
 }
 
-export function runCli(entry, args) {
+/** @param {{quiet?: boolean}} [options] quiet：子命令的话写到 stderr（JSON 模式下 stdout 只留文档） */
+export function runCli(entry, args, { quiet = false } = {}) {
   return new Promise(resolve => {
     // 持锁的 update 拉起的子命令不抢操作锁。
-    const child = spawn(process.execPath, [entry, ...args], { stdio: 'inherit', env: { ...process.env, TOKENWORKS_OPERATION_LOCK_HELD: '1' } })
+    const stdio = quiet ? ['inherit', process.stderr, 'inherit'] : 'inherit'
+    const child = spawn(process.execPath, [entry, ...args], { stdio, env: { ...process.env, TOKENWORKS_OPERATION_LOCK_HELD: '1' } })
     child.on('exit', code => resolve(typeof code === 'number' ? code : 1))
     child.on('error', () => resolve(1))
   })
-}
-
-async function confirm(question) {
-  const rl = createInterface({ input: process.stdin, output: process.stderr })
-  const answer = await new Promise(resolveQuestion => rl.question(question, resolveQuestion))
-  rl.close()
-  return /^y(es)?$/i.test(answer.trim())
 }
 
 /** 原子切换 current：先建临时符号链接，再改名覆盖。 */
@@ -202,9 +196,11 @@ export function startArgs(runtime) {
 
 /**
  * 让某个版本跑起来并确认它在跑。systemd 托管时由 systemd 重启，不和它抢。
+ * @param {(entry: string, args: string[], options?: {quiet?: boolean}) => Promise<number>} [run]
+ * @param {{quiet?: boolean}} [options]
  * @returns {Promise<{ok: boolean, reason?: string}>}
  */
-export async function bringUp(versionRoot, runtime, run = runCli) {
+export async function bringUp(versionRoot, runtime, run = runCli, { quiet = false } = {}) {
   const entry = path.join(versionRoot, 'bin', 'tokenworks.mjs')
   if (runtime.systemd === true && runtime.running === true) {
     const restarted = spawnSync('systemctl', ['--user', 'restart', 'tokenworks.service'], { encoding: 'utf8' })
@@ -212,16 +208,16 @@ export async function bringUp(versionRoot, runtime, run = runCli) {
     for (let attempt = 0; attempt < 50 && !serviceActive(); attempt++) await sleep(200)
     if (!serviceActive()) return { ok: false, reason: 'systemd 重启之后服务没有变成 active' }
   } else {
-    const code = await run(entry, [runtime.running === true ? 'restart' : 'start', ...startArgs(runtime)])
+    const code = await run(entry, [runtime.running === true ? 'restart' : 'start', ...startArgs(runtime)], { quiet })
     if (code !== 0) return { ok: false, reason: `${runtime.running === true ? 'restart' : 'start'} 退出码 ${code}` }
   }
-  const status = await run(entry, ['status'])
+  const status = await run(entry, ['status'], { quiet })
   if (status !== 0) return { ok: false, reason: `status 退出码 ${status}` }
   return { ok: true }
 }
 
 /** 上次升级中断在切换之后：current 指着没确认过的新版本，先切回上一版。 */
-async function recoverInterrupted(layout, journal, run) {
+async function recoverInterrupted(layout, journal, run, quiet) {
   const oldRoot = path.join(layout.prefix, 'versions', journal.oldVersion)
   const oldExists = await stat(oldRoot).then(() => true, () => false)
   if (!oldExists) {
@@ -234,12 +230,12 @@ async function recoverInterrupted(layout, journal, run) {
   if (path.resolve(layout.versionRoot ?? '') !== path.resolve(oldRoot)) await switchCurrent(layout.prefix, oldRoot)
   await restoreMigrations(layout).catch(() => {})
   const runtime = journal.runtime ?? { running: false }
-  const up = await bringUp(oldRoot, runtime, run)
+  const up = await bringUp(oldRoot, runtime, run, quiet)
   journal.phase = 'rolled-back'
   journal.rollback = { at: new Date().toISOString(), restoredVersion: journal.oldVersion, reason: '上次升级中断' }
   await writeUpdateJournal(layout, journal)
   if (!up.ok) return { ok: false, message: `上次升级到 ${journal.newVersion} 中断，已把 current 切回 ${journal.oldVersion}，但它没有起来：${up.reason}` }
-  if (runtime.running !== true) await run(path.join(oldRoot, 'bin', 'tokenworks.mjs'), ['stop'])
+  if (runtime.running !== true) await run(path.join(oldRoot, 'bin', 'tokenworks.mjs'), ['stop'], quiet)
   return { ok: true, message: `上次升级到 ${journal.newVersion} 中断，已切回 ${journal.oldVersion}。` }
 }
 
@@ -249,35 +245,37 @@ async function recoverInterrupted(layout, journal, run) {
  *   freeImpl?: (directory: string) => Promise<number>, onProgress?: (bytes: number, total: number) => void}} [injected] 测试用
  */
 export async function update(args, injected = {}) {
-  const options = parseOptions(args, { booleans: ['check', 'yes', 'allow-blocked'] })
+  const options = parseMachineOptions(args, { booleans: ['check', 'yes', 'allow-blocked'] })
   const layout = resolve()
-  if (layout.versionRoot === null) { err('没有找到安装目录。'); return 1 }
+  if (layout.versionRoot === null) throw failure('not-installed', '没有找到安装目录。')
   // --check 只读，不占操作锁；真升级从下载到健康检查都在锁里，期间别的 start/stop/restart 立刻失败。
   if (options.check === true) return updateUnlocked(layout, options, injected)
   return withOperationLock(layout, () => updateUnlocked(layout, options, injected), { command: `update ${args.join(' ')}`.trim() })
 }
 
 async function updateUnlocked(layout, options, { fetchImpl = fetch, run = runCli, freeImpl = freeBytes, onProgress } = {}) {
+  // 过程里的话只在人类模式打印；JSON 模式下 stdout 只放文档，拉起的子命令也把话写到 stderr。
+  const say = options.json === true ? () => {} : out
+  const quiet = { quiet: options.json === true }
   // 上次升级中断在半路：先把它收尾，再开始新的（只读检查不动任何东西）。
   // 环境问题留下的 journal 已经是定论（保留新版本、不屏蔽），不算中断。
   if (options.check !== true) {
     const interrupted = await readUpdateJournal(layout)
     if (interrupted !== null && !TERMINAL_PHASES.has(interrupted.phase) && interrupted.failure?.classification !== 'environment') {
       const recovered = SWITCHED_PHASES.has(interrupted.phase)
-        ? await recoverInterrupted(layout, interrupted, run)
+        ? await recoverInterrupted(layout, interrupted, run, quiet)
         : { ok: true, message: `上次升级 ${interrupted.oldVersion} → ${interrupted.newVersion} 在 ${interrupted.phase} 阶段中断，没有切换过版本；重新开始。` }
-      if (!recovered.ok) { err(recovered.message); return 1 }
-      out(recovered.message)
+      if (!recovered.ok) throw failure('update-interrupted', recovered.message)
+      say(recovered.message)
       layout = resolve() // 收尾可能切过 current
     }
     await cleanStaging(layout)
   }
 
   const publisher = await readJson(path.join(layout.versionRoot, 'share', 'runtime-updates.json'))
-  if (publisher === undefined) { err('安装里没有 share/runtime-updates.json。'); return 1 }
+  if (publisher === undefined) throw failure('not-installed', '安装里没有 share/runtime-updates.json。')
   if (typeof publisher.publicKey !== 'string' || publisher.publicKey.length === 0) {
-    err('更新源还没有配置公钥（share/runtime-updates.json 的 publicKey）；按 edition/runtime/README.md「更新源与发行」生成并填入。')
-    return 1
+    throw failure('invalid-source', '更新源还没有配置公钥（share/runtime-updates.json 的 publicKey）；按 edition/runtime/README.md「更新源与发行」生成并填入。')
   }
   const channel = typeof publisher.channel === 'string' ? publisher.channel : 'stable'
   const baseURL = String(publisher.baseURL).replace(/\/$/, '')
@@ -290,7 +288,7 @@ async function updateUnlocked(layout, options, { fetchImpl = fetch, run = runCli
       distribution: publisher.distribution,
       target: TARGET,
     })
-  } catch (error) { err(`更新源配置无效：${error?.message ?? error}`); return 1 }
+  } catch (error) { throw failure(error?.code ?? 'invalid-source', `更新源配置无效：${error?.message ?? error}`) }
 
   const installed = await versions(layout)
   const accepted = await readUpdateState(layout)
@@ -307,28 +305,35 @@ async function updateUnlocked(layout, options, { fetchImpl = fetch, run = runCli
       now: Date.now(),
     })
   } catch (error) {
-    err(`更新清单没有通过校验：${error?.message ?? error}${error?.code ? `（${error.code}）` : ''}`)
-    return 1
+    // 清单本身的问题（过期、签名、格式）保留协议里的错误码，入口按它给退出码 11 / 12。
+    throw failure(error?.code ?? 'invalid-manifest', `更新清单没有通过校验：${error?.message ?? error}`, { details: { code: error?.code ?? null } })
   }
-  if (release.format !== 'runtime-tarball') { err(`清单里的产物不是 Runtime 包（${release.format}）。`); return 1 }
-  if (!release.available) { out(`已是最新版本 ${installed.version}。`); return 0 }
-  out(`可升级：${installed.version} → ${release.version}`)
-  out(`  ${release.artifact.url}`)
-  out(`  ${release.artifact.bytes} 字节，SHA-256 ${release.artifact.sha256}`)
+  if (release.format !== 'runtime-tarball') throw failure('invalid-manifest', `清单里的产物不是 Runtime 包（${release.format}）。`)
   const blocked = accepted.blocked.find(entry => entry.version === release.version)
-  if (blocked !== undefined && options['allow-blocked'] !== true) {
-    err(`版本 ${release.version} 上次升级失败，已被屏蔽（${blocked.reason}）。等更新的版本，或加 --allow-blocked 再试一次。`)
-    return 1
+  const document = {
+    ok: true, available: release.available, current: installed.version, latest: release.version,
+    artifact: { url: release.artifact.url, bytes: release.artifact.bytes, sha256: release.artifact.sha256 },
+    blocked: blocked?.reason ?? null,
   }
-  if (options.check === true) return 0
-  if (options.yes !== true && !(await confirm('现在升级？[y/N] '))) { out('已取消。'); return 0 }
+  if (options.json === true) emitJson(document)
+  else if (!release.available) out(`已是最新版本 ${installed.version}。`)
+  else {
+    out(`可升级：${installed.version} → ${release.version}`)
+    out(`  ${release.artifact.url}`)
+    out(`  ${release.artifact.bytes} 字节，SHA-256 ${release.artifact.sha256}`)
+  }
+  if (!release.available) return EXIT.ok
+  if (options.check === true) return EXIT.updateAvailable
+  if (blocked !== undefined && options['allow-blocked'] !== true) {
+    throw failure('version-blocked', `版本 ${release.version} 上次升级失败，已被屏蔽（${blocked.reason}）。等更新的版本，或加 --allow-blocked 再试一次。`, { details: { version: release.version } })
+  }
+  if (!(await confirm('现在升级？[y/N] ', { yes: options.yes === true }))) { say('已取消。'); return EXIT.ok }
 
   const versionsRoot = path.join(layout.prefix, 'versions')
   const need = release.artifact.bytes * SPACE_FACTOR + SPACE_SLACK
   const free = await freeImpl(versionsRoot).catch(() => null)
   if (free !== null && free < need) {
-    err(`磁盘空间不够：升级到 ${release.version} 需要约 ${formatBytes(need)}，${versionsRoot} 只剩 ${formatBytes(free)}。`)
-    return 1
+    throw failure('environment', `磁盘空间不够：升级到 ${release.version} 需要约 ${formatBytes(need)}，${versionsRoot} 只剩 ${formatBytes(free)}。`, { details: { need, free } })
   }
 
   const runtime = await captureRuntime(layout)
@@ -365,35 +370,35 @@ async function updateUnlocked(layout, options, { fetchImpl = fetch, run = runCli
     attempting = 'manifest-verified'
     const verified = await verifyPackageTree(unpacked).catch(error => { throw failure('package-invalid', error?.message ?? String(error)) })
     await mark('manifest-verified')
-    out(`已按包内清单核对 ${verified.files} 个文件。`)
+    say(`已按包内清单核对 ${verified.files} 个文件。`)
     attempting = 'switched'
     await rm(target, { recursive: true, force: true })
     await rename(unpacked, target)
     await switchCurrent(layout.prefix, target)
     await mark('switched')
-    out(`已切换到 ${release.version}。`)
+    say(`已切换到 ${release.version}。`)
   } catch (error) {
     await rm(staging, { recursive: true, force: true }).catch(() => {})
     journal.phase = attempting
     journal.failure = { phase: attempting, code: error?.code ?? null, message: error?.message ?? String(error), at: new Date().toISOString() }
     await writeUpdateJournal(layout, journal)
     if (error?.code === 'package-invalid') await blockVersion(layout, release.version, journal.failure.message)
-    err(`升级失败：${journal.failure.message}${error?.code ? `（${error.code}）` : ''}`)
-    return 1
+    throw failure(error?.code ?? 'update-failed', `升级失败：${journal.failure.message}${error?.code ? `（${error.code}）` : ''}`, { details: { phase: attempting, code: error?.code ?? null } })
   }
   await rm(staging, { recursive: true, force: true }).catch(() => {})
 
   await mark('restarting')
-  const up = await bringUp(target, runtime, run)
+  const up = await bringUp(target, runtime, run, quiet)
   await mark('health-check')
   if (up.ok) {
     // 更新前是停着的：健康检查起过一遍，再停回去。
-    if (runtime.running !== true) await run(path.join(target, 'bin', 'tokenworks.mjs'), ['stop'])
+    if (runtime.running !== true) await run(path.join(target, 'bin', 'tokenworks.mjs'), ['stop'], quiet)
     await mark('committed')
     await writeUpdateState(layout, { highestVersion: release.version, blocked: accepted.blocked.filter(entry => entry.version !== release.version) })
     await pruneVersions(layout.prefix, [target, oldRoot])
-    out(`已升级到 ${release.version}。`)
-    return 0
+    if (options.json === true) emitJson({ ...document, phase: 'committed', restarted: runtime.running })
+    else out(`已升级到 ${release.version}。`)
+    return EXIT.ok
   }
 
   // 新版本没跑起来：先看包本身坏没坏，再让上一版在同样的环境里跑一次。
@@ -405,42 +410,48 @@ async function updateUnlocked(layout, options, { fetchImpl = fetch, run = runCli
     journal.phase = 'rollback-failed'
     journal.rollback = { at: new Date().toISOString(), restoredVersion: null, reason: '上一版的目录已经不在了' }
     await writeUpdateJournal(layout, journal)
-    err(`${reason}；上一版的目录 ${oldRoot} 已经不在了，没有切回，也没有清理。`)
-    return 1
+    throw failure('rollback-failed', `${reason}；上一版的目录 ${oldRoot} 已经不在了，没有切回，也没有清理。`, { details: { phase: 'rollback-failed' } })
   }
+  let verdict
+  let intact = true
+  let oldUp = { ok: false, reason: '没有试过' }
   try {
-    const intact = await verifyPackageTree(target).then(() => true, () => false)
+    intact = await verifyPackageTree(target).then(() => true, () => false)
     await switchCurrent(layout.prefix, oldRoot)
-    const oldUp = await bringUp(oldRoot, runtime, run)
+    oldUp = await bringUp(oldRoot, runtime, run, quiet)
     if (!intact || oldUp.ok) {
       // 包坏了，或者上一版在这个环境里跑得好好的：切回上一版。
+      verdict = 'package'
       journal.failure.classification = 'package'
       await restoreMigrations(layout).catch(() => {})
       journal.phase = 'rolled-back'
       journal.rollback = { at: new Date().toISOString(), restoredVersion: installed.version, reason }
       await writeUpdateJournal(layout, journal)
       await blockVersion(layout, release.version, reason)
-      if (oldUp.ok && runtime.running !== true) await run(path.join(oldRoot, 'bin', 'tokenworks.mjs'), ['stop'])
+      if (oldUp.ok && runtime.running !== true) await run(path.join(oldRoot, 'bin', 'tokenworks.mjs'), ['stop'], quiet)
       await rm(target, { recursive: true, force: true }).catch(() => {})
-      err(`${reason}。已切回 ${installed.version}${intact ? '' : '（新版本的包与清单不一致）'}，并屏蔽了 ${release.version}。`)
-      if (!oldUp.ok) err(`上一版也没有起来：${oldUp.reason}。`)
-      return 1
+    } else {
+      // 两版都起不来：保留新版本（文件是完整的），不屏蔽，交给用户修环境。
+      verdict = 'environment'
+      journal.failure.classification = 'environment'
+      await run(path.join(oldRoot, 'bin', 'tokenworks.mjs'), ['stop'], quiet)
+      await switchCurrent(layout.prefix, target)
+      await writeUpdateJournal(layout, journal)
     }
-    // 两版都起不来：保留新版本（文件是完整的），不屏蔽，交给用户修环境。
-    journal.failure.classification = 'environment'
-    await run(path.join(oldRoot, 'bin', 'tokenworks.mjs'), ['stop'])
-    await switchCurrent(layout.prefix, target)
-    await writeUpdateJournal(layout, journal)
-    err(`${reason}；上一版 ${installed.version} 在同样的环境里也起不来（${oldUp.reason}）。`)
-    err(`新版本的文件是完整的：已保留 ${release.version}，没有屏蔽它；修好环境后 tokenworks start。`)
-    return 1
   } catch (error) {
     journal.phase = 'rollback-failed'
     journal.rollback = { at: new Date().toISOString(), restoredVersion: null, reason: error?.message ?? String(error) }
     await writeUpdateJournal(layout, journal).catch(() => {})
-    err(`${reason}；回退时又出错：${error?.message ?? error}。没有再动任何东西，tokenworks doctor 看怎么恢复。`)
-    return 1
+    throw failure('rollback-failed', `${reason}；回退时又出错：${error?.message ?? error}。没有再动任何东西，tokenworks doctor 看怎么恢复。`, { details: { phase: 'rollback-failed' } })
   }
+  if (verdict === 'package') {
+    throw failure('health-check', `${reason}。已切回 ${installed.version}${intact ? '' : '（新版本的包与清单不一致）'}，并屏蔽了 ${release.version}。${oldUp.ok ? '' : `上一版也没有起来：${oldUp.reason}。`}`, {
+      details: { phase: 'rolled-back', classification: 'package', restoredVersion: installed.version, blocked: release.version },
+    })
+  }
+  throw failure('environment', `${reason}；上一版 ${installed.version} 在同样的环境里也起不来（${oldUp.reason}）。新版本的文件是完整的：已保留 ${release.version}，没有屏蔽它；修好环境后 tokenworks start。`, {
+    details: { phase: 'health-check', classification: 'environment', version: release.version },
+  })
 }
 
 async function fetchBuffer(fetchImpl, url, limit) {

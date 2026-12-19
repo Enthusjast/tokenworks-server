@@ -8,10 +8,9 @@ import { access, chmod, readFile, rename, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { withOperationLock } from '../lock.mjs'
 import { PROFILE_NAME, resolve } from '../paths.mjs'
+import { err } from '../output.mjs'
 import { ensurePrivateDir } from '../private-dir.mjs'
 import { requireInstalled } from '../session.mjs'
-
-const err = line => process.stderr.write(`${line}\n`)
 
 /** 只读的 pnpm / dsh plugin 子命令；其余一律拒绝。 */
 export const READ_ONLY_PLUGIN_COMMANDS = Object.freeze(['ls', 'list', 'why', 'outdated', 'audit', 'view', 'info', 'licenses', 'version-exemptions'])

@@ -42,7 +42,7 @@ jobs:
           node --test tools/test/runtime-cli.test.mjs tools/test/runtime-update.test.mjs tools/test/runtime-gating.test.mjs \
             tools/test/runtime-package.test.mjs tools/test/runtime-plugin.test.mjs tools/test/runtime-lock.test.mjs \
             tools/test/runtime-lifecycle.test.mjs tools/test/runtime-transaction.test.mjs \
-            tools/test/install-script.test.mjs tools/test/source-receipt.test.mjs
+            tools/test/runtime-diagnostics.test.mjs tools/test/install-script.test.mjs tools/test/source-receipt.test.mjs
 
       # 与构建同一个口径：审计的是导出的源码快照，不是带本机残留文件的工作区。
       - name: 来源回执、审计与登记

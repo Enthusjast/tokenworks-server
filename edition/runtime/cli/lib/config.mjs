@@ -35,7 +35,8 @@ export function concreteHost(host) {
   return host
 }
 
-function validate(raw) {
+/** 校验一份配置（读文件、写文件前都过这一关）。 */
+export function validateConfig(raw) {
   if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) fail('配置文件必须是一个 JSON 对象')
   const unknown = Object.keys(raw).filter(key => !Object.hasOwn(DEFAULT_CONFIG, key))
   if (unknown.length > 0) fail(`配置文件里有不认识的字段：${unknown.join('、')}`)
@@ -84,5 +85,5 @@ export async function readConfig(layout) {
   }
   let raw
   try { raw = JSON.parse(text) } catch { fail(`${layout.configFile} 不是合法的 JSON`) }
-  return validate(raw)
+  return validateConfig(raw)
 }

@@ -5,11 +5,12 @@
 // 作为容器 PID 1 时也是它：SIGTERM / SIGINT / SIGQUIT 都转发给 Host。
 import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { appendFile, readFile, stat } from 'node:fs/promises'
+import { readFile, stat } from 'node:fs/promises'
 import path from 'node:path'
 import process from 'node:process'
 import { readConfig, trustedCa } from '../lib/config.mjs'
 import { call, openSession, probeIndex } from '../lib/host-client.mjs'
+import { createLogWriter } from '../lib/log-file.mjs'
 import { acquireInstanceLock } from '../lib/lock.mjs'
 import { identityFields, pidIdentity } from '../lib/pid-identity.mjs'
 import { PROFILE_NAME, requiredFiles, resolve } from '../lib/paths.mjs'
@@ -48,7 +49,8 @@ async function fatal(message, code = 1) {
   process.stderr.write(`tokenworks: ${message}\n`)
   try {
     await ensurePrivateDir(layout.stateHome)
-    await appendFile(layout.logFile, `${new Date().toISOString()} 监督进程启动失败：${message}\n`)
+    const writer = await createLogWriter(layout.logFile)
+    await writer.append(`${new Date().toISOString()} 监督进程启动失败：${message}\n`)
   } catch { /* 日志写不进去就算了，stderr 已经说过。 */ }
   process.exit(code)
 }
@@ -86,9 +88,10 @@ const version = typeof build.version === 'string' ? build.version : '0.0.0'
 const dshVersion = typeof build.dshVersion === 'string' ? build.dshVersion : 'unknown'
 
 let queue = Promise.resolve()
+const writer = await createLogWriter(layout.logFile)
 const log = line => {
   const text = `${redact(line)}\n`
-  queue = queue.then(() => appendFile(layout.logFile, text)).catch(() => {})
+  queue = queue.then(() => writer.append(text)).catch(() => {})
   if (foreground) process.stdout.write(text)
   return queue
 }

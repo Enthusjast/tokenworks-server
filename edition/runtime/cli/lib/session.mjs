@@ -40,6 +40,24 @@ export async function hostSession(layout) {
   return { state, session }
 }
 
+/**
+ * 学校账号的状态（只取身份，不取令牌）；连不上 Host 或还没有就绪时返回 null。
+ * @returns {Promise<{state: string, profileId: string, userName: string|null, credentialReady: boolean}|null>}
+ */
+export async function accountStatus(layout) {
+  try {
+    const { session } = await hostSession(layout)
+    const id = await profileId(session)
+    const account = await call(session, 'oidcAccounts/status', { profileID: id })
+    return {
+      state: typeof account?.state === 'string' ? account.state : 'unknown',
+      profileId: account?.profileID ?? id,
+      userName: account?.userName ?? null,
+      credentialReady: account?.credentialReady === true,
+    }
+  } catch { return null }
+}
+
 /** 学校统一身份认证的 profile 编号：没指定就用配置里的第一个。 */
 export async function profileId(session, requested) {
   if (typeof requested === 'string' && requested.length > 0) return requested

@@ -43,6 +43,25 @@ export function parseOptions(args, { booleans = [], strings = [], shorts = {} } 
   return options
 }
 
+/**
+ * 机器使用的命令：除自己的选项外还认 `--json`（等价于 `--output json`）。
+ * @param {string[]} args
+ * @param {{booleans?: string[], strings?: string[], shorts?: Record<string, string>}} [spec]
+ * @returns {Record<string, unknown> & {positional: string[], json: boolean}}
+ */
+export function parseMachineOptions(args, spec = {}) {
+  const options = parseOptions(args, {
+    ...spec,
+    booleans: [...new Set([...(spec.booleans ?? []), 'json'])],
+    strings: [...new Set([...(spec.strings ?? []), 'output'])],
+  })
+  if (options.output !== undefined) {
+    if (options.output !== 'json') throw usageError('--output 只支持 json')
+    options.json = true
+  }
+  return options
+}
+
 /** 解析形如 `--timeout 30` 的秒数。 */
 export function seconds(value, fallback) {
   if (value === undefined) return fallback

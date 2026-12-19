@@ -8,6 +8,8 @@ import { chmodSync, cpSync, existsSync, linkSync, mkdirSync, mkdtempSync, readFi
 import { tmpdir } from 'node:os'
 import { join, relative, sep } from 'node:path'
 import { extractArchive } from '../../edition/runtime/cli/lib/archive.mjs'
+import { exitCodeOf } from '../../edition/runtime/cli/lib/errors.mjs'
+import { setOutput } from '../../edition/runtime/cli/lib/output.mjs'
 import { assertDataCompatible, readMigrationJournal, restoreMigrations, runMigrations } from '../../edition/runtime/cli/lib/migrations.mjs'
 import { ownerConfirmFile } from '../../edition/runtime/cli/lib/owner-passphrase.mjs'
 import { PROFILE_BUNDLES, resolve } from '../../edition/runtime/cli/lib/paths.mjs'
@@ -106,12 +108,15 @@ async function withInstallation(options, body) {
 /** 跑命令并收集 stdout/stderr。 */
 async function capture(body) {
   const lines = { out: [], err: [] }
-  const saved = { out: process.stdout.write, err: process.stderr.write }
-  process.stdout.write = chunk => { lines.out.push(String(chunk)); return true }
-  process.stderr.write = chunk => { lines.err.push(String(chunk)); return true }
-  try { return { code: await body(), stdout: lines.out.join(''), stderr: lines.err.join('') } } finally {
-    process.stdout.write = saved.out
-    process.stderr.write = saved.err
+  const stream = key => ({ write: chunk => { lines[key].push(String(chunk)); return true } })
+  setOutput({ out: stream('out'), err: stream('err') })
+  try {
+    return { code: await body(), stdout: lines.out.join(''), stderr: lines.err.join('') }
+  } catch (error) {
+    // 命令失败时抛带 code 的错误；这里按入口（cli.mjs）的方式呈现：一行说明，退出码按错误码映射。
+    return { code: exitCodeOf(error), error, stdout: lines.out.join(''), stderr: `${lines.err.join('')}tokenworks: ${error?.message ?? error}\n` }
+  } finally {
+    setOutput()
   }
 }
 
@@ -182,7 +187,7 @@ test('when neither version can run, the new one is kept, not blocked, and the jo
   await withInstallation({}, async fixture => {
     const run = (entry, args) => { fixture.calls.push([entry, ...args]); return Promise.resolve(args[0] === 'start' ? 1 : 0) }
     const result = await capture(() => update(['--yes'], { fetchImpl: fixture.fetchImpl, run, freeImpl: fixture.free }))
-    assert.equal(result.code, 1)
+    assert.equal(result.code, 13, '环境不满足：两版都起不来')
     assert.equal(fixture.current(), join(fixture.prefix, 'versions', '0.3.4'))
     assert.equal(existsSync(join(fixture.stateHome, 'update.json')), false, '没有屏蔽任何版本')
     const journal = await fixture.journal()
@@ -200,8 +205,8 @@ test('when neither version can run, the new one is kept, not blocked, and the jo
 test('each failure leaves the journal at the phase that failed, with only the old version installed', async () => {
   // 下载的内容和清单对不上：停在 downloaded。
   await withInstallation({}, async fixture => {
-    const code = await update(['--yes'], { fetchImpl: (url, init) => fixture.fetchImpl(url, { ...init, bytes: Buffer.from('swapped') }), run: fixture.run, freeImpl: fixture.free })
-    assert.equal(code, 1)
+    const result = await capture(() => update(['--yes'], { fetchImpl: (url, init) => fixture.fetchImpl(url, { ...init, bytes: Buffer.from('swapped') }), run: fixture.run, freeImpl: fixture.free }))
+    assert.equal(result.code, 1)
     const journal = await fixture.journal()
     assert.equal(journal.phase, 'downloaded')
     assert.equal(journal.failure.code, 'download-mismatch')
@@ -210,8 +215,8 @@ test('each failure leaves the journal at the phase that failed, with only the ol
   })
   // 压缩包不是 tar：停在 extracted（下载已经核对过）。
   await withInstallation({ artifact: { fileName: 'tokenworks-runtime-0.3.4-linux-x64.tar.zst', bytes: Buffer.from('this is not a tar archive at all, just some text that is long enough to fill a header block and more') } }, async fixture => {
-    const code = await update(['--yes'], { fetchImpl: fixture.fetchImpl, run: fixture.run, freeImpl: fixture.free })
-    assert.equal(code, 1)
+    const result = await capture(() => update(['--yes'], { fetchImpl: fixture.fetchImpl, run: fixture.run, freeImpl: fixture.free }))
+    assert.equal(result.code, 1)
     const journal = await fixture.journal()
     assert.equal(journal.phase, 'extracted')
     assert.match(journal.failure.code, /^archive-/)
@@ -219,8 +224,8 @@ test('each failure leaves the journal at the phase that failed, with only the ol
   })
   // 包与自己的清单不一致：停在 manifest-verified，版本进屏蔽表，current 没动过。
   await withInstallation({ tamper: tree => writeFileSync(join(tree, 'share', 'build.json'), '{"schemaVersion":1,"version":"9.9.9"}') }, async fixture => {
-    const code = await update(['--yes'], { fetchImpl: fixture.fetchImpl, run: fixture.run, freeImpl: fixture.free })
-    assert.equal(code, 1)
+    const result = await capture(() => update(['--yes'], { fetchImpl: fixture.fetchImpl, run: fixture.run, freeImpl: fixture.free }))
+    assert.equal(result.code, 1)
     const journal = await fixture.journal()
     assert.equal(journal.phase, 'manifest-verified')
     assert.equal(journal.failure.code, 'package-invalid')
@@ -234,8 +239,8 @@ test('each failure leaves the journal at the phase that failed, with only the ol
 test('a manifest signed by another key is refused before anything is downloaded', async () => {
   await withInstallation({}, async fixture => {
     const stranger = generateKeyPairSync('ed25519').privateKey
-    const code = await update(['--yes'], { fetchImpl: (url, init) => fixture.fetchImpl(url, { ...init, key: stranger }), run: fixture.run, freeImpl: fixture.free })
-    assert.equal(code, 1)
+    const result = await capture(() => update(['--yes'], { fetchImpl: (url, init) => fixture.fetchImpl(url, { ...init, key: stranger }), run: fixture.run, freeImpl: fixture.free }))
+    assert.equal(result.code, 12, '更新签名无效')
     assert.equal(fixture.current(), fixture.installed)
     assert.equal(fixture.fetched.some(url => url.endsWith(fixture.built.fileName)), false, '清单验不过签就不下载')
     assert.equal(existsSync(join(fixture.stateHome, 'update-journal.json')), false)
@@ -246,11 +251,11 @@ test('a manifest signed by another key is refused before anything is downloaded'
 test('a download larger than the manifest says is cut off, whether declared or streamed', async () => {
   // 服务器声明的长度就超过清单：连接一建立就拒绝。
   await withInstallation({}, async fixture => {
-    const code = await update(['--yes'], {
+    const result = await capture(() => update(['--yes'], {
       fetchImpl: (url, init) => fixture.fetchImpl(url, { ...init, headers: { 'content-length': String(fixture.built.bytes.length + 1) } }),
       run: fixture.run, freeImpl: fixture.free,
-    })
-    assert.equal(code, 1)
+    }))
+    assert.equal(result.code, 1)
     assert.equal((await fixture.journal()).failure.code, 'download-too-large')
     assert.deepEqual(fixture.versions(), ['0.2.9', '0.3.3'])
   })
@@ -265,8 +270,8 @@ test('a download larger than the manifest says is cut off, whether declared or s
         sent += 1024
       },
     })
-    const code = await update(['--yes'], { fetchImpl: (url, init) => fixture.fetchImpl(url, { ...init, stream }), run: fixture.run, freeImpl: fixture.free })
-    assert.equal(code, 1)
+    const result = await capture(() => update(['--yes'], { fetchImpl: (url, init) => fixture.fetchImpl(url, { ...init, stream }), run: fixture.run, freeImpl: fixture.free }))
+    assert.equal(result.code, 1)
     assert.equal((await fixture.journal()).failure.code, 'download-too-large')
     assert.equal(fixture.current(), fixture.installed)
     assert.deepEqual(fixture.versions(), ['0.2.9', '0.3.3'], '中止后不留临时目录')
@@ -275,8 +280,8 @@ test('a download larger than the manifest says is cut off, whether declared or s
 
 test('an update that would not fit on disk is refused before anything is downloaded', async () => {
   await withInstallation({}, async fixture => {
-    const code = await update(['--yes'], { fetchImpl: fixture.fetchImpl, run: fixture.run, freeImpl: async () => 1024 * 1024 })
-    assert.equal(code, 1)
+    const result = await capture(() => update(['--yes'], { fetchImpl: fixture.fetchImpl, run: fixture.run, freeImpl: async () => 1024 * 1024 }))
+    assert.equal(result.code, 13, '环境不满足')
     assert.equal(fixture.fetched.some(url => url.endsWith(fixture.built.fileName)), false)
     assert.equal(existsSync(join(fixture.stateHome, 'update-journal.json')), false)
     assert.deepEqual(fixture.versions(), ['0.2.9', '0.3.3'])
@@ -286,8 +291,8 @@ test('an update that would not fit on disk is refused before anything is downloa
 test('a blocked version is refused unless it is allowed explicitly, and a successful upgrade unblocks it', async () => {
   await withInstallation({}, async fixture => {
     write(join(fixture.stateHome, 'update.json'), JSON.stringify({ highestVersion: '0.3.3', blocked: [{ version: '0.3.4', reason: '上次起不来', at: '2026-12-20T00:00:00Z' }] }))
-    const refused = await update(['--yes'], { fetchImpl: fixture.fetchImpl, run: fixture.run, freeImpl: fixture.free })
-    assert.equal(refused, 1)
+    const refused = await capture(() => update(['--yes'], { fetchImpl: fixture.fetchImpl, run: fixture.run, freeImpl: fixture.free }))
+    assert.equal(refused.code, 3, '状态冲突：版本被屏蔽')
     assert.equal(fixture.fetched.some(url => url.endsWith(fixture.built.fileName)), false)
     assert.equal(fixture.current(), fixture.installed)
 
@@ -366,7 +371,7 @@ test('rollback needs another version to go back to', async () => {
   await withInstallation({}, async fixture => {
     rmSync(join(fixture.prefix, 'versions', '0.2.9'), { recursive: true, force: true })
     const result = await capture(() => rollback(['--yes']))
-    assert.equal(result.code, 1)
+    assert.equal(result.code, 2)
     assert.match(result.stderr, /没有可以回退的版本/)
     assert.equal(fixture.current(), fixture.installed)
   })

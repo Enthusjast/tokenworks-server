@@ -2,173 +2,18 @@
 // 外加就绪握手、TLS 与 IPv6 传输、systemd 单元。
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { spawn, spawnSync } from 'node:child_process'
+import { spawnSync } from 'node:child_process'
 import { createServer as createHttpServer } from 'node:http'
 import { createServer as createHttpsServer } from 'node:https'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DEFAULT_CONFIG, readConfig, trustedCa } from '../../edition/runtime/cli/lib/config.mjs'
 import { requestOnce } from '../../edition/runtime/cli/lib/host-client.mjs'
 import { lockFiles } from '../../edition/runtime/cli/lib/lock.mjs'
-import { resolve } from '../../edition/runtime/cli/lib/paths.mjs'
-import { identityFields, pidIdentity } from '../../edition/runtime/cli/lib/pid-identity.mjs'
 import { runReadiness } from '../../edition/runtime/cli/lib/readiness.mjs'
-import { writeState } from '../../edition/runtime/cli/lib/state.mjs'
 import { unit } from '../../edition/runtime/cli/lib/commands/service.mjs'
-import { stageCli } from '../build/build-runtime.mjs'
-
-const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
-const alive = pid => pidIdentity(pid) !== null
-
-const write = (file, content, mode) => {
-  mkdirSync(join(file, '..'), { recursive: true })
-  writeFileSync(file, content, mode === undefined ? {} : { mode })
-}
-
-/**
- * 假 Host 的请求处理：/connect 换 cookie、带 token 的首页、首页本身、/api 远程方法。
- * 自包含（只用全局对象），脚本里的假 Host 也用它。
- */
-function handle(request, response, mode) {
-  const url = new URL(request.url, 'http://localhost')
-  const cookie = name => ({ 'set-cookie': `${name}=session; Path=/; HttpOnly` })
-  if (url.pathname === '/connect') { response.writeHead(302, { ...cookie('host-authentication-token'), location: '/' }); response.end(); return }
-  if (url.pathname === '/' && url.searchParams.has('token')) { response.writeHead(303, { ...cookie('dsh-auth'), location: '/' }); response.end(); return }
-  if (url.pathname === '/') { response.writeHead(200, { 'content-type': 'text/html' }); response.end('<!doctype html><title>ok</title>'); return }
-  if (!url.pathname.startsWith('/api/')) { response.writeHead(404); response.end(); return }
-  let body = ''
-  request.on('data', chunk => { body += chunk })
-  request.on('end', () => {
-    const call = JSON.parse(body)
-    const reply = result => {
-      response.writeHead(200, { 'content-type': 'application/json' })
-      response.end(JSON.stringify({ type: 'server-response', rpcId: call.rpcId, result }))
-    }
-    const ok = value => reply({ ok: true, value })
-    const bad = message => reply({ ok: false, error: { code: 'fake', message } })
-    if (call.method === 'tokenworksUpdates/status') return ok({ active: mode !== 'no-configuration', awaitingConfirmation: false, consumersReady: true, busy: false, restartRequired: false })
-    if (mode === 'no-oidc' && call.method.startsWith('oidcAccounts/')) return bad('学校登录 backend 还没起来')
-    if (call.method === 'oidcAccounts/configuration') return ok({ profiles: [{ id: 'ustc' }] })
-    if (call.method === 'oidcAccounts/status') return ok({ profileID: 'ustc', state: 'disconnected' })
-    return bad(`unknown method ${call.method}`)
-  })
-}
-
-// 假 dsh：打印带 token 的启动行，起一个只实现协议骨架的 Web 服务。
-// Office / Chrome 的替身是两个子进程：一个留在 Host 的进程组里，一个自己 setsid 逃出去；Host 退出时都不带走它们。
-const FAKE_HOST = `const handle = ${handle.toString()}
-const { createServer } = require('node:http')
-const { spawn } = require('node:child_process')
-const { writeFileSync } = require('node:fs')
-const { join } = require('node:path')
-
-const args = process.argv.slice(2)
-const value = (name, fallback) => { const index = args.indexOf(name); return index >= 0 ? args[index + 1] : fallback }
-const host = value('--host', '127.0.0.1')
-const port = Number(value('--port', '3080'))
-const mode = process.env.FAKE_HOST_MODE || 'normal'
-const pidDir = process.env.FAKE_HOST_PID_DIR
-
-const inGroup = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' })
-const escaped = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore', detached: true })
-escaped.unref()
-if (pidDir) {
-  writeFileSync(join(pidDir, 'host.pid'), String(process.pid))
-  writeFileSync(join(pidDir, 'in-group.pid'), String(inGroup.pid))
-  writeFileSync(join(pidDir, 'escaped.pid'), String(escaped.pid))
-}
-if (mode === 'crash') { console.log('假 Host 立刻崩溃'); process.exit(7) }
-const server = createServer((request, response) => {
-  handle(request, response, mode)
-  if (mode === 'no-oidc' && request.url.startsWith('/api/oidcAccounts/')) setTimeout(() => process.exit(3), 300)
-})
-server.listen(port, host, () => {
-  console.log('Local: http://' + (host.includes(':') ? '[' + host + ']' : host) + ':' + port + '/?token=token-' + process.pid)
-})
-process.on('SIGTERM', () => { server.close(); process.exit(0) })
-`
-
-const APP_BOOT = `import { mkdirSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
-export function initProfile(directory, bundles) {
-  mkdirSync(directory, { recursive: true })
-  writeFileSync(join(directory, 'package.json'), JSON.stringify({ name: 'tokenworks', dsh: { profile: { bundles } } }, null, 2))
-}
-`
-
-/** 一份假安装：按打包的方式摆好的真 CLI（bin/、lib/tokenworks/）与真监督进程，假 dsh。 */
-function installation() {
-  const root = mkdtempSync(join(tmpdir(), 'tokenworks-lifecycle-'))
-  const prefix = join(root, 'prefix')
-  const version = join(prefix, 'versions', '0.3.3')
-  const pidDir = join(root, 'pids')
-  mkdirSync(pidDir, { recursive: true })
-  stageCli(version)
-  write(join(version, 'runtime', 'dsh', 'package.json'), '{"name":"dsh-runtime"}\n')
-  write(join(version, 'runtime', 'dsh', 'node_modules', '@deepseek-ai', 'dsh', 'package.json'), '{"name":"@deepseek-ai/dsh","version":"0.3.0-rc.3"}\n')
-  write(join(version, 'runtime', 'dsh', 'node_modules', '@deepseek-ai', 'dsh', 'lib', 'bin.js'), FAKE_HOST)
-  write(join(version, 'runtime', 'dsh', 'node_modules', '@deepseek-ai', 'dsh-app-boot', 'package.json'), '{"name":"@deepseek-ai/dsh-app-boot","type":"module","main":"index.js"}\n')
-  write(join(version, 'runtime', 'dsh', 'node_modules', '@deepseek-ai', 'dsh-app-boot', 'index.js'), APP_BOOT)
-  write(join(version, 'runtime', 'dsh', 'node_modules', '@ustc', 'tokenworks-desktop', 'distribution-policy.json'), '[]\n')
-  write(join(version, 'share', 'runtime.patch.yml'), '- id: runtime\n')
-  write(join(version, 'share', 'build.json'), '{"schemaVersion":1,"version":"0.3.3","dshVersion":"0.3.0-rc.3"}\n')
-  mkdirSync(join(version, 'runtime', 'node', 'bin'), { recursive: true })
-  symlinkSync(process.execPath, join(version, 'runtime', 'node', 'bin', 'node'))
-  symlinkSync(version, join(prefix, 'current'), 'dir')
-  const env = {
-    TOKENWORKS_PREFIX: prefix, XDG_DATA_HOME: join(root, 'data'), XDG_STATE_HOME: join(root, 'state'),
-    XDG_CONFIG_HOME: join(root, 'config'), FAKE_HOST_PID_DIR: pidDir,
-  }
-  const pid = name => Number(readFileSync(join(pidDir, `${name}.pid`), 'utf8'))
-  const kill = pid => { try { process.kill(pid, 'SIGKILL') } catch { /* 已经不在了。 */ } }
-  return {
-    root, prefix, version, pidDir, env, layout: resolve(env), entry: join(version, 'bin', 'tokenworks.mjs'), pid,
-    pids: () => ['host', 'in-group', 'escaped'].map(pid),
-    cleanup() {
-      for (const name of readdirSync(pidDir)) kill(Number(readFileSync(join(pidDir, name), 'utf8')))
-      for (const file of [resolve(env).stateFile, lockFiles(resolve(env)).instance]) {
-        try { kill(JSON.parse(readFileSync(file, 'utf8')).pid) } catch { /* 没有状态或锁。 */ }
-      }
-      rmSync(root, { recursive: true, force: true })
-    },
-  }
-}
-
-function cli(fixture, args, { mode = 'normal', timeout = 60_000 } = {}) {
-  const result = spawnSync(process.execPath, [fixture.entry, ...args], {
-    env: { ...process.env, ...fixture.env, FAKE_HOST_MODE: mode }, encoding: 'utf8', timeout,
-  })
-  return { status: result.status, stdout: result.stdout ?? '', stderr: result.stderr ?? '' }
-}
-
-function cliAsync(fixture, args, { mode = 'normal' } = {}) {
-  return new Promise(resolve => {
-    const child = spawn(process.execPath, [fixture.entry, ...args], { env: { ...process.env, ...fixture.env, FAKE_HOST_MODE: mode }, stdio: ['ignore', 'pipe', 'pipe'] })
-    let stdout = ''
-    let stderr = ''
-    child.stdout.on('data', chunk => { stdout += chunk })
-    child.stderr.on('data', chunk => { stderr += chunk })
-    child.on('exit', code => resolve({ status: code, stdout, stderr }))
-  })
-}
-
-function freePort() {
-  return new Promise((resolve, reject) => {
-    const server = createHttpServer()
-    server.once('error', reject)
-    server.listen({ port: 0, host: '127.0.0.1', exclusive: true }, () => {
-      const { port } = server.address()
-      server.close(() => resolve(port))
-    })
-  })
-}
-
-async function waitGone(pids, timeoutMs = 10_000) {
-  const deadline = Date.now() + timeoutMs
-  while (pids.some(alive) && Date.now() < deadline) await sleep(50)
-  return pids.filter(alive)
-}
+import { alive, cli, cliAsync, freePort, handle, installation, waitGone } from './fixtures/runtime-installation.mjs'
 
 test('start reaches ready, a second start is refused, and stop leaves no process behind', async () => {
   const fixture = installation()
@@ -181,13 +26,16 @@ test('start reaches ready, a second start is refused, and stop leaves no process
     const status = cli(fixture, ['status', '--json'])
     assert.equal(status.status, 0, status.stderr)
     const info = JSON.parse(status.stdout)
+    assert.equal(info.ok, true)
     assert.equal(info.running, true)
     assert.equal(info.instanceId, 'default')
     assert.equal(info.phase, 'ready')
     assert.deepEqual(info.checks, { http: true, rpc: true, oidc: true, configuration: true })
     assert.equal(info.hostPid, fixture.pid('host'))
     assert.equal(info.baseURL, `http://127.0.0.1:${port}/`)
-    assert.equal(info.account, '未登录')
+    // 账号是对象；JSON 里不放人类文本。
+    assert.deepEqual(info.account, { state: 'disconnected', profileId: 'ustc', userName: null, credentialReady: false })
+    assert.equal(status.stdout.includes('launchURL'), false)
 
     // 实例锁在监督进程手里；操作锁已经放掉。
     const files = lockFiles(fixture.layout)
@@ -215,6 +63,7 @@ test('start reaches ready, a second start is refused, and stop leaves no process
     assert.equal(existsSync(fixture.layout.stateFile), false)
     assert.equal(existsSync(files.instance), false)
     assert.equal(cli(fixture, ['status']).status, 2)
+    assert.equal(JSON.parse(cli(fixture, ['status', '--json']).stdout).running, false)
   } finally { fixture.cleanup() }
 })
 
@@ -297,7 +146,7 @@ test('a killed supervisor leaves orphans that start refuses, doctor reports and 
 
     assert.equal(cli(fixture, ['status']).status, 2)
     const again = cli(fixture, ['start', '--port', String(port)])
-    assert.equal(again.status, 1)
+    assert.equal(again.status, 13, '环境不满足')
     assert.match(again.stderr, /孤儿 Runtime/)
     assert.match(cli(fixture, ['doctor']).stdout, /孤儿 Runtime/)
 
@@ -315,6 +164,8 @@ test('a state file whose pid now belongs to another process is not running, and 
   const fixture = installation()
   try {
     const port = await freePort()
+    const { identityFields, pidIdentity } = await import('../../edition/runtime/cli/lib/pid-identity.mjs')
+    const { writeState } = await import('../../edition/runtime/cli/lib/state.mjs')
     await writeState(fixture.layout, {
       ...identityFields(pidIdentity(process.pid)), pidStartTime: '1',
       hostPid: process.pid, baseURL: `http://127.0.0.1:${port}/`, launchURL: `http://127.0.0.1:${port}/?token=stale`,
@@ -340,11 +191,11 @@ test('start migrates the data once, and refuses data that a newer version migrat
     const journalFile = join(fixture.layout.stateHome, 'migrations.json')
     assert.deepEqual(JSON.parse(readFileSync(journalFile, 'utf8')).versions, { config: 2, profile: 2, remote: 2, credentials: 2 })
 
-    // 比本版本新的数据（schema 3）：不迁、不改、不拉起 Host。
+    // 比本版本新的数据（schema 3）：不迁、不改、不拉起 Host；状态冲突，退出码 3。
     const newer = `${JSON.stringify({ schemaVersion: 1, versions: { config: 3, profile: 2, remote: 2, credentials: 2 }, steps: [], failure: null })}\n`
     writeFileSync(journalFile, newer)
     const refused = cli(fixture, ['start', '--port', String(port)])
-    assert.equal(refused.status, 1)
+    assert.equal(refused.status, 3)
     assert.match(refused.stderr, /数据已经迁移到 schema 3/)
     assert.equal(readFileSync(journalFile, 'utf8'), newer)
     assert.equal(existsSync(lockFiles(fixture.layout).instance), false)
@@ -506,9 +357,10 @@ test('the certificate the CLI trusts is the file the config names', async () => 
     assert.equal(await trustedCa({ ...DEFAULT_CONFIG, tls: { cert, key: 'key.pem', ca } }), 'CA')
     await assert.rejects(trustedCa({ ...DEFAULT_CONFIG, tls: { cert: join(fixture.root, 'missing.pem'), key: 'key.pem' } }), error => error.code === 'invalid-config')
 
-    write(layout.configFile, JSON.stringify({ tls: { cert, key: 'key.pem', ca: 5 } }))
+    mkdirSync(join(layout.configFile, '..'), { recursive: true })
+    writeFileSync(layout.configFile, JSON.stringify({ tls: { cert, key: 'key.pem', ca: 5 } }))
     await assert.rejects(readConfig(layout), error => error.code === 'invalid-config')
-    write(layout.configFile, JSON.stringify({ tls: { cert, key: 'key.pem', ca } }))
+    writeFileSync(layout.configFile, JSON.stringify({ tls: { cert, key: 'key.pem', ca } }))
     assert.equal((await readConfig(layout)).tls.ca, ca)
   } finally { fixture.cleanup() }
 })

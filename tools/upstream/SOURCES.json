@@ -7697,7 +7697,7 @@
     {
       "path": "edition/runtime/cli/lib/cli.mjs",
       "source": "词元工坊本仓新增文件",
-      "description": "命令分发与退出码。"
+      "description": "命令分发、统一退出码与错误输出、输入策略（--json、--yes、--no-input、--passphrase-stdin）。"
     },
     {
       "path": "edition/runtime/cli/lib/commands/account.mjs",
@@ -7705,19 +7705,29 @@
       "description": "login / logout / whoami：学校统一身份认证的粘贴回调。"
     },
     {
+      "path": "edition/runtime/cli/lib/commands/completion.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "completion bash|zsh|fish：打印补全脚本；命令表与入口互相核对。"
+    },
+    {
       "path": "edition/runtime/cli/lib/commands/config.mjs",
       "source": "词元工坊本仓新增文件",
-      "description": "config import <文件>：没有原生文件选择框时离线导入签名配置。"
+      "description": "config get / set / unset / import：读写前整份校验；import 离线导入签名配置。"
     },
     {
       "path": "edition/runtime/cli/lib/commands/doctor.mjs",
       "source": "词元工坊本仓新增文件",
-      "description": "doctor / version：环境自检、版本；--verify 按包内清单逐文件核对安装目录。"
+      "description": "doctor / version：按安装、运行、网络、身份、更新五组自检，每项带稳定的 id；--verify 按包内清单逐文件核对安装目录；--json 输出结构化结果。"
+    },
+    {
+      "path": "edition/runtime/cli/lib/commands/health.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "health：对运行中的 Host 做一遍就绪探测（连接、健康 RPC、Web 首页、学校登录 backend）与账号状态。"
     },
     {
       "path": "edition/runtime/cli/lib/commands/lifecycle.mjs",
       "source": "词元工坊本仓新增文件",
-      "description": "start / stop / restart / status / url / logs。"
+      "description": "start / stop / restart / status / url / logs：操作锁、就绪握手、孤儿清理，机器使用时可输出 JSON。"
     },
     {
       "path": "edition/runtime/cli/lib/commands/plugin.mjs",
@@ -7727,7 +7737,7 @@
     {
       "path": "edition/runtime/cli/lib/commands/remote.mjs",
       "source": "词元工坊本仓新增文件",
-      "description": "remote：手机远程的私钥包装口令，owner 口令确认的列出、确认、取消与换口令。"
+      "description": "remote：手机远程的私钥包装口令，owner 口令确认的列出、确认、取消与换口令；status 与 pending 可输出 JSON。"
     },
     {
       "path": "edition/runtime/cli/lib/commands/rollback.mjs",
@@ -7737,7 +7747,22 @@
     {
       "path": "edition/runtime/cli/lib/commands/service.mjs",
       "source": "词元工坊本仓新增文件",
-      "description": "service install|uninstall|status：写 systemd user 单元，不替用户启用。"
+      "description": "service install|uninstall|status：写 systemd user 单元，不替用户启用；status 可输出 JSON。"
+    },
+    {
+      "path": "edition/runtime/cli/lib/commands/support.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "support-bundle：把诊断材料打成 tar.gz（doctor、status、health、版本、脱敏的配置与日志、journal、系统信息），不含启动 token。"
+    },
+    {
+      "path": "edition/runtime/cli/lib/commands/token.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "token rotate：重启 Host 以轮换进程 token，旧启动地址失效。"
+    },
+    {
+      "path": "edition/runtime/cli/lib/commands/uninstall.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "uninstall：停掉实例，删 systemd 单元与安装前缀；--purge 才连数据、状态与配置一起删。"
     },
     {
       "path": "edition/runtime/cli/lib/commands/update.mjs",
@@ -7755,6 +7780,11 @@
       "description": "磁盘剩余空间：升级下载前的预检用。"
     },
     {
+      "path": "edition/runtime/cli/lib/errors.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "退出码表与统一的错误文档：命令抛带 code 的错误，入口按表映射退出码并在 --json 时输出同一种格式。"
+    },
+    {
       "path": "edition/runtime/cli/lib/host-client.mjs",
       "source": "词元工坊本仓新增文件",
       "description": "命令调 Host 远程方法的协议：/connect 换签名 cookie，POST /api/<namespace>/<method>。"
@@ -7763,6 +7793,11 @@
       "path": "edition/runtime/cli/lib/lock.mjs",
       "source": "词元工坊本仓新增文件",
       "description": "实例锁与操作锁：O_EXCL 锁文件记持有者进程身份，死锁按身份校验清理；会改状态的命令共用操作锁。"
+    },
+    {
+      "path": "edition/runtime/cli/lib/log-file.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "运行日志的追加与轮转：超过上限改名为 .1、.1 变 .2，只留几份。"
     },
     {
       "path": "edition/runtime/cli/lib/migrations.mjs",
@@ -7792,7 +7827,12 @@
     {
       "path": "edition/runtime/cli/lib/options.mjs",
       "source": "词元工坊本仓新增文件",
-      "description": "命令行参数解析；plugin 子命令原样转发。"
+      "description": "命令行参数解析；机器使用的命令认 --json（等价于 --output json）；plugin 子命令原样转发。"
+    },
+    {
+      "path": "edition/runtime/cli/lib/output.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "命令的输出：人类文本与 JSON 文档各走各的。"
     },
     {
       "path": "edition/runtime/cli/lib/owner-passphrase.mjs",
@@ -7832,7 +7872,7 @@
     {
       "path": "edition/runtime/cli/lib/prompt.mjs",
       "source": "词元工坊本仓新增文件",
-      "description": "不回显地读一行（口令、粘贴的回调 URL）。"
+      "description": "口令、粘贴的回调 URL 与确认的读取：--no-input 不提问，--passphrase-stdin 从标准输入读，提示一律写 stderr。"
     },
     {
       "path": "edition/runtime/cli/lib/readiness.mjs",
@@ -7980,6 +8020,11 @@
       "description": "把一个 Runtime 版本写进 tokenworks-updates：跳转表、.sha256、签名清单，写前按客户端自己的校验核对。"
     },
     {
+      "path": "tools/test/fixtures/runtime-installation.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "集成测试共用的假安装：按打包方式摆好的真 CLI 与真监督进程，加一个只实现协议骨架的假 Host。"
+    },
+    {
       "path": "tools/test/install-script.test.mjs",
       "source": "词元工坊本仓新增文件",
       "description": "一键安装与包内安装脚本的测试：签名清单、摘要核对、过期与渠道、镜像公钥、清单外文件。"
@@ -7988,6 +8033,11 @@
       "path": "tools/test/runtime-cli.test.mjs",
       "source": "词元工坊本仓新增文件",
       "description": "tokenworks 命令模块的单测：参数、配置、状态文件、涂改、布局与 owner 口令摘要。"
+    },
+    {
+      "path": "tools/test/runtime-diagnostics.test.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "CLI 与诊断的测试：退出码表、统一错误文档、--json 契约、health、doctor --json、token rotate、config、completion、日志轮转、support-bundle、uninstall 与非交互输入。"
     },
     {
       "path": "tools/test/runtime-gating.test.mjs",
