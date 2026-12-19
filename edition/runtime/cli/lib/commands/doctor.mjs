@@ -16,6 +16,7 @@ import { findOrphans, orphanPorts } from '../process-tree.mjs'
 import { portFree } from '../process.mjs'
 import { tokenOf } from '../redact.mjs'
 import { accountStatus } from '../session.mjs'
+import { runProxyChecks } from './proxy.mjs'
 import { readState, runningState } from '../state.mjs'
 import { SWITCHED_PHASES, readUpdateJournal } from '../update-journal.mjs'
 import { verifyPackageTree } from '../verify-package.mjs'
@@ -156,6 +157,19 @@ export async function doctor(args) {
   } else if (ready) {
     const reachable = await probeIndex({ baseURL: current.baseURL, token: tokenOf(current.launchURL), ca: typeof ca === 'string' ? ca : undefined })
     check('network', 'http', 'Web 首页', reachable, reachable ? `${current.baseURL} 可达` : `${current.baseURL} 带 token 取不到首页`)
+    // 配了对外地址（自备反代）就顺手跑一遍反代检查：Host 头、Origin、WebSocket、Cookie、TLS、学校登录回调地址。
+    if (config.publicUrl !== null && typeof current.launchURL === 'string') {
+      const items = await runProxyChecks({
+        layout, config, state: current, target: new URL(config.publicUrl), ca: typeof ca === 'string' ? ca : undefined,
+        token: tokenOf(current.launchURL),
+      }).catch(error => [{ label: '反向代理', ok: false, level: 'fail', detail: error?.message ?? String(error) }])
+      const failed = items.filter(item => !item.ok)
+      const warned = items.filter(item => item.ok && item.level === 'warn')
+      check('network', 'proxy', '反向代理', failed.length === 0,
+        failed.length > 0 ? failed.map(item => `${item.label}：${item.detail}`).join('；')
+          : warned.length > 0 ? `${warned.map(item => item.label).join('、')}有提示；tokenworks proxy-check 看详情` : `${config.publicUrl} 各项通过`,
+        failed.length > 0 ? 'fail' : warned.length > 0 ? 'warn' : 'ok')
+    }
   }
 
   // 身份：学校账号与手机远程口令文件。

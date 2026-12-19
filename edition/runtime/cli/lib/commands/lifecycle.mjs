@@ -37,7 +37,14 @@ async function startUnlocked(layout, options) {
   // 监督进程正在启动（拿着实例锁）时不能再起一个。
   const holder = await readInstanceLock(layout)
   if (holder !== null) throw failure('locked', `另一个监督进程正在启动这个实例（PID ${holder.pid}）。`)
-  if (!isLoopback(host)) err(`警告：监听地址是 ${host}，不是本机回环地址；Runtime 默认只对本机开放（§8.1）。`)
+  // 非回环监听没有 TLS：登录凭据、Cookie 和对话都走明文。除非明确进入开发模式，否则不启动（§10.3）。
+  const insecureAllowed = config.allowInsecureHttp === true || options['allow-insecure-http'] === true
+  if (!isLoopback(host) && config.tls === null && !insecureAllowed) {
+    throw failure('insecure-listener', `监听地址 ${host} 不是本机回环地址，又没有配置 TLS：明文监听会把登录凭据和对话暴露给网络上的人。给 Host 配 TLS（config set tls '<{"cert":…,"key":…}>'）并设好 publicUrl，或只监听 127.0.0.1 用 SSH 隧道/反向代理访问。开发时明确接受风险：tokenworks start --allow-insecure-http。`, {
+      details: { host, port, tls: false },
+    })
+  }
+  if (!isLoopback(host)) err(`注意：监听地址是 ${host}，不是本机回环地址${config.tls === null ? '（开发模式，明文）' : ''}。`)
   const orphans = orphansOn(layout, port)
   if (orphans.length > 0) {
     throw failure('orphan-runtime', `端口 ${port} 被本实例的孤儿 Runtime 占用（PID ${orphans.map(identity => identity.pid).join('、')}）；tokenworks stop 会清理它。`)
@@ -52,6 +59,7 @@ async function startUnlocked(layout, options) {
 
   const supervisorArgs = ['--port', String(port), '--host', host]
   if (options.safe) supervisorArgs.push('--safe')
+  if (options['allow-insecure-http']) supervisorArgs.push('--allow-insecure-http')
   if (options.foreground) supervisorArgs.push('--foreground')
   if (options['remote-passphrase-file'] !== undefined) supervisorArgs.push('--remote-passphrase-file', String(options['remote-passphrase-file']))
   const child = spawnSupervisor({ layout, args: supervisorArgs, foreground: options.foreground === true })
@@ -120,7 +128,7 @@ async function stopUnlocked(layout, options) {
 
 /** 退出码：0 成功；1 失败；3 已运行或另一个操作正在进行；13 环境不满足（端口、孤儿进程）。 */
 export async function start(args) {
-  const options = parseMachineOptions(args, { booleans: ['foreground', 'safe'], strings: ['port', 'host', 'remote-passphrase-file'] })
+  const options = parseMachineOptions(args, { booleans: ['foreground', 'safe', 'allow-insecure-http'], strings: ['port', 'host', 'remote-passphrase-file'] })
   const layout = resolve()
   return withOperationLock(layout, () => startUnlocked(layout, options), { command: `start ${args.join(' ')}`.trim() })
 }
@@ -145,7 +153,7 @@ export async function restart(args) {
   return withOperationLock(layout, async () => {
     const stopped = await stopUnlocked(layout, parseOptions(stopArgs, { strings: ['timeout'] }))
     if (stopped !== EXIT.ok) return stopped
-    return startUnlocked(layout, parseMachineOptions(startArgs, { booleans: ['foreground', 'safe'], strings: ['port', 'host', 'remote-passphrase-file'] }))
+    return startUnlocked(layout, parseMachineOptions(startArgs, { booleans: ['foreground', 'safe', 'allow-insecure-http'], strings: ['port', 'host', 'remote-passphrase-file'] }))
   }, { command: `restart ${args.join(' ')}`.trim() })
 }
 

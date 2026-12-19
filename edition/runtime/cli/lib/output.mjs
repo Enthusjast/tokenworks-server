@@ -13,3 +13,5 @@ export function setOutput({ out = process.stdout, err = process.stderr } = {}) {
 export const out = line => stdout.write(`${line}\n`)
 export const err = line => stderr.write(`${line}\n`)
 export const emitJson = document => stdout.write(`${JSON.stringify(document, null, 2)}\n`)
+/** 一行一个 JSON（事件流用）：不缩进，方便管道里的程序逐行读。 */
+export const emitJsonLine = document => stdout.write(`${JSON.stringify(document)}\n`)

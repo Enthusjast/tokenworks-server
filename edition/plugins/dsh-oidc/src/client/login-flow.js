@@ -7,13 +7,19 @@ const wait = (ms, signal) => new Promise(resolve => {
 
 /**
  * Browser navigation is kept for Web; desktop never navigates its renderer to the IdP.
+ * 粘贴模式（无头 Runtime）带 loginID：浏览器不在这台机器上，交给 onPaste 让用户把回调地址粘回来。
  * @param {any} service
  * @param {string} profileID
- * @param {{signal?: AbortSignal, onPending?: (pending: boolean) => void, redirect?: (url: string) => void, interval?: number}} options
+ * @param {{signal?: AbortSignal, onPending?: (pending: boolean) => void, redirect?: (url: string) => void, interval?: number, onPaste?: (result: any, options: {signal?: AbortSignal}) => Promise<boolean>}} options
  */
-export async function signIn(service, profileID, { signal, onPending = (pending = false) => {}, redirect = url => window.location.assign(url), interval = 1000 } = {}) {
+export async function signIn(service, profileID, { signal, onPending = (pending = false) => {}, redirect = url => window.location.assign(url), interval = 1000, onPaste } = {}) {
   const result = await service.begin(profileID)
-  if (result.mode === 'redirect') { if (!signal?.aborted) redirect(result.authorizationURL); return service.status(profileID) }
+  if (result.mode === 'redirect') {
+    if (signal?.aborted) return service.status(profileID)
+    if (typeof result.loginID !== 'string' || typeof onPaste !== 'function') { redirect(result.authorizationURL); return service.status(profileID) }
+    if (!(await onPaste(result, { signal }))) await service.cancelLogin(result.loginID).catch(() => {})
+    return service.status(profileID)
+  }
   if (result.mode === 'completed') return result.status
   if (result.mode !== 'external') throw new Error('Unsupported organization sign-in response')
   const expires = Math.min(Date.parse(result.expiresAt), Date.now() + 600_000)

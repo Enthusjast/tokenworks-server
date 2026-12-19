@@ -14,21 +14,45 @@ export function setInputPolicy({ noInput = false, stdinSecrets = false } = {}) {
   policy.stdinSecrets = stdinSecrets === true
 }
 
+/** 从标准输入读一行（提示写 stderr）：`--callback-url -` 这类不经过终端的输入用。 */
+export function readLineFromStdin(question) {
+  return readLine(`${question}（从标准输入读取）`).then(value => value.trim())
+}
+
+// 标准输入按需接一个 readline：每次读都新建的话，前一个接口关闭时会把已经缓冲的行一起丢掉，
+// 重粘回调地址、连读两口令这类第二次读取就永远等不到；一直挂着不关的话，命令读完又被标准输入吊住不退出。
+const stdinReader = { queue: [], waiting: [], ended: false, rl: null }
+
+function attach() {
+  const rl = createInterface({ input: process.stdin, terminal: false })
+  stdinReader.rl = rl
+  rl.on('line', line => {
+    const next = stdinReader.waiting.shift()
+    if (next === undefined) stdinReader.queue.push(line)
+    else next(line)
+    release()
+  })
+  rl.on('close', () => {
+    // 接口是自己关的（release）还是输入真的结束了，看流本身。
+    if (process.stdin.readableEnded) stdinReader.ended = true
+    if (stdinReader.rl === rl) stdinReader.rl = null
+    while (stdinReader.waiting.length > 0) stdinReader.waiting.shift()('')
+  })
+}
+
+/** 没有人在等、也没有排队的行时关掉接口。 */
+function release() {
+  if (stdinReader.waiting.length > 0 || stdinReader.queue.length > 0 || stdinReader.rl === null) return
+  stdinReader.rl.close()
+}
+
 function readLine(question) {
-  return new Promise((resolve, reject) => {
-    const rl = createInterface({ input: process.stdin, output: process.stderr })
+  return new Promise(resolve => {
     process.stderr.write(question)
-    // 读到一行就定下来；close 可能紧跟着 line 触发（先 resolve 再 close），先到先算。
-    let settled = false
-    const finish = value => {
-      if (settled) return
-      settled = true
-      resolve(value)
-      rl.close()
-    }
-    rl.once('line', finish)
-    rl.once('close', () => finish(''))
-    rl.once('error', reject)
+    if (stdinReader.queue.length > 0) { resolve(stdinReader.queue.shift()); return }
+    if (stdinReader.ended) { resolve(''); return }
+    if (stdinReader.rl === null) attach()
+    stdinReader.waiting.push(resolve)
   })
 }
 

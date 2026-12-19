@@ -1,8 +1,22 @@
 // 审批详情和审批 id（审计 2026-11-28 下午 #2、#3）。
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { ApprovalBroker, approvalDetail, revealInvisible } from '../lib/dsh/approvals.js'
+import { ApprovalBroker, approvalDetail, isPrivileged, revealInvisible } from '../lib/dsh/approvals.js'
+import { byFor } from '../lib/dsh/translate.js'
 import { SessionHub } from '../lib/dsh/sessions.js'
+
+// 计划 §10.5：提权审批（越出沙箱，或只能在电脑上允许的）放行前必须经 owner 口令；
+// 命令行的回答在手机上显示成「电脑」，和桌面窗口一样。
+test('isPrivileged marks escalations and desktop-only approvals; a CLI answer reads as desktop on a phone', () => {
+  assert.equal(isPrivileged({ escalation: true, desktopOnly: false }), true)
+  assert.equal(isPrivileged({ escalation: false, desktopOnly: true }), true)
+  assert.equal(isPrivileged({ escalation: false, desktopOnly: false }), false)
+  assert.equal(isPrivileged({}), false)
+  assert.equal(isPrivileged(undefined), false)
+  assert.equal(byFor({ kind: 'cli' }, 'phone-1'), 'desktop')
+  assert.equal(byFor({ kind: 'system' }, 'phone-1'), 'system')
+  assert.equal(byFor({ kind: 'device', deviceId: 'phone-1' }, 'phone-1'), 'this-device')
+})
 
 const call = args => JSON.stringify(args)
 

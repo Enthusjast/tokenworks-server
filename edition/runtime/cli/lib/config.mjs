@@ -16,6 +16,8 @@ export const DEFAULT_CONFIG = Object.freeze({
   confirmConfiguration: true,
   /** 手机远程的私钥包装口令文件（§10.1 方案 A）；文件须 0600。 */
   remotePassphraseFile: null,
+  /** 开发用：允许在没有 TLS 的非回环地址上监听（§10.3）。默认关：明文监听会把凭据和对话暴露给网络上的人。 */
+  allowInsecureHttp: false,
 })
 
 const fail = message => { throw Object.assign(new Error(message), { code: 'invalid-config' }) }
@@ -60,6 +62,7 @@ export function validateConfig(raw) {
   if (config.remotePassphraseFile !== null && (typeof config.remotePassphraseFile !== 'string' || !path.isAbsolute(config.remotePassphraseFile))) {
     fail('remotePassphraseFile 必须是绝对路径或 null')
   }
+  if (typeof config.allowInsecureHttp !== 'boolean') fail('allowInsecureHttp 必须是布尔值')
   return config
 }
 

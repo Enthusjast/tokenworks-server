@@ -148,18 +148,44 @@ function unsupportedManagement() {
   throw publicError('oidc_management_unsupported', 'this dsh-oidc backend does not support mutable enterprise configuration')
 }
 
-function loopbackBaseURL(config, webServer) {
-  if (config.publicBaseURL !== undefined) {
-    throw new Error('dsh-oidc Web callback origin is fixed to 127.0.0.1 and does not accept publicBaseURL')
+/** 回环主机名：明文 http 只对它们放行，其余一律要求 https。 */
+function isLoopbackHostname(hostname) {
+  const host = String(hostname).toLowerCase()
+  if (host === 'localhost' || host === '::1' || host === '[::1]') return true
+  const octets = host.split('.')
+  return octets.length === 4 && octets[0] === '127' && octets.every(part => /^\d{1,3}$/.test(part) && Number(part) <= 255)
+}
+
+/**
+ * 回调基址：显式公开地址（web.publicBaseURL）优先，其次环境变量；两者都没有时保持只接受 127.0.0.1 的旧规则。
+ * 公开地址归一化到 origin：回调路径固定拼在后面，带子路径的写法一律拒绝，免得被悄悄丢掉。
+ * @returns {{ baseURL: string, publicBaseURL: string | null }}
+ */
+function callbackBaseURL(config, webServer) {
+  // 配置里写了 publicBaseURL 就以它为准（空串也是配置错误，不静默回退）；否则看环境变量，环境变量为空视为没配。
+  const fromConfig = typeof config.publicBaseURL === 'string'
+  const fromEnvironment = typeof process.env.TOKENWORKS_OIDC_PUBLIC_BASE_URL === 'string' ? process.env.TOKENWORKS_OIDC_PUBLIC_BASE_URL : ''
+  const configured = fromConfig ? config.publicBaseURL : fromEnvironment
+  if (fromConfig || configured !== '') {
+    let url
+    try { url = new URL(configured) }
+    catch { throw publicError('oidc_public_base_url_invalid', 'OIDC 公开回调地址不是合法的绝对 URL') }
+    if ((url.protocol !== 'http:' && url.protocol !== 'https:') || url.username || url.password || url.search || url.hash || url.pathname !== '/') {
+      throw publicError('oidc_public_base_url_invalid', 'OIDC 公开回调地址必须是不带用户信息、查询串、片段和子路径的 http(s) 地址')
+    }
+    if (url.protocol === 'http:' && !isLoopbackHostname(url.hostname)) {
+      throw publicError('oidc_public_base_url_invalid', 'OIDC 公开回调地址不是回环主机时必须使用 https')
+    }
+    return { baseURL: url.origin, publicBaseURL: url.origin }
   }
   if (webServer?.host !== '127.0.0.1') {
-    throw new Error('dsh-oidc Web backend requires the DSH WebServer host to be exactly 127.0.0.1')
+    throw publicError('oidc_web_host_unsupported', 'dsh-oidc Web backend requires the DSH WebServer host to be exactly 127.0.0.1 unless publicBaseURL is configured')
   }
   const port = Number(webServer.port)
   if (!Number.isInteger(port) || port < 1 || port > 65535) {
-    throw new Error('dsh-oidc Web backend requires a valid DSH WebServer port')
+    throw publicError('oidc_web_host_unsupported', 'dsh-oidc Web backend requires a valid DSH WebServer port')
   }
-  return `http://127.0.0.1:${port}`
+  return { baseURL: `http://127.0.0.1:${port}`, publicBaseURL: null }
 }
 
 function normalizeReturnPath(raw, callbackBaseURL) {
@@ -167,7 +193,7 @@ function normalizeReturnPath(raw, callbackBaseURL) {
   if (typeof raw !== 'string' || !raw.startsWith('/') || raw.startsWith('//')) throw new Error('dsh-oidc returnPath must be a same-origin absolute path')
   const target = new URL(raw, callbackBaseURL)
   if (target.origin !== new URL(callbackBaseURL).origin || target.username || target.password || target.hash) {
-    throw new Error('dsh-oidc returnPath must stay on the loopback callback origin')
+    throw new Error('dsh-oidc returnPath must stay on the callback origin')
   }
   return `${target.pathname}${target.search}`
 }
@@ -220,7 +246,9 @@ export class WebOidcBackend {
     this.discovery = new Map()
     this.signingKeys = new Map()
     if (options.transport === 'desktop') return
-    this.callbackBaseURL = loopbackBaseURL(config, ctx.webServer)
+    const base = callbackBaseURL(config, ctx.webServer)
+    this.callbackBaseURL = base.baseURL
+    this.publicBaseURL = base.publicBaseURL
     this.returnPath = normalizeReturnPath(config.returnPath, this.callbackBaseURL)
     this.callbackPath = OIDC_CALLBACK_PATH
     this.redirectURI = `${this.callbackBaseURL}${this.callbackPath}`

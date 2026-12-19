@@ -32,43 +32,39 @@ test('activity lists each phone’s recent operations newest first, without othe
   assert.deepEqual(await new AuditLog(undefined).activityByDevice(), {})
 })
 
-test('a phone trying to allow a desktop-only approval is recorded, then refused', async () => {
-  const writes = []
+test('a phone trying to allow a privileged approval is recorded, refused, and an owner confirmation is registered (plan §10.5)', async () => {
+  const writes = [], escalations = []
   const broker = {
-    approvalFacts: () => ({ sessionId: 's1', toolName: 'bash', category: 'command', escalation: false }),
-    answerApproval: () => { throw new CompanionError('forbidden', 'only on the computer', { details: { reason: 'desktop-only' } }) },
+    approvalFacts: () => ({ sessionId: 's1', toolName: 'bash', category: 'command', escalation: true }),
+    answerApproval: () => { throw new CompanionError('forbidden', 'needs the owner passphrase', { details: { reason: 'owner-passphrase-required', approvalId: 'ap_9' } }) },
   }
   const host = new CompanionHost({ dsh: {}, hub: { summaryListeners: new Set() }, broker, audit: { write: async (event, fields) => { writes.push([event, fields]) } }, ledger: {},
-    hostName: () => 'pc', productVersion: () => '0.2.206', openWorkspaces: () => [] })
+    hostName: () => 'pc', productVersion: () => '0.2.206', openWorkspaces: () => [], onPrivilegedAllow: event => escalations.push(event) })
   await assert.rejects(host.execute('approvals.answer', { id: 'ap_9', decision: 'allow-once' }, new Uint8Array(), { deviceId: 'd1' }),
-    error => error.details?.reason === 'desktop-only')
-  assert.deepEqual(writes, [['phone-approval-refused', { deviceId: 'd1', approvalId: 'ap_9', sessionId: 's1', toolName: 'bash', category: 'command' }]])
+    error => error.code === 'forbidden' && error.details?.reason === 'owner-passphrase-required' && error.details?.approvalId === 'ap_9')
+  assert.deepEqual(escalations, [{ approvalId: 'ap_9', deviceId: 'd1' }])
+  assert.deepEqual(writes, [['phone-approval-refused', { deviceId: 'd1', approvalId: 'ap_9', sessionId: 's1', toolName: 'bash', category: 'command', escalation: true }]])
 })
 
-// 审计 M-2(a)：手机批准越出沙箱的申请时，审计行带 escalation、toolName、category，电脑上弹通知；拒绝和普通审批不弹。
-test('a phone allowing an escalation is audited as such and announced on the computer', async () => {
-  const writes = [], notices = []
+// 审计 M-2(a)：审计行带 toolName、category，越出沙箱的申请再加 escalation，事后分得出来；拒绝不登记确认。
+test('ordinary phone answers are audited as before; a reject never registers an owner confirmation', async () => {
+  const writes = [], escalations = []
   let facts = { sessionId: 's1', toolName: 'bash', category: 'command', escalation: true }
-  let outcome = 'allowed'
+  let outcome = 'rejected'
   const broker = { approvalFacts: () => facts, answerApproval: () => ({ outcome }) }
   const host = new CompanionHost({ dsh: {}, hub: { summaryListeners: new Set() }, broker, audit: { write: async (event, fields) => { writes.push([event, fields]) } }, ledger: {},
-    hostName: () => 'pc', productVersion: () => '0.2.206', openWorkspaces: () => [], onEscalationAllowed: event => notices.push(event) })
+    hostName: () => 'pc', productVersion: () => '0.2.206', openWorkspaces: () => [], onPrivilegedAllow: event => escalations.push(event) })
   const answer = (id, decision) => host.execute('approvals.answer', { id, decision }, new Uint8Array(), { deviceId: 'd1' })
 
-  await answer('ap_1', 'allow-once')
-  assert.deepEqual(writes.at(-1), ['phone-approval', { deviceId: 'd1', approvalId: 'ap_1', outcome: 'allowed', sessionId: 's1', toolName: 'bash', category: 'command', escalation: true }])
-  assert.deepEqual(notices, [{ deviceId: 'd1', approvalId: 'ap_1', toolName: 'bash', category: 'command', sessionId: 's1' }])
-
-  outcome = 'rejected'
   await answer('ap_2', 'reject')
-  assert.equal(writes.at(-1)[1].escalation, true, 'a rejected escalation is still marked in the audit')
-  assert.equal(notices.length, 1, 'rejecting does not notify')
+  assert.deepEqual(writes.at(-1), ['phone-approval', { deviceId: 'd1', approvalId: 'ap_2', outcome: 'rejected', sessionId: 's1', toolName: 'bash', category: 'command', escalation: true }])
+  assert.deepEqual(escalations, [], 'rejecting needs no owner confirmation')
 
   outcome = 'allowed'
   facts = { sessionId: 's1', toolName: 'read', category: 'file', escalation: false }
   await answer('ap_3', 'allow-once')
   assert.deepEqual(writes.at(-1)[1], { deviceId: 'd1', approvalId: 'ap_3', outcome: 'allowed', sessionId: 's1', toolName: 'read', category: 'file' })
-  assert.equal(notices.length, 1, 'ordinary sandboxed approvals do not notify')
+  assert.deepEqual(escalations, [])
 })
 
 test('recent operations carry the tool name and the escalation mark', async t => {

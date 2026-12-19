@@ -177,6 +177,7 @@ export async function captureRuntime(layout) {
     host: url === null ? (config?.host ?? null) : url.hostname.replace(/^\[|\]$/g, ''),
     tls: config?.tls != null,
     safe: options.safe === true,
+    allowInsecureHttp: options.allowInsecureHttp === true || config?.allowInsecureHttp === true,
     remotePassphraseFile: options.remotePassphraseFile ?? config?.remotePassphraseFile ?? null,
     publicUrl: config?.publicUrl ?? null,
     trustedHosts: config?.trustedHosts ?? [],
@@ -190,6 +191,7 @@ export function startArgs(runtime) {
   if (runtime.running === true && Number.isInteger(runtime.port)) args.push('--port', String(runtime.port))
   if (runtime.running === true && typeof runtime.host === 'string' && runtime.host.length > 0) args.push('--host', runtime.host)
   if (runtime.safe === true) args.push('--safe')
+  if (runtime.allowInsecureHttp === true) args.push('--allow-insecure-http')
   if (typeof runtime.remotePassphraseFile === 'string' && runtime.remotePassphraseFile.length > 0) args.push('--remote-passphrase-file', runtime.remotePassphraseFile)
   return args
 }

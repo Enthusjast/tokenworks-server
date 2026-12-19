@@ -351,5 +351,6 @@ export function wireItem(item, recipient) {
 export function byFor(answerer, recipient) {
   if (!answerer) return 'desktop'
   if (answerer.kind === 'device') return answerer.deviceId === recipient ? 'this-device' : 'other-device'
+  // 命令行（tokenworks approvals allow|deny）也是在电脑上答的，手机上看到的一样是「电脑」。
   return answerer.kind === 'system' ? 'system' : 'desktop'
 }

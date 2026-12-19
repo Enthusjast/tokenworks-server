@@ -116,6 +116,25 @@ export const loginResult = Object.freeze({
 /** 粘贴回调的入参：浏览器地址栏里的完整地址（长度有界，解析与校验在 paste-oidc.js）。 */
 export const callbackURLSchema = z.string().min(1).max(4096)
 
+/**
+ * callbackInfo 的结果：回调入口的期望形状。桌面模式的端口每次登录才定，
+ * 因此桌面后端的回调基址与 redirectURI 为空串，Web 相关字段为 null。
+ */
+export const callbackInfoResult = Object.freeze({
+  mode: 'strict', create() { return this.schema }, typeSymbol: `${pkg}#CallbackInfo`,
+  schema: z.object({
+    backend: z.enum(['web', 'desktop']),
+    paste: z.boolean(),
+    callbackBaseURL: z.string(),
+    callbackPath: z.string(),
+    redirectURI: z.string(),
+    webHost: z.string().nullable(),
+    webPort: z.number().int().nullable(),
+    protocol: z.string().nullable(),
+    publicBaseURL: z.string().nullable(),
+  }).strict(),
+})
+
 /** completeLogin 的结果：登录完成后的账户状态，不含令牌。 */
 export const completeLoginResult = Object.freeze({
   mode: 'strict', create() { return this.schema }, typeSymbol: `${pkg}#CompleteLoginResult`, schema: accountSchema,

@@ -1,11 +1,35 @@
 import { Remote, TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol'
 import { apply as applyEnterpriseProvider } from './provider/index.js'
 import { GatewayDesktopBackend, GatewayWebBackend } from './gateway-backend.js'
+import { OIDC_CALLBACK_PATH, publicError } from './oidc.js'
 import { PasteWebOidcBackend } from './paste-oidc.js'
 import { enterpriseProviderConfig, loadEnterpriseProfiles, publicProfile } from './profile.js'
 
 export const name = 'dsh-oidc'
 const remoteInitializers = []
+/** WebServer 迟迟不注入时，调用方等这么久就拿到明确的错误，而不是干等到 RPC 超时。 */
+const BACKEND_READY_TIMEOUT_MS = 15_000
+/** completeLogin 只给 CLI：网关通道上的完整路径。 */
+const CLI_ONLY_PATH = '/api/oidcAccounts/completeLogin'
+
+/** 构造后端失败：有 code 的错误原样上抛（配置问题要能被 CLI 认出来），其余统一包成 oidc_backend_unavailable。 */
+function backendFailure(cause) {
+  if (cause && typeof cause.code === 'string' && cause.code !== '') return cause
+  return publicError('oidc_backend_unavailable', `OIDC 登录后端创建失败：${cause?.message ?? String(cause)}`, cause)
+}
+
+/** 浏览器发出的请求一定带 origin 或 sec-fetch-*；CLI 两者都没有。 */
+function isBrowserRequest(request) {
+  const headers = request?.headers ?? {}
+  if (headers.origin) return true
+  return Object.keys(headers).some(name => name.toLowerCase().startsWith('sec-fetch-'))
+}
+
+function requestPath(request) {
+  const raw = typeof request?.url === 'string' ? request.url : ''
+  const index = raw.indexOf('?')
+  return index === -1 ? raw : raw.slice(0, index)
+}
 
 export class OidcAccountService extends TypertRemoteService {
   static inject = ['credentials', 'llm']
@@ -53,6 +77,14 @@ export class OidcAccountService extends TypertRemoteService {
             provider.replaceConfig(enterpriseProviderConfig(profiles))
           },
         }
+    // completeLogin 只给 CLI 用：浏览器直接 POST 网关通道时在这里拦下，根本不进网关。
+    const disposeCliGuard = ctx.on('webserver/request', async (request, response, next) => {
+      if (request?.method !== 'POST' || requestPath(request) !== CLI_ONLY_PATH || !isBrowserRequest(request)) return next()
+      response.writeHead(403, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' })
+      response.end(JSON.stringify({ ok: false, error: { code: 'oidc_cli_only', message: 'completeLogin 只能由命令行调用' } }))
+    })
+    ctx.effect(() => () => { disposeCliGuard?.() }, 'dsh-oidc: cli-only guard')
+    this.backendMode = config.backend === 'desktop' ? 'desktop' : 'web'
     if (config.backend === 'desktop') {
       this.backend = new GatewayDesktopBackend(ctx, this.profiles, config.desktop ?? {}, backendOptions)
       void this.backend.prefetch()
@@ -64,26 +96,75 @@ export class OidcAccountService extends TypertRemoteService {
         }, 'dsh-oidc: external browser service')
       })
     } else {
-      this.backendReady = new Promise(resolve => {
+      const web = config.web ?? {}
+      this.backendPaste = web.paste === true
+      const requested = Number(config.backendReadyTimeoutMs)
+      const timeoutMs = Number.isFinite(requested) && requested > 0 ? requested : BACKEND_READY_TIMEOUT_MS
+      this.backendReady = new Promise((resolve, reject) => {
+        let settled = false
+        let timer
+        const finish = error => {
+          if (settled) return
+          settled = true
+          clearTimeout(timer)
+          if (error) reject(error); else resolve()
+        }
+        timer = setTimeout(() => finish(publicError('oidc_backend_unavailable', `DSH WebServer 未注入：OIDC 登录后端在 ${timeoutMs} 毫秒内没有就绪`)), timeoutMs)
+        timer.unref?.()
         ctx.inject(['webServer'], inner => {
           // 无头 Runtime 没有桌面外壳：web.paste 为真时改用粘贴回调（edition/runtime/runtime.patch.yml）。
-          const web = config.web ?? {}
-          const backend = web.paste === true
-            ? new PasteWebOidcBackend(inner, this.profiles, web, backendOptions)
-            : new GatewayWebBackend(inner, this.profiles, web, backendOptions)
+          let backend
+          try {
+            backend = this.backendPaste
+              ? new PasteWebOidcBackend(inner, this.profiles, web, backendOptions)
+              : new GatewayWebBackend(inner, this.profiles, web, backendOptions)
+          } catch (cause) {
+            finish(backendFailure(cause))
+            return
+          }
           this.backend = backend
-          resolve()
+          finish()
           inner.effect(() => () => { if (this.backend === backend) this.backend = undefined }, 'dsh-oidc: web backend')
         })
       })
+      // 没人 await 的拒绝不能变成 unhandledRejection 把进程带走；超时之后才注入成功也不受影响（见 callBackend）。
+      this.backendReady.catch(() => {})
     }
   }
 
   async callBackend(method, ...args) {
     if (this.configFile && ['activate', 'configure', 'addCustom', 'updateCustom', 'removeProfile', 'configureModels'].includes(method)) throw new Error('Organization services are managed in the configuration file; edit it and restart the application')
-    await this.backendReady
+    // 后端已经就绪就不再等那个可能早已拒绝的 Promise：超时之后才注入成功，调用照样可用。
+    if (!this.backend) await this.backendReady
     if (typeof this.backend?.[method] !== 'function') throw new Error('This OIDC operation is unavailable in the configured host')
     return this.backend[method](...args)
+  }
+
+  /**
+   * 回调入口信息：CLI 和 WebUI 据此校验粘贴地址、提示期望的来源、检查代理配置。
+   * Web 模式等待后端就绪（超时按 oidc_backend_unavailable 失败），因为回调基址要读注入之后的 WebServer；
+   * 桌面模式的回调端口每次登录才定，这里只给出固定路径，其余一律 null。
+   */
+  async callbackInfo() {
+    if (this.backendMode === 'desktop') {
+      return { backend: 'desktop', paste: false, callbackBaseURL: '', callbackPath: OIDC_CALLBACK_PATH, redirectURI: '', webHost: null, webPort: null, protocol: null, publicBaseURL: null }
+    }
+    if (!this.backend) await this.backendReady
+    const backend = this.backend
+    if (!backend) throw publicError('oidc_backend_unavailable', 'DSH WebServer 未注入：OIDC 登录后端不可用')
+    const webServer = backend.ctx?.webServer
+    const port = Number(webServer?.port)
+    return {
+      backend: 'web',
+      paste: this.backendPaste === true,
+      callbackBaseURL: backend.callbackBaseURL,
+      callbackPath: backend.callbackPath,
+      redirectURI: backend.redirectURI,
+      webHost: typeof webServer?.host === 'string' ? webServer.host : null,
+      webPort: Number.isInteger(port) ? port : null,
+      protocol: typeof webServer?.protocol === 'string' ? webServer.protocol : null,
+      publicBaseURL: backend.publicBaseURL ?? null,
+    }
   }
 
   configuration() {
@@ -192,7 +273,7 @@ export class OidcAccountService extends TypertRemoteService {
 }
 
 for (const method of [
-  'configuration', 'openConfiguration', 'status', 'resources', 'begin', 'loginStatus', 'cancelLogin', 'completeLogin', 'reconcile', 'selectEnterpriseModel', 'logout', 'management',
+  'configuration', 'openConfiguration', 'status', 'resources', 'begin', 'loginStatus', 'cancelLogin', 'completeLogin', 'callbackInfo', 'reconcile', 'selectEnterpriseModel', 'logout', 'management',
   'activate', 'configure', 'addCustom', 'updateCustom', 'removeProfile', 'configureModels', 'restart',
 ]) {
   Remote(method)(OidcAccountService.prototype[method], {

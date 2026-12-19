@@ -56,6 +56,13 @@ const copy = () => zh() ? {
   openWorkspace: '允许跳过审批', noWorkspaces: '还没有工作区。',
   accountChanged: '换了学校账号，之前信任的手机已全部移除；手机需要在新账号下重新信任这台电脑。', auditFailed: '本地审计日志写不进去，请检查数据目录权限。',
   failed: '操作没有成功，请重试', platforms: { android: 'Android', ios: 'iPhone', harmony: '鸿蒙' },
+  // 待确认（统一确认中心，计划 §10.4）：手机接入、owner 口令确认和审批按序号处理。
+  pending: '待确认', pendingNote: '手机接入、owner 口令确认和审批都列在这里，按序号处理。',
+  pendingNone: '现在没有待确认的事项。', pendingIndex: '序号',
+  pendingType: { enrollment: '手机接入', 'owner-confirm': 'owner 确认', approval: '审批' },
+  pendingPassphrase: 'owner 口令', pendingPassphraseNote: '口令只在点「确认」的那一刻用一次，不会保存。',
+  pendingConfirm: '确认', pendingCancel: '取消', pendingExpires: '到期',
+  pendingNeedsPassphrase: '需要 owner 口令', pendingNoPassphrase: '不需要口令',
 } : {
   intro: 'TokenWorks Mobile signed in with the same school account can follow sessions on this computer, start tasks and answer approvals. Content is end-to-end encrypted; the school relay cannot read it.',
   app: 'USTC phone app', allow: 'Allow the USTC phone app to control this computer', allowNote: 'Phones you trusted can operate this computer while this is on; turning it off disconnects them at once and keeps them trusted. A phone losing its connection never stops a task here.',
@@ -101,6 +108,12 @@ const copy = () => zh() ? {
   openWorkspace: 'Allow skipping approvals', noWorkspaces: 'No workspaces yet.',
   accountChanged: 'A different school account signed in, so all trusted phones were removed; phones have to trust this computer again under the new account.', auditFailed: 'The local audit log cannot be written; check data folder permissions.',
   failed: 'That did not work, please try again', platforms: { android: 'Android', ios: 'iPhone', harmony: 'HarmonyOS' },
+  pending: 'Waiting for you', pendingNote: 'Phone connections, owner confirmations and approvals are listed here; answer them by number.',
+  pendingNone: 'Nothing is waiting for you right now.', pendingIndex: 'No.',
+  pendingType: { enrollment: 'Phone connection', 'owner-confirm': 'Owner confirmation', approval: 'Approval' },
+  pendingPassphrase: 'Owner passphrase', pendingPassphraseNote: 'The passphrase is used once when you press Confirm and is never stored.',
+  pendingConfirm: 'Confirm', pendingCancel: 'Cancel', pendingExpires: 'Expires',
+  pendingNeedsPassphrase: 'Needs the owner passphrase', pendingNoPassphrase: 'No passphrase needed',
 }
 
 type Text = ReturnType<typeof copy>
@@ -120,6 +133,11 @@ interface RemoteState {
   devices: RemoteDevice[], recent?: Record<string, { time: number } | undefined>, activity?: Record<string, ActivityEntry[] | undefined>
 }
 interface Workspace { id: string, title: string, path: string, open: boolean }
+/** 统一确认中心（pending()）的一项：序号从 1 开始，按创建时间排。 */
+interface PendingItem {
+  index: number, type: 'enrollment' | 'owner-confirm' | 'approval', id: string, kind: string, title: string, detail: string | null
+  state: string, createdAt: string, expiresAt: string | null, requiresPassphrase: boolean, source: string | null
+}
 type Call<T = any> = Promise<RemoteResult<T>>
 interface RemoteService {
   status(): Call<RemoteState>, offered(): Call<{ offered?: boolean }>, workspaces(): Call<{ items: Workspace[] }>
@@ -128,6 +146,9 @@ interface RemoteService {
   decideEnrollment(deviceId: string, trust: boolean): Call<RemoteState>, clearEnrollBlock(): Call<RemoteState>
   removeDevice(deviceId: string): Call<RemoteState>, removeAllDevices(): Call<RemoteState>
   setWorkspaceOpen(id: string, open: boolean): Call<{ items: Workspace[] }>
+  pending(): Call<{ items: PendingItem[], generatedAt: string }>
+  confirmPending(index: number, passphrase?: string): Call<{ ok: boolean, type: string, id: string, outcome: string }>
+  cancelPending(index: number): Call<{ ok: boolean, type: string, id: string, outcome: string }>
 }
 /** dsh-wechat 的设置页登记（lib/wechat-section.js）。 */
 interface WechatSection { current(): { component: React.ComponentType<{ t: unknown }>, t: unknown } | undefined, subscribe(listener: () => void): () => void }
@@ -217,6 +238,9 @@ export function RemoteSettings({ remote, wechatSection, part = 'app' }: { remote
   const [nameMessage, setNameMessage] = useState('')
   const [sameName, setSameName] = useState<string[]>([])
   const [workspaces, setWorkspaces] = useState<Workspace[]>([])
+  const [pendingItems, setPendingItems] = useState<PendingItem[]>([])
+  // owner 口令只存在这一格的输入里，交出去就清空，不进任何存储。
+  const [passphrase, setPassphrase] = useState('')
   const [now, setNow] = useState(Date.now())
   const mounted = useRef(true)
 
@@ -226,14 +250,33 @@ export function RemoteSettings({ remote, wechatSection, part = 'app' }: { remote
       if (mounted.current) { setState(value); setError('') }
     } catch (failure) { if (mounted.current) setError((failure as Error).message) }
   }
+  const refreshPending = async () => {
+    try {
+      const value = await unwrap(remote.pending())
+      if (mounted.current) setPendingItems(value.items)
+    } catch { if (mounted.current) setPendingItems([]) }
+  }
   useEffect(() => {
     mounted.current = true
     void refresh()
+    void refreshPending()
     void unwrap(remote.workspaces()).then(value => mounted.current && setWorkspaces(value.items), () => {})
-    // 页面开着时每 2 秒刷新一次：新手机的请求要及时出现，倒计时要走。
-    const timer = setInterval(() => { void refresh(); setNow(Date.now()) }, 2000)
+    // 页面开着时每 2 秒刷新一次：新手机的请求要及时出现，倒计时要走；待确认清单跟着一起刷。
+    const timer = setInterval(() => { void refresh(); void refreshPending(); setNow(Date.now()) }, 2000)
     return () => { mounted.current = false; clearInterval(timer) }
   }, [])
+
+  /** 按序号确认或取消一项；口令用完就清空，失败时把宿主给的原因显示出来。 */
+  const actPending = async (operation: () => Promise<unknown>) => {
+    setBusy(true); setError('')
+    try { await operation() }
+    catch (failure) { if (mounted.current) setError(failure instanceof Error ? failure.message : text.failed) }
+    finally {
+      setPassphrase('')
+      if (mounted.current) setBusy(false)
+      void refresh(); void refreshPending()
+    }
+  }
 
   const act = async (operation: () => Promise<any>, after?: () => void) => {
     setBusy(true); setError('')
@@ -301,6 +344,26 @@ export function RemoteSettings({ remote, wechatSection, part = 'app' }: { remote
       // 打开：微信开着就先确认；关掉：只关手机远程，不动微信（app 状态下微信本来就是停的）。
       h(Switch, { checked: phoneOn || pendingChannel === 'app', label: text.allow, disabled: busy, onChange: (next: boolean) => { if (next) ask('app'); else if (pendingChannel === 'app') setPendingChannel(''); else switchChannel('off') } })),
     confirmCard('app'),
+    // 待确认（统一确认中心，计划 §10.4）：手机接入、owner 口令确认和审批按序号列出来，口令只在这一刻用。
+    h('div', { className: 'tw-remote-caption' }, text.pending),
+    h('p', { className: 'tw-remote-note' }, text.pendingNote),
+    h('label', { className: 'tw-remote-label', htmlFor: 'tw-remote-owner-passphrase' }, text.pendingPassphrase),
+    h('div', { className: 'tw-remote-form' },
+      h(Input, { id: 'tw-remote-owner-passphrase', type: 'password', autoComplete: 'off', value: passphrase, 'aria-label': text.pendingPassphrase,
+        onChange: (event: { target: { value: string } }) => setPassphrase(event.target.value) })),
+    h('div', { className: 'tw-remote-note' }, text.pendingPassphraseNote),
+    pendingItems.length === 0 && h('p', { className: 'tw-remote-muted' }, text.pendingNone),
+    pendingItems.map(item => h('div', { key: `${item.type}:${item.id}`, className: 'tw-remote-card' },
+      h('div', { className: 'tw-remote-card-head' },
+        h('div', { className: 'tw-remote-card-name' },
+          h(Tag, { tone: 'neutral' }, `${text.pendingIndex} ${item.index}`),
+          h('span', { className: 'tw-remote-ellipsis', title: item.title }, `${text.pendingType[item.type]} · ${item.title}`)),
+        h('div', { className: 'tw-remote-actions' },
+          h(Button, { type: 'button', variant: 'outline', size: 'sm', disabled: busy, onClick: () => { void actPending(() => unwrap(remote.cancelPending(item.index))) } }, text.pendingCancel),
+          h(Button, { type: 'button', variant: 'primary', size: 'sm', disabled: busy, onClick: () => { void actPending(() => unwrap(remote.confirmPending(item.index, passphrase || undefined))) } }, text.pendingConfirm))),
+      item.detail && h('div', { className: 'tw-remote-note tw-remote-ellipsis', title: item.detail }, item.detail),
+      h('div', { className: 'tw-remote-muted' },
+        `${text.pendingExpires} ${time(item.expiresAt)} · ${item.requiresPassphrase ? text.pendingNeedsPassphrase : text.pendingNoPassphrase}`))),
     // 身份读不出来：只有用户点了才重置（§9.2），点之前写清后果。
     channel === 'app' && state.status?.reason === 'identity-unreadable' && (confirming === 'reset'
       ? h('div', { className: 'tw-remote-card', role: 'alertdialog', 'aria-label': text.resetIdentity },

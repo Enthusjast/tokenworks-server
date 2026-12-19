@@ -6,6 +6,10 @@
 #
 # 不覆盖 `web` 行：它是 `@deepseek-ai/dsh-web`（searchProvider / fetchProvider），校园补丁已经设好；
 # printUrl、openBrowser 属于 `web-runtime` 行，由命令行的 --no-open 控制，不需要覆盖层。
+#
+# 回调 origin：只监听 127.0.0.1 时固定是 http://127.0.0.1:<端口>。配了 publicUrl（自备反代、非回环监听）时，
+# 监督进程把它的 origin 放进环境变量 TOKENWORKS_OIDC_PUBLIC_BASE_URL，插件据此定 redirect_uri；
+# 没有它，非回环监听下这个 backend 起不来（oidc_web_host_unsupported）。
 - id: enterprise-oidc
   config:
     backend: web

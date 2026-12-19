@@ -91,5 +91,17 @@ export async function fixture(t, options = {}) {
       await route.handler({ method, url: `${url.pathname}${url.search}`, headers: { host: `127.0.0.1:${webPort}`, ...headers } }, response)
       return response
     },
+    /** 模拟 WebUI 的粘贴入口 POST /oauth/paste。 */
+    async paste(payload, { method = 'POST', headers = {}, raw } = {}) {
+      const route = routes.find(candidate => candidate.path === '/oauth/paste')
+      const body = raw ?? JSON.stringify(payload)
+      const response = { status: 0, headers: {}, body: '', writeHead(status, sent) { this.status = status; this.headers = sent }, end(chunk) { this.body = chunk ?? '' } }
+      await route.handler({
+        method,
+        headers: { host: `127.0.0.1:${webPort}`, 'content-type': 'application/json', ...headers },
+        async *[Symbol.asyncIterator]() { yield Buffer.from(body) },
+      }, response)
+      return { status: response.status, headers: response.headers, body: response.body ? JSON.parse(response.body) : null }
+    },
   }
 }

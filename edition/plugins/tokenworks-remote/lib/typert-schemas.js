@@ -3,9 +3,12 @@ import { z } from 'zod'
 const pkg = '@ustc/tokenworks-remote'
 const codec = (name, schema) => ({ mode: 'strict', create() { return this.schema }, typeSymbol: `${pkg}#${name}`, schema })
 const parameter = (name, schema) => ({ name, wire: name, source: 'json', codec: codec(name, schema) })
+/** 可以省略的字段：调用方不传时网关不校验这一项。 */
+const optional = (name, schema) => ({ ...parameter(name, schema), acceptsUndefined: true })
 const result = codec('RemoteState', z.unknown())
 const id = z.string().min(1).max(128)
 const passphrase = z.string().min(1).max(512)
+const index = z.number().int().min(1).max(1024)
 export const descriptors = [
   ['offered', []],
   ['status', []],
@@ -24,5 +27,13 @@ export const descriptors = [
   ['confirmOwnerAction', [parameter('id', id), parameter('passphrase', passphrase)]],
   ['cancelOwnerAction', [parameter('id', id)]],
   ['rotateOwnerPassphrase', [parameter('current', passphrase), parameter('next', passphrase)]],
+  // 统一确认中心（计划 §10.4）：待确认清单按序号处理；口令只在这一刻用，不存。
+  ['pending', []],
+  ['confirmPending', [parameter('index', index), optional('passphrase', passphrase)]],
+  ['cancelPending', [parameter('index', index)]],
+  ['events', [optional('since', z.number().int().min(0))]],
+  // 无人值守审批（计划 §10.5）：提权审批的「允许」必须带 owner 口令。
+  ['approvals', []],
+  ['answerApproval', [parameter('id', id), parameter('decision', z.enum(['allow-once', 'reject'])), optional('passphrase', passphrase)]],
 ].map(([method, parameters]) => ({ id: `${pkg}#tokenworksRemote/${method}`, service: 'tokenworksRemote', namespace: 'tokenworksRemote', method, parameters, result,
   invocation: { kind: 'direct' }, sourceLocation: { file: 'lib/index.js', line: 1, column: 1 } }))

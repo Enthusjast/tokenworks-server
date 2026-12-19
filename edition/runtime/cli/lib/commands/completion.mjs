@@ -5,12 +5,13 @@ export const COMMAND_NAMES = Object.freeze([
   'start', 'stop', 'restart', 'status', 'url', 'logs', 'health',
   'login', 'logout', 'whoami',
   'doctor', 'version', 'update', 'rollback', 'token',
-  'plugin', 'service', 'config', 'remote',
+  'plugin', 'service', 'config', 'remote', 'approvals', 'watch', 'proxy-check',
   'support-bundle', 'uninstall', 'completion', 'help',
 ])
 const SUBCOMMANDS = Object.freeze({
   config: 'get set unset import',
   remote: 'init status pending confirm cancel passphrase',
+  approvals: 'list allow deny',
   service: 'install uninstall status',
   token: 'rotate',
   completion: 'bash zsh fish',

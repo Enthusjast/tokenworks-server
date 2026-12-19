@@ -129,7 +129,8 @@
     {
       "source": "packages/dsh-oidc/src/client/login-flow.js",
       "path": "edition/plugins/dsh-oidc/src/client/login-flow.js",
-      "upstreamSHA256": "be868e92ac9688a9c748a04b0854629a9cc3c994988c6b84a26317b622f140d6"
+      "upstreamSHA256": "be868e92ac9688a9c748a04b0854629a9cc3c994988c6b84a26317b622f140d6",
+      "localChange": "粘贴模式（begin 带 loginID）不再让浏览器跳转，改由 onPaste 把最终回调地址交给用户粘回；取消时调 cancelLogin。"
     },
     {
       "source": "packages/dsh-oidc/src/client/managed-provider.ts",
@@ -155,7 +156,8 @@
     {
       "source": "packages/dsh-oidc/src/client/use-sign-in.ts",
       "path": "edition/plugins/dsh-oidc/src/client/use-sign-in.ts",
-      "upstreamSHA256": "a828d899e0a9fda1515dbfa4ab41fa85b86654362e99caf28ebc3c9e3cdbd4d7"
+      "upstreamSHA256": "a828d899e0a9fda1515dbfa4ab41fa85b86654362e99caf28ebc3c9e3cdbd4d7",
+      "localChange": "登录走粘贴模式时打开粘贴对话框（openPasteDialog），而不是跳转到授权页。"
     },
     {
       "source": "packages/dsh-oidc/src/host/callback-page.js",
@@ -6995,6 +6997,11 @@
       "description": "Mermaid 工具栏与错误提示的中文文字。"
     },
     {
+      "path": "edition/plugins/dsh-oidc/src/client/paste-dialog.ts",
+      "source": "词元工坊本仓新增文件",
+      "description": "WebUI 的粘贴回调入口：begin 返回 loginID 时显示授权链接、有效期和粘贴框，把回调地址 POST 给 /oauth/paste；不打印、不记录回调地址。"
+    },
+    {
       "path": "edition/plugins/dsh-oidc/src/client/signin-cover.js",
       "source": "TokenWorks 官方桌面迁移中的本仓新增文件",
       "description": "学校登录层出现前的启动遮盖：与进度页同色，进度页在时不显示，超时自动撤掉。"
@@ -7033,6 +7040,11 @@
       "path": "edition/plugins/dsh-oidc/test/paste.test.js",
       "source": "词元工坊本仓新增文件",
       "description": "粘贴回调的行为验证：一次性消费、地址与 state 校验不消费 attempt、拒绝与过期、取消、与 web 回调路由共用 flows、退出登录取消待完成的登录。"
+    },
+    {
+      "path": "edition/plugins/dsh-oidc/test/readiness.test.js",
+      "source": "词元工坊本仓新增文件",
+      "description": "登录后端就绪超时与明确错误、公开回调地址、callbackInfo、completeLogin 只给命令行、/oauth/paste 入口的行为验证。"
     },
     {
       "path": "edition/plugins/dsh-oidc/test/responses-provider.test.js",
@@ -7705,6 +7717,11 @@
       "description": "login / logout / whoami：学校统一身份认证的粘贴回调。"
     },
     {
+      "path": "edition/runtime/cli/lib/commands/approvals.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "approvals list / allow / deny：审批在无头 Runtime 里的出口；提权审批要 owner 口令。"
+    },
+    {
       "path": "edition/runtime/cli/lib/commands/completion.mjs",
       "source": "词元工坊本仓新增文件",
       "description": "completion bash|zsh|fish：打印补全脚本；命令表与入口互相核对。"
@@ -7733,6 +7750,11 @@
       "path": "edition/runtime/cli/lib/commands/plugin.mjs",
       "source": "词元工坊本仓新增文件",
       "description": "plugin：默认不执行改依赖的命令，只读查询转发 dsh plugin --profile tokenworks；按安装里的 pnpm 入口生成垫片放进 PATH。"
+    },
+    {
+      "path": "edition/runtime/cli/lib/commands/proxy.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "proxy-check：对目标地址实测 Host 头、Origin、WebSocket upgrade、Cookie、转发头、TLS，并核对学校登录回调地址。"
     },
     {
       "path": "edition/runtime/cli/lib/commands/remote.mjs",
@@ -7768,6 +7790,11 @@
       "path": "edition/runtime/cli/lib/commands/update.mjs",
       "source": "词元工坊本仓新增文件",
       "description": "update：拉签名清单、验签、带上限的下载、安全解包、按包内清单核对整棵树、原子切换 current、健康检查，失败按 journal 回退并屏蔽坏版本。"
+    },
+    {
+      "path": "edition/runtime/cli/lib/commands/watch.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "watch：轮询确认中心的事件与状态，按 seq 增量输出。"
     },
     {
       "path": "edition/runtime/cli/lib/config.mjs",
@@ -8035,6 +8062,11 @@
       "description": "tokenworks 命令模块的单测：参数、配置、状态文件、涂改、布局与 owner 口令摘要。"
     },
     {
+      "path": "tools/test/runtime-contract.test.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "命令与随包插件之间的约定：方法名、参数名、错误码，走真实的确认中心与 owner 口令校验。"
+    },
+    {
       "path": "tools/test/runtime-diagnostics.test.mjs",
       "source": "词元工坊本仓新增文件",
       "description": "CLI 与诊断的测试：退出码表、统一错误文档、--json 契约、health、doctor --json、token rotate、config、completion、日志轮转、support-bundle、uninstall 与非交互输入。"
@@ -8055,6 +8087,11 @@
       "description": "锁、进程身份、进程树与端口占用的单测：并发、死锁清理、只删自己的锁、PID 复用、孤儿发现。"
     },
     {
+      "path": "tools/test/runtime-login.test.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "粘贴登录的集成测试：--callback-url、有效期、粘错地址后这次登录还在、错误提示。"
+    },
+    {
       "path": "tools/test/runtime-package.test.mjs",
       "source": "词元工坊本仓新增文件",
       "description": "包内清单核对的单测：清单外文件、符号链接、缺失、大小与内容不一致、路径与条目格式。"
@@ -8063,6 +8100,16 @@
       "path": "tools/test/runtime-plugin.test.mjs",
       "source": "词元工坊本仓新增文件",
       "description": "tokenworks plugin 的单测：改依赖的命令一律拒绝，只读查询转发，pnpm 入口探测与垫片。"
+    },
+    {
+      "path": "tools/test/runtime-proxy.test.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "反代检查与非回环明文门禁的集成测试：Host 头、Origin、WebSocket、Cookie、TLS 证书，以及拒绝启动与开发模式。"
+    },
+    {
+      "path": "tools/test/runtime-remote.test.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "确认中心、审批与事件流的集成测试：按序号确认与取消、提权审批要口令、watch 增量输出。"
     },
     {
       "path": "tools/test/runtime-transaction.test.mjs",

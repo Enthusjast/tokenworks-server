@@ -8,6 +8,7 @@ import { useAccountStatus } from './use-account-status.js'
 import { createAccountState, selectConnectedModel } from './account-state.js'
 import { AccountMenu } from './account-menu.js'
 import { installSigninCover } from './signin-cover.js'
+import { configurePasteDialog } from './paste-dialog.js'
 
 export const inject = ['slots', 'locale', 'remote', 'theme']
 
@@ -169,6 +170,7 @@ function FooterAccount({ t, service, configuration, renderSlot, wide = true }: a
 export async function apply(ctx: any) {
   ctx.effect(() => ctx.locale.register(NS, dictionaries), 'oidc: dictionaries')
   const t = ctx.locale.bind(NS)
+  configurePasteDialog(t)
   const unwrap = (operation: Promise<any>) => unwrapResult(operation, t)
   // 桌面端在启动进度页结束到登录层出现之间遮住首页，见 signin-cover.js。
   const releaseCover = 'dshDesktop' in globalThis ? installSigninCover() : () => {}

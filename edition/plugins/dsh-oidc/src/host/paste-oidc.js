@@ -9,24 +9,30 @@ import { OIDC_CALLBACK_PATH, WebOidcBackend, publicError } from './oidc.js'
 const ATTEMPT_TTL_MS = 10 * 60 * 1000
 const MAX_ATTEMPTS = 32
 const MAX_HISTORY = 128
+/** WebUI 粘贴入口（POST /oauth/paste）。 */
+export const OIDC_PASTE_PATH = '/oauth/paste'
+const MAX_PASTE_BODY_BYTES = 8 * 1024
 
-/** 回调地址必须是本机回调 origin 上的那一条路径；用户名、口令、hash 一律不接受。 */
+/**
+ * 回调地址必须是回调 origin 上的那一条路径；用户名、口令、hash 一律不接受。
+ * 错误分三类，便于 CLI 分别提示：来源不对、路径不对、其余一律无效；提示里只写期望值，绝不回显粘回的地址。
+ */
 function parseCallback(rawURL, callbackBaseURL, callbackPath) {
   if (typeof rawURL !== 'string' || rawURL === '') throw publicError('oidc_callback_invalid', 'OIDC 回调地址无效')
   let requested
   try { requested = new URL(rawURL) }
   catch { throw publicError('oidc_callback_invalid', 'OIDC 回调地址无效') }
+  if (requested.username || requested.password || requested.hash) throw publicError('oidc_callback_invalid', 'OIDC 回调地址无效')
   const expected = new URL(callbackBaseURL)
-  if (requested.origin !== expected.origin || requested.username || requested.password || requested.hash || requested.pathname !== callbackPath) {
-    throw publicError('oidc_callback_invalid', 'OIDC 回调地址无效')
-  }
+  if (requested.origin !== expected.origin) throw publicError('oidc_callback_origin_mismatch', `回调地址的来源不是预期的 ${expected.origin}`)
+  if (requested.pathname !== callbackPath) throw publicError('oidc_callback_path_mismatch', `回调地址的路径不是预期的 ${callbackPath}`)
   return requested
 }
 
-/** state 必须恰好一个：重复的 state 不能消费 attempt。 */
-function singleState(requested) {
+/** state 必须恰好一个：重复的 state 不能消费 attempt。web 回调路由沿用原来的单一错误码。 */
+function singleState(requested, code = 'oidc_callback_state_missing') {
   const states = requested.searchParams.getAll('state')
-  if (states.length !== 1 || states[0] === '') throw publicError('oidc_callback_invalid', 'OIDC 回调缺少 state 或重复')
+  if (states.length !== 1 || states[0] === '') throw publicError(code, 'OIDC 回调缺少 state 或重复')
   return states[0]
 }
 
@@ -36,6 +42,55 @@ export class PasteWebOidcBackend extends WebOidcBackend {
     super(ctx, profiles, config, options)
     this.attempts = new Map()
     this.pendingLoginID = undefined
+    ctx.effect(() => ctx.webServer.register({
+      kind: 'exact',
+      path: OIDC_PASTE_PATH,
+      // WebUI 与 Runtime 同源：浏览器里没有会话 Cookie 也能调用，真正的凭据只在 Host 里。
+      auth: 'anonymous',
+      handler: (request, response) => this.paste(request, response),
+    }), 'dsh-oidc: paste route')
+  }
+
+  /**
+   * WebUI 的粘贴入口：只接受同源 POST，body 上限 8 KiB，然后走与 CLI 相同的 completeLogin。
+   * 失败一律 4xx，body 是 { ok: false, error: { code, message } }；回调地址不进日志。
+   */
+  async paste(request, response) {
+    const headers = request.headers ?? {}
+    const expected = new URL(this.callbackBaseURL)
+    const reply = (status, body, extra = {}) => {
+      response.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...extra })
+      response.end(JSON.stringify(body))
+    }
+    const failure = (status, code, message, extra) => reply(status, { ok: false, error: { code, message } }, extra)
+    if (request.method !== 'POST') return failure(405, 'oidc_method_not_allowed', '粘贴入口只接受 POST', { allow: 'POST' })
+    if ((headers.origin && headers.origin !== expected.origin) || headers.host !== expected.host) {
+      return failure(403, 'oidc_callback_origin_mismatch', `粘贴入口只接受来自 ${expected.origin} 的请求`)
+    }
+    const chunks = []
+    let size = 0
+    try {
+      for await (const chunk of request) {
+        const buffer = typeof chunk === 'string' ? Buffer.from(chunk) : chunk
+        size += buffer.byteLength
+        if (size > MAX_PASTE_BODY_BYTES) {
+          request.destroy?.()
+          return failure(413, 'oidc_request_too_large', `粘贴请求体超过 ${MAX_PASTE_BODY_BYTES} 字节上限`)
+        }
+        chunks.push(buffer)
+      }
+    } catch {
+      return failure(400, 'oidc_callback_invalid', '无法读取粘贴请求')
+    }
+    let payload
+    try { payload = JSON.parse(Buffer.concat(chunks).toString('utf8')) }
+    catch { return failure(400, 'oidc_callback_invalid', '粘贴请求不是合法的 JSON') }
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return failure(400, 'oidc_callback_invalid', '粘贴请求不是合法的 JSON 对象')
+    try {
+      return reply(200, { ok: true, status: await this.completeLogin(payload.loginID, payload.callbackURL) })
+    } catch (cause) {
+      return failure(400, cause?.code ?? 'oidc_login_failed', cause?.message ?? '粘贴登录失败')
+    }
   }
 
   async begin(profileID) {
@@ -89,7 +144,7 @@ export class PasteWebOidcBackend extends WebOidcBackend {
       if (requested.origin !== expectedBase.origin || requested.username || requested.password || requested.hash || requested.pathname !== this.callbackPath) {
         throw publicError('oidc_callback_invalid', 'OIDC callback URL is invalid')
       }
-      const state = singleState(requested)
+      const state = singleState(requested, 'oidc_callback_invalid')
       const flow = this.flows.get(state)
       this.flows.delete(state)
       if (!flow || flow.createdAt < this.now() - ATTEMPT_TTL_MS) throw publicError('oidc_callback_invalid', 'OIDC login state is missing or expired')
@@ -134,7 +189,7 @@ export class PasteWebOidcBackend extends WebOidcBackend {
     const state = singleState(requested)
     const flow = this.flows.get(state)
     if (!flow || flow.loginID !== loginID || flow.createdAt < this.now() - ATTEMPT_TTL_MS) {
-      throw publicError('oidc_callback_invalid', 'OIDC 登录状态不存在或已过期')
+      throw publicError('oidc_callback_state_unknown', 'OIDC 登录状态不存在或已过期')
     }
     this.flows.delete(state)
     try {

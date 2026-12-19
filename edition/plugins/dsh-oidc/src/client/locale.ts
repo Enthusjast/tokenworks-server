@@ -129,7 +129,16 @@ export const dictionaries = {
     "menu.login": "登录账户",
     "menu.waiting": "请在浏览器中完成登录…",
     "menu.cancel": "取消登录",
-    "menu.processing": "正在处理…"
+    "menu.processing": "正在处理…",
+    "paste.title": "粘贴回调地址",
+    "paste.description": "在浏览器中打开下面的授权链接并完成登录，然后把浏览器地址栏里最终停留的完整地址粘贴到下面。",
+    "paste.link": "打开授权链接",
+    "paste.expires": "本次登录有效期至",
+    "paste.input": "回调地址",
+    "paste.submit": "提交",
+    "paste.submitting": "正在提交…",
+    "paste.cancel": "取消",
+    "paste.failed": "提交失败，请核对地址后重试。"
   },
   "en": {
     "account.waiting": "Complete sign-in in your browser…",
@@ -260,6 +269,15 @@ export const dictionaries = {
     "menu.login": "Sign in",
     "menu.waiting": "Complete sign-in in your browser…",
     "menu.cancel": "Cancel sign-in",
-    "menu.processing": "Working…"
+    "menu.processing": "Working…",
+    "paste.title": "Paste the callback URL",
+    "paste.description": "Open the sign-in link below and finish signing in, then paste the full address your browser finally lands on.",
+    "paste.link": "Open the sign-in link",
+    "paste.expires": "This sign-in expires at",
+    "paste.input": "Callback URL",
+    "paste.submit": "Submit",
+    "paste.submitting": "Submitting…",
+    "paste.cancel": "Cancel",
+    "paste.failed": "Submission failed. Check the address and try again."
   }
 }

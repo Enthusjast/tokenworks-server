@@ -239,7 +239,7 @@ test('remote status and pending answer as JSON', async () => {
     assert.equal(status.status, 0, status.stderr)
     assert.equal(JSON.parse(status.stdout).remote.enabled, false)
     assert.deepEqual(JSON.parse(cli(fixture, ['remote', 'pending', '--json']).stdout), { ok: true, pending: [] })
-    assert.match(cli(fixture, ['remote', 'pending']).stdout, /没有待确认的动作/)
+    assert.match(cli(fixture, ['remote', 'pending']).stdout, /没有待处理的事项/)
     assert.equal(cli(fixture, ['remote', 'nope']).status, 1)
     assert.equal(cli(fixture, ['stop']).status, 0)
   } finally { fixture.cleanup() }

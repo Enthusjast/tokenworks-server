@@ -16,6 +16,12 @@ import { call, openSession, probeIndex } from './host-client.mjs'
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 
 /**
+ * 这些错误说明配置或环境本身不对（没有 WebServer、回调 origin 不被支持），再等也不会变好：
+ * 直接判失败，不在超时前空转。
+ */
+const TERMINAL_OIDC_CODES = new Set(['oidc_backend_unavailable', 'oidc_web_host_unsupported', 'oidc_public_base_url_invalid'])
+
+/**
  * @param {{baseURL: string, launchURL: string, advertisedOrigin?: string, token?: string, ca?: string|string[], timeoutMs?: number, intervalMs?: number,
  *   requestImpl?: Function, sleepImpl?: (ms: number) => Promise<void>, signal?: AbortSignal, log?: (line: string) => void}} options
  * @returns {Promise<{ok: boolean, checks: {http: boolean, rpc: boolean, oidc: boolean, configuration: boolean}, failures: string[]}>}
@@ -76,6 +82,10 @@ export async function runReadiness({ baseURL, launchURL, advertisedOrigin, token
     } catch (error) {
       checks.oidc = false
       last = `学校登录 backend：${error?.message ?? error}`
+      if (TERMINAL_OIDC_CODES.has(error?.code)) {
+        failures.push(last)
+        return { ok: false, checks, failures }
+      }
     }
     if (checks.http && checks.rpc && checks.oidc) return { ok: true, checks, failures: [] }
     if (giveUp()) break

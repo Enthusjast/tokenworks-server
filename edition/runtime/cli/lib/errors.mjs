@@ -65,6 +65,7 @@ const EXIT_BY_CODE = Object.freeze({
   'invalid-config': EXIT.environment,
   'port-in-use': EXIT.environment,
   'orphan-runtime': EXIT.environment,
+  'insecure-listener': EXIT.environment,
   'migration-failed': EXIT.environment,
   environment: EXIT.environment,
   'needs-confirmation': EXIT.needsConfirmation,

@@ -1,11 +1,13 @@
 // 命令分发、退出码与统一的错误输出（§6.1、§9.2、§9.3、§9.4）。
 import { login, logout, whoami } from './commands/account.mjs'
+import { approvals } from './commands/approvals.mjs'
 import { COMMAND_NAMES, completion } from './commands/completion.mjs'
 import { configCommand } from './commands/config.mjs'
 import { doctor, version } from './commands/doctor.mjs'
 import { health } from './commands/health.mjs'
 import { logs, restart, start, status, stop, url } from './commands/lifecycle.mjs'
 import { plugin } from './commands/plugin.mjs'
+import { proxyCheck } from './commands/proxy.mjs'
 import { remote } from './commands/remote.mjs'
 import { rollback } from './commands/rollback.mjs'
 import { service } from './commands/service.mjs'
@@ -13,6 +15,7 @@ import { supportBundle } from './commands/support.mjs'
 import { token } from './commands/token.mjs'
 import { uninstall } from './commands/uninstall.mjs'
 import { update } from './commands/update.mjs'
+import { watch } from './commands/watch.mjs'
 import { EXIT, errorDocument, exitCodeOf, failure } from './errors.mjs'
 import { emitJson, err, out } from './output.mjs'
 import { setInputPolicy } from './prompt.mjs'
@@ -23,7 +26,7 @@ const COMMANDS = {
   doctor, version, update, rollback, token,
   plugin, service,
   config: configCommand,
-  remote,
+  remote, approvals, watch, 'proxy-check': proxyCheck,
   'support-bundle': supportBundle,
   uninstall,
   completion,
@@ -35,14 +38,14 @@ for (const name of COMMAND_NAMES) {
 
 const USAGE = `tokenworks — 词元工坊 Runtime（无头）
 
-  start [--foreground] [--safe] [--port N] [--host IP] [--remote-passphrase-file <路径>]
+  start [--foreground] [--safe] [--port N] [--host IP] [--remote-passphrase-file <路径>] [--allow-insecure-http]
   stop [--timeout 30]
   restart [--safe]
   status [--json]
   url [--token]
   logs [-f] [-n N]
   health [--json]
-  login [--profile ID]
+  login [--profile ID] [--callback-url <地址>|-]
   logout
   whoami [--json]
   doctor [--verify] [--json]
@@ -53,7 +56,10 @@ const USAGE = `tokenworks — 词元工坊 Runtime（无头）
   plugin <参数>
   service install|uninstall|status
   config get [KEY] | set KEY VALUE | unset KEY | import <文件>
-  remote init|status|pending|confirm <编号>|cancel <编号>|passphrase set|rotate
+  remote init|status|pending|confirm <序号>|cancel <序号>|passphrase set|rotate
+  approvals list|allow <id>|deny <id>
+  watch [--json] [--since N] [--timeout 秒] [--once]
+  proxy-check [--url <地址>] [--json]
   support-bundle [--output <文件>]
   uninstall [--purge] [--yes]
   completion bash|zsh|fish

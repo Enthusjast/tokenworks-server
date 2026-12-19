@@ -25,11 +25,12 @@ const KILL_GRACE_MS = 20_000
 const READINESS_TIMEOUT_MS = 60_000
 
 function parseArgs(argv) {
-  const options = { safe: false, foreground: false }
+  const options = { safe: false, foreground: false, allowInsecureHttp: false }
   for (let index = 0; index < argv.length; index++) {
     const value = argv[index]
     if (value === '--safe') options.safe = true
     else if (value === '--foreground') options.foreground = true
+    else if (value === '--allow-insecure-http') options.allowInsecureHttp = true
     else if (value === '--port' || value === '--host' || value === '--remote-passphrase-file') {
       const next = argv[++index]
       if (next === undefined) throw new Error(`${value} 需要一个值`)
@@ -39,6 +40,7 @@ function parseArgs(argv) {
   return options
 }
 
+const isLoopback = host => host === '127.0.0.1' || host === '::1'
 const layout = resolve()
 
 /**
@@ -80,6 +82,11 @@ if (running) {
   await fatal('已经在运行。', 3)
 }
 
+// 非回环监听没有 TLS 一律不启动（§10.3）；start 已经拦过一遍，监督进程自己也要拦（它可以被直接拉起）。
+if (!isLoopback(host) && config.tls === null && config.allowInsecureHttp !== true && !options.allowInsecureHttp) {
+  await fatal(`监听地址 ${host} 不是本机回环地址，又没有配置 TLS；明文监听会把登录凭据和对话暴露给网络上的人。配 TLS 并设 publicUrl，或只监听 127.0.0.1。开发时：tokenworks start --allow-insecure-http。`, 13)
+}
+
 await ensurePrivateDir(layout.dataHome)
 await ensurePrivateDir(layout.stateHome)
 
@@ -102,8 +109,7 @@ const localBase = `${scheme}://${host.includes(':') ? `[${host}]` : host}:${port
 const ca = await trustedCa(config).catch(error => fatal(error?.message ?? String(error)))
 const advertisedOrigin = config.publicUrl === null ? undefined : new URL(config.publicUrl).origin
 
-await log(`=== ${new Date().toISOString()} tokenworks ${version} start (${localBase}${options.safe ? '，安全模式' : ''}) ===`)
-if (host !== '127.0.0.1' && host !== '::1') await log(`警告：监听地址是 ${host}，不是本机回环地址；请确认这是你要的（§8.1）。`)
+await log(`=== ${new Date().toISOString()} tokenworks ${version} start (${localBase}${options.safe ? '，安全模式' : ''}${!isLoopback(host) ? `，监听 ${host}${config.tls === null ? '（开发模式，明文）' : ''}` : ''}) ===`)
 
 // dsh 的命令行是 `dsh [--profile] <name> [启动器选项] [应用参数]`：启动器选项（--patch）必须排在
 // Web 应用的参数（--no-open/--host/--port）之前，否则后面的参数都当成应用参数，--patch 会报 unknown option。
@@ -128,6 +134,9 @@ const env = {
   DSH_OFFICE_NODE: path.join(layout.primaryRuntime, 'dependencies', 'node', 'bin', 'node'),
   DSH_MEDIA_BROWSER: layout.mediaBrowser,
 }
+// 学校登录的回调地址跟着对外地址走（反代终止 TLS、非回环监听时，redirect_uri 必须是用户浏览器能到的那个 origin）。
+if (config.publicUrl !== null) env.TOKENWORKS_OIDC_PUBLIC_BASE_URL = new URL(config.publicUrl).origin
+else delete env.TOKENWORKS_OIDC_PUBLIC_BASE_URL
 // Runtime 没有桌面外壳：桥接管道一律不继承，否则校园插件会以为自己在 Electron 里。
 delete env.TOKENWORKS_DESKTOP_BRIDGE_FD
 delete env.ELECTRON_RUN_AS_NODE
@@ -152,7 +161,7 @@ let state = {
   instanceId: layout.instanceId,
   phase: 'starting',
   // 升级后照着它恢复：safe 模式与口令文件不在配置里。
-  options: { safe: options.safe, remotePassphraseFile: passphraseFile ?? null },
+  options: { safe: options.safe, remotePassphraseFile: passphraseFile ?? null, allowInsecureHttp: options.allowInsecureHttp },
   baseURL: localBase,
   version,
   dshVersion,

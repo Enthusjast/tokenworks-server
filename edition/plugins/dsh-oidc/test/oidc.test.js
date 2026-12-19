@@ -342,13 +342,37 @@ test('callback rejects duplicate security parameters', async () => {
   assert.match(response.headers.location, /oidc_callback_invalid/)
 })
 
-test('Web callback is fixed to the IPv4 loopback origin and return URLs are fail-closed', () => {
+test('Web callback stays on the IPv4 loopback origin unless an explicit public base is configured', () => {
   const ctx = { credentials: {}, webServer: { host: '0.0.0.0', port: 3080 }, effect() {}, logger: { warn() {} } }
-  assert.throws(() => new WebOidcBackend(ctx, new Map([[profile.id, profile]]), {}, { fetch: async () => {} }), /exactly 127\.0\.0\.1/)
+  assert.throws(() => new WebOidcBackend(ctx, new Map([[profile.id, profile]]), {}, { fetch: async () => {} }), error => error.code === 'oidc_web_host_unsupported' && /exactly 127\.0\.0\.1/.test(error.message))
   const local = { ...ctx, webServer: { host: '127.0.0.1', port: 3080 } }
-  assert.throws(() => new WebOidcBackend(local, new Map([[profile.id, profile]]), { publicBaseURL: 'https://dsh.example.edu' }, { fetch: async () => {} }), /does not accept publicBaseURL/)
   assert.throws(() => new WebOidcBackend(local, new Map([[profile.id, profile]]), { returnPath: 'https://evil.example/' }, { fetch: async () => {} }), /same-origin absolute path/)
-  assert.throws(() => new WebOidcBackend({ ...ctx, webServer: { host: '127.0.0.1', port: 0 } }, new Map([[profile.id, profile]]), {}, { fetch: async () => {} }), /valid DSH WebServer port/)
+  assert.throws(() => new WebOidcBackend({ ...ctx, webServer: { host: '127.0.0.1', port: 0 } }, new Map([[profile.id, profile]]), {}, { fetch: async () => {} }), error => error.code === 'oidc_web_host_unsupported' && /valid DSH WebServer port/.test(error.message))
+  const loopback = new WebOidcBackend(local, new Map([[profile.id, profile]]), {}, { fetch: async () => {} })
+  assert.equal(loopback.callbackBaseURL, 'http://127.0.0.1:3080')
+  assert.equal(loopback.publicBaseURL, null)
+
+  // 公开基址：非回环主机必须 https；带 userinfo、查询串、片段或子路径的一律拒绝；归一化到 origin。
+  const build = config => new WebOidcBackend(ctx, new Map([[profile.id, profile]]), config, { fetch: async () => {} })
+  const publicBackend = build({ publicBaseURL: 'https://dsh.example.edu/' })
+  assert.equal(publicBackend.callbackBaseURL, 'https://dsh.example.edu')
+  assert.equal(publicBackend.publicBaseURL, 'https://dsh.example.edu')
+  assert.equal(publicBackend.redirectURI, 'https://dsh.example.edu/oauth/callback')
+  for (const base of ['http://localhost:3080', 'http://127.0.0.1:3080', 'http://127.9.9.9:3080', 'http://[::1]:3080']) {
+    assert.equal(build({ publicBaseURL: base }).callbackBaseURL, base)
+  }
+  for (const base of ['http://dsh.example.edu', 'https://user:pw@dsh.example.edu', 'https://dsh.example.edu/tokenworks', 'https://dsh.example.edu/?x=1', 'https://dsh.example.edu/#f', 'ftp://dsh.example.edu', 'dsh.example.edu', '']) {
+    assert.throws(() => build({ publicBaseURL: base }), error => error.code === 'oidc_public_base_url_invalid', base)
+  }
+
+  // 环境变量只在配置里没有 publicBaseURL 时生效。
+  process.env.TOKENWORKS_OIDC_PUBLIC_BASE_URL = 'https://env.example.edu'
+  try {
+    assert.equal(build({}).callbackBaseURL, 'https://env.example.edu')
+    assert.equal(build({ publicBaseURL: 'https://config.example.edu' }).callbackBaseURL, 'https://config.example.edu')
+  } finally {
+    delete process.env.TOKENWORKS_OIDC_PUBLIC_BASE_URL
+  }
 })
 
 test('Web management projects the trusted Enterprise Profile as a read-only provider card', async () => {
