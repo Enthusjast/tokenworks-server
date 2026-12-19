@@ -7,6 +7,7 @@ import { spawnSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { READ_ONLY_PLUGIN_COMMANDS, ensurePnpmShim, findPnpm, plugin, pluginSubcommand } from '../../edition/runtime/cli/lib/commands/plugin.mjs'
+import { acquireOperationLock } from '../../edition/runtime/cli/lib/lock.mjs'
 import { resolve } from '../../edition/runtime/cli/lib/paths.mjs'
 
 const write = (file, content, mode) => {
@@ -43,6 +44,17 @@ async function withInstallation(options, body) {
     for (const [key, value] of Object.entries(saved)) { if (value === undefined) delete process.env[key]; else process.env[key] = value }
     fixture.cleanup()
   }
+}
+
+/** 假的子进程：plugin 给它挂上 exit 监听之后才退出（插件命令拿锁、找 pnpm 都要几拍异步）。 */
+function fakeChild(code = 0) {
+  const child = new EventEmitter()
+  const on = child.on.bind(child)
+  child.on = (event, listener) => {
+    if (event === 'exit') queueMicrotask(() => listener(code))
+    return on(event, listener)
+  }
+  return child
 }
 
 /** 跑 plugin() 并收集 stdout/stderr。 */
@@ -112,14 +124,28 @@ test('commands that change the profile dependencies are refused without running 
   })
 })
 
+test('a query fails fast while another operation holds the lock', async () => {
+  await withInstallation({}, async fixture => {
+    const holder = await acquireOperationLock(fixture.layout, { command: 'start' })
+    assert.equal(holder.acquired, true)
+    try {
+      await assert.rejects(
+        plugin(['ls'], { spawnImpl: () => { throw new Error('持锁期间不该拉起 dsh') } }),
+        error => error.code === 'locked' && /另一个操作正在进行/.test(error.message),
+      )
+      assert.equal(existsSync(fixture.marker), false)
+    } finally { await holder.release() }
+    // 锁放掉之后照常转发。
+    assert.equal(await plugin(['ls'], { spawnImpl: () => fakeChild() }), 0)
+  })
+})
+
 test('read-only queries are forwarded to dsh with the pnpm shim first on PATH', async () => {
   await withInstallation({}, async fixture => {
     const calls = []
     const spawnImpl = (command, argv, options) => {
       calls.push({ command, argv, options })
-      const child = new EventEmitter()
-      queueMicrotask(() => child.emit('exit', 0))
-      return child
+      return fakeChild()
     }
     const code = await plugin(['--registry=https://registry.example', 'outdated'], { spawnImpl })
     assert.equal(code, 0)

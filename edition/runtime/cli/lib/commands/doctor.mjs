@@ -3,8 +3,11 @@ import { spawnSync } from 'node:child_process'
 import { readFile, stat } from 'node:fs/promises'
 import path from 'node:path'
 import { readConfig } from '../config.mjs'
+import { readInstanceLock } from '../lock.mjs'
 import { parseOptions } from '../options.mjs'
 import { requiredFiles, resolve } from '../paths.mjs'
+import { pidIdentity } from '../pid-identity.mjs'
+import { findOrphans, orphanPorts } from '../process-tree.mjs'
 import { portFree } from '../process.mjs'
 import { readState, runningState } from '../state.mjs'
 import { verifyPackageTree } from '../verify-package.mjs'
@@ -97,12 +100,28 @@ export async function doctor(args) {
   }
 
   const config = await readConfig(layout)
-  const { running, state: current } = await runningState(layout)
-  if (running) check(true, '进程', `运行中（PID ${current.pid}，${current.baseURL}）`)
-  else if (state?.exitCode !== undefined && state.exitCode !== null) check(true, '进程', `未运行，上次退出码 ${state.exitCode}`, 'warn')
+  const { running, state: current, verified } = await runningState(layout)
+  if (running) {
+    check(true, '进程', `运行中（PID ${current.pid}，${current.baseURL}）`)
+    if ((current.phase ?? 'ready') !== 'ready') check(false, '就绪', `阶段 ${current.phase}；看 ${layout.logFile}`)
+    else if (current.checks?.configuration === false) check(true, '学校登录配置', '还没有下发；在 Web 界面里下载，或 tokenworks config import <文件>', 'warn')
+  } else if (state?.exitCode !== undefined && state.exitCode !== null) check(true, '进程', `未运行，上次退出码 ${state.exitCode}`, 'warn')
   else check(true, '进程', '未运行', 'warn')
+  // 状态文件里的 PID 现在是别的进程（PID 复用）：按未运行处理，stop 不会向它发信号。
+  if (!running && state !== null && Number.isInteger(state.pid) && pidIdentity(state.pid) !== null) {
+    check(true, '状态文件', `PID ${state.pid} 现在是别的进程${verified === 'heuristic' ? '（旧格式状态，按命令行判断）' : '（PID 复用）'}；已按未运行处理`, 'warn')
+  }
+  const holder = await readInstanceLock(layout)
+  if (holder !== null) {
+    check(running, '实例锁', running ? `PID ${holder.pid} 持有（${holder.command || holder.role}）` : `PID ${holder.pid} 持有实例锁，但状态文件说没在运行（监督进程正在启动？）`, running ? 'fail' : 'warn')
+  } else if (running && verified === 'identity') check(false, '实例锁', '状态文件说在运行，但没有监督进程持有实例锁')
+  else check(true, '实例锁', '空闲')
   if (!running) {
-    check(await portFree(config.port, config.host), '端口', `${config.host}:${config.port} 空闲`)
+    // 状态文件丢了或已过期、进程还在：按端口找本实例的孤儿 Runtime。
+    const orphans = findOrphans(layout, orphanPorts(config, state))
+    if (orphans.length > 0) {
+      check(false, '孤儿 Runtime', `本实例的 Runtime 进程还在监听（PID ${orphans.map(identity => identity.pid).join('、')}），状态文件已丢；tokenworks stop 清理`)
+    } else check(await portFree(config.port, config.host), '端口', `${config.host}:${config.port} 空闲`)
   }
 
   const python = path.join(layout.primaryRuntime ?? '', 'dependencies', 'python', 'bin', 'python3')

@@ -2,6 +2,7 @@
 // launchURL 是凭据：不进日志、不进 status 的默认输出、不进对话。
 import { randomUUID } from 'node:crypto'
 import { chmod, open, readFile, rename, rm } from 'node:fs/promises'
+import { pidIdentity, sameIdentity } from './pid-identity.mjs'
 import { ensurePrivateDir } from './private-dir.mjs'
 
 export const STATE_SCHEMA_VERSION = 1
@@ -37,9 +38,19 @@ export function isAlive(pid) {
 
 /**
  * 读状态并判断是否在运行。
- * @returns {Promise<{state: object|null, running: boolean}>}
+ *
+ * 「在运行」= 状态文件里的 PID 现在还是写状态时的那个进程（启动时刻、boot_id、命令行摘要都对得上）。
+ * PID 被复用成别的进程时返回 false，stop 也就不会向无关进程发信号。
+ * 旧版本写的状态文件没有身份字段：只能按「进程还在、命令行是监督进程」判断，verified 标成 heuristic。
+ * @returns {Promise<{state: object|null, running: boolean, verified: 'identity'|'heuristic'|null}>}
  */
 export async function runningState(layout) {
   const state = await readState(layout)
-  return { state, running: state !== null && isAlive(state.pid) }
+  if (state === null || !Number.isInteger(state.pid)) return { state, running: false, verified: null }
+  const identity = pidIdentity(state.pid)
+  if (state.pidStartTime === undefined) {
+    const looksLikeSupervisor = identity !== null && identity.argv.some(argument => argument.endsWith('supervisor.mjs'))
+    return { state, running: looksLikeSupervisor, verified: 'heuristic' }
+  }
+  return { state, running: sameIdentity(identity, state), verified: 'identity' }
 }

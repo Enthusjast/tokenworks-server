@@ -36,7 +36,7 @@ const USAGE = `tokenworks — 词元工坊 Runtime（无头）
   config import <文件>
   remote init|status|pending|confirm <编号>|cancel <编号>|passphrase set|rotate
 
-退出码：0 成功；1 失败；2 未运行（status/url/logs/whoami）；3 已运行（start）。`
+退出码：0 成功；1 失败；2 未运行（status/url/logs/whoami）；3 已运行或另一个操作正在进行（start/restart/update）。`
 
 /**
  * @param {string[]} argv
@@ -58,7 +58,7 @@ export async function run(argv) {
   } catch (error) {
     process.stderr.write(`tokenworks: ${error?.message ?? error}\n`)
     if (error?.code === 'not-running') return 2
-    if (error?.code === 'usage') return 1
+    if (error?.code === 'locked') return 3
     return 1
   }
 }

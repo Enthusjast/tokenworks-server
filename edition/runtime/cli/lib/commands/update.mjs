@@ -7,6 +7,7 @@ import { createWriteStream } from 'node:fs'
 import { mkdir, readFile, readdir, rename, rm, stat, symlink, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { createInterface } from 'node:readline'
+import { withOperationLock } from '../lock.mjs'
 import { parseOptions } from '../options.mjs'
 import { resolve } from '../paths.mjs'
 import { ensurePrivateDir } from '../private-dir.mjs'
@@ -34,7 +35,8 @@ async function fetchBuffer(fetchImpl, url, limit) {
 
 function runCli(entry, args) {
   return new Promise(resolve => {
-    const child = spawn(process.execPath, [entry, ...args], { stdio: 'inherit' })
+    // 持锁的 update 拉起的子命令不抢操作锁。
+    const child = spawn(process.execPath, [entry, ...args], { stdio: 'inherit', env: { ...process.env, TOKENWORKS_OPERATION_LOCK_HELD: '1' } })
     child.on('exit', code => resolve(typeof code === 'number' ? code : 1))
     child.on('error', () => resolve(1))
   })
@@ -83,10 +85,16 @@ async function pruneVersions(prefix, keep) {
  * @param {{fetchImpl?: typeof fetch, run?: (entry: string, args: string[]) => Promise<number>,
  *   extract?: (archive: string, directory: string) => Promise<boolean>}} [injected] 测试用
  */
-export async function update(args, { fetchImpl = fetch, run = runCli, extract = extractTarball } = {}) {
+export async function update(args, injected = {}) {
   const options = parseOptions(args, { booleans: ['check', 'yes'] })
   const layout = resolve()
   if (layout.versionRoot === null) { err('没有找到安装目录。'); return 1 }
+  // --check 只读，不占操作锁；真升级从下载到健康检查都在锁里，期间别的 start/stop/restart 立刻失败。
+  if (options.check === true) return updateUnlocked(layout, options, injected)
+  return withOperationLock(layout, () => updateUnlocked(layout, options, injected), { command: `update ${args.join(' ')}`.trim() })
+}
+
+async function updateUnlocked(layout, options, { fetchImpl = fetch, run = runCli, extract = extractTarball } = {}) {
   const publisher = await readJson(path.join(layout.versionRoot, 'share', 'runtime-updates.json'))
   if (publisher === undefined) { err('安装里没有 share/runtime-updates.json。'); return 1 }
   if (typeof publisher.publicKey !== 'string' || publisher.publicKey.length === 0) {

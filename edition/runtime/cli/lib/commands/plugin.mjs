@@ -6,6 +6,7 @@ import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { access, chmod, readFile, rename, writeFile } from 'node:fs/promises'
 import path from 'node:path'
+import { withOperationLock } from '../lock.mjs'
 import { PROFILE_NAME, resolve } from '../paths.mjs'
 import { ensurePrivateDir } from '../private-dir.mjs'
 import { requireInstalled } from '../session.mjs'
@@ -64,9 +65,14 @@ export async function ensurePnpmShim(layout, entry) {
  * @param {string[]} args
  * @param {{spawnImpl?: typeof spawn}} [injected] 测试用：替换拉起 dsh 的方式
  */
-export async function plugin(args, { spawnImpl = spawn } = {}) {
+export async function plugin(args, injected = {}) {
   const layout = resolve()
   await requireInstalled(layout)
+  // 与 start / stop / restart / update 共用操作锁：查询也要读 profile 的依赖目录，不和别的命令交叉。
+  return withOperationLock(layout, () => pluginUnlocked(layout, args, injected), { command: `plugin ${args.join(' ')}`.trim() })
+}
+
+async function pluginUnlocked(layout, args, { spawnImpl = spawn } = {}) {
   const subcommand = pluginSubcommand(args)
   if (subcommand !== null && !READ_ONLY_PLUGIN_COMMANDS.includes(subcommand)) {
     err(`Runtime 默认不开放安装第三方插件：\`tokenworks plugin ${subcommand}\` 不会执行。`)

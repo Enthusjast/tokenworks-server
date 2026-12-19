@@ -1,19 +1,27 @@
 #!/usr/bin/env node
-// 监督进程（docs/planning/TOKENWORKS-RUNTIME.md §6.2）：
-// 拉起 Host、读启动行拿 token、写状态文件、涂改日志、转发信号。Host 意外退出时记下退出码后退出，不自动重启。
+// 监督进程（§6.2、§7）：
+// 拿实例锁 → 拉起 Host（独立进程组）→ 读启动行拿 token → readiness handshake → 写状态文件 → 涂改日志 → 转发信号。
+// Host 退出后清掉它的子进程；意外退出时记下退出码后退出，不自动重启。
+// 作为容器 PID 1 时也是它：SIGTERM / SIGINT / SIGQUIT 都转发给 Host。
 import { spawn } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
 import { appendFile, readFile, stat } from 'node:fs/promises'
 import path from 'node:path'
 import process from 'node:process'
-import { readConfig } from '../lib/config.mjs'
+import { readConfig, trustedCa } from '../lib/config.mjs'
 import { call, openSession, probeIndex } from '../lib/host-client.mjs'
+import { acquireInstanceLock } from '../lib/lock.mjs'
+import { identityFields, pidIdentity } from '../lib/pid-identity.mjs'
 import { PROFILE_NAME, requiredFiles, resolve } from '../lib/paths.mjs'
 import { ensurePrivateDir } from '../lib/private-dir.mjs'
+import { RUN_MARKER, findByRunMarker, terminateTree } from '../lib/process-tree.mjs'
+import { runReadiness } from '../lib/readiness.mjs'
 import { findLaunchURL, redact } from '../lib/redact.mjs'
 import { clearState, runningState, writeState } from '../lib/state.mjs'
 
 /** 转发 SIGTERM 之后等 Host 自己退出；超过这个时间才强杀。DSH 首次 SIGTERM 优雅退出最长 5 秒。 */
 const KILL_GRACE_MS = 20_000
+const READINESS_TIMEOUT_MS = 60_000
 
 function parseArgs(argv) {
   const options = { safe: false, foreground: false }
@@ -59,8 +67,16 @@ for (const [label, file] of requiredFiles(layout)) {
   if (file === null) continue
   try { await stat(file) } catch { await fatal(`安装不完整，缺少${label}：${file}`) }
 }
+
+// 实例锁：拿到锁才读状态和端口，两个监督进程不能同时管一个实例（§7.1）。
+const lock = await acquireInstanceLock(layout, { command: `supervisor ${process.argv.slice(2).join(' ')}`.trim() })
+if (!lock.acquired) await fatal(`另一个监督进程已经在运行（PID ${lock.holder?.pid}，始于 ${lock.holder?.acquiredAt}）。`, 3)
+process.on('exit', () => lock.releaseSync())
 const { running } = await runningState(layout)
-if (running) await fatal('已经在运行。', 3)
+if (running) {
+  await lock.release()
+  await fatal('已经在运行。', 3)
+}
 
 await ensurePrivateDir(layout.dataHome)
 await ensurePrivateDir(layout.stateHome)
@@ -77,8 +93,14 @@ const log = line => {
   return queue
 }
 
-await log(`=== ${new Date().toISOString()} tokenworks ${version} start (${host}:${port}${options.safe ? '，安全模式' : ''}) ===`)
-if (host !== '127.0.0.1') await log(`警告：监听地址是 ${host}，不是 127.0.0.1；请确认这是你要的（§8.1）。`)
+// TLS 模式用 https；IPv6 监听地址要加方括号。CLI 按状态文件里的这个地址连回来，两边必须一致。
+const scheme = config.tls === null ? 'http' : 'https'
+const localBase = `${scheme}://${host.includes(':') ? `[${host}]` : host}:${port}/`
+const ca = await trustedCa(config).catch(error => fatal(error?.message ?? String(error)))
+const advertisedOrigin = config.publicUrl === null ? undefined : new URL(config.publicUrl).origin
+
+await log(`=== ${new Date().toISOString()} tokenworks ${version} start (${localBase}${options.safe ? '，安全模式' : ''}) ===`)
+if (host !== '127.0.0.1' && host !== '::1') await log(`警告：监听地址是 ${host}，不是本机回环地址；请确认这是你要的（§8.1）。`)
 
 // dsh 的命令行是 `dsh [--profile] <name> [启动器选项] [应用参数]`：启动器选项（--patch）必须排在
 // Web 应用的参数（--no-open/--host/--port）之前，否则后面的参数都当成应用参数，--patch 会报 unknown option。
@@ -112,30 +134,65 @@ else delete env.TOKENWORKS_SAFE_MODE
 delete env.TOKENWORKS_REMOTE_PASSPHRASE
 if (typeof passphraseFile === 'string' && passphraseFile.length > 0) env.TOKENWORKS_REMOTE_PASSPHRASE_FILE = passphraseFile
 else delete env.TOKENWORKS_REMOTE_PASSPHRASE_FILE
+// 这次启动的标记：Host 退出后按它找出全部子孙（进程组里的、逃出进程组的），一个不漏。
+const runId = randomUUID()
+env[RUN_MARKER] = runId
 
-const child = spawn(process.execPath, args, { env, stdio: ['ignore', 'pipe', 'pipe'] })
-const localBase = `http://${host}:${port}/`
-const advertisedOrigin = config.publicUrl === null ? undefined : new URL(config.publicUrl).origin
-let state = null
+// detached：Host 自成一个进程组，停止时能把 Office、Chrome 之类一并收掉（§7.4）。
+const child = spawn(process.execPath, args, { env, stdio: ['ignore', 'pipe', 'pipe'], detached: true })
+const self = identityFields(pidIdentity(process.pid))
+const hostIdentity = pidIdentity(child.pid)
+let state = {
+  ...self,
+  hostPid: child.pid,
+  ...(hostIdentity === null ? {} : { hostPidStartTime: hostIdentity.startTime }),
+  instanceId: layout.instanceId,
+  phase: 'starting',
+  baseURL: localBase,
+  version,
+  dshVersion,
+  startedAt: new Date().toISOString(),
+  exitCode: null,
+}
+await writeState(layout, state)
+
+let launching = false
 let stopping = false
+let finished = false
 let killTimer
+const readiness = new AbortController()
 
 const onLine = line => {
   void log(line)
   const url = findLaunchURL(line)
-  if (url === undefined || state !== null) return
+  if (url === undefined || launching || state.phase !== 'starting') return
   if (url.origin !== new URL(localBase).origin && url.origin !== advertisedOrigin) {
     void log(`警告：启动行里的地址 ${url.origin} 既不是监听地址也不是 publicUrl，不当作启动地址。`)
     return
   }
-  state = {
-    pid: process.pid, hostPid: child.pid, baseURL: localBase, launchURL: url.href,
-    version, dshVersion, startedAt: new Date().toISOString(), exitCode: null,
+  launching = true
+  void becomeReady(url)
+}
+
+async function becomeReady(url) {
+  const result = await runReadiness({ baseURL: localBase, launchURL: url.href, advertisedOrigin, ca, timeoutMs: READINESS_TIMEOUT_MS, signal: readiness.signal, log: line => log(line) })
+  // 检查期间 Host 已经退出或正在停止：状态由退出流程收尾，这里不再写。
+  if (finished || stopping) return
+  if (!result.ok) {
+    await log(`就绪检查没有通过：${result.failures.join('；')}`)
+    state = { ...state, phase: 'failed', launchURL: url.href, checks: result.checks, failedAt: new Date().toISOString() }
+    await writeState(layout, state)
+    // Host 起来了但不能用：结束它，状态文件留着失败原因。
+    signalHost('SIGTERM')
+    killTimer = setTimeout(() => { void log('Host 没有按时退出，强制结束。'); signalHost('SIGKILL') }, KILL_GRACE_MS)
+    killTimer.unref?.()
+    return
   }
-  void writeState(layout, state)
-    .then(() => log('已就绪，状态文件已写。'))
-    .then(() => confirmConfiguration(state))
-    .catch(error => log(`写状态文件失败：${error?.message ?? error}`))
+  if (finished || stopping) return
+  state = { ...state, phase: 'ready', readyAt: new Date().toISOString(), launchURL: url.href, checks: result.checks }
+  await writeState(layout, state)
+  await log('已就绪，状态文件已写。')
+  void confirmConfiguration(state)
 }
 
 function pipe(stream) {
@@ -162,10 +219,10 @@ async function confirmConfiguration(ready) {
   if (!config.confirmConfiguration) return
   try {
     const token = new URL(ready.launchURL).searchParams.get('token')
-    const session = await openSession({ baseURL: ready.baseURL, token })
+    const session = await openSession({ baseURL: ready.baseURL, token, ca })
     const status = await call(session, 'tokenworksUpdates/status')
     if (status?.awaitingConfirmation !== true) return
-    if (!(await probeIndex({ baseURL: ready.baseURL, token }))) {
+    if (!(await probeIndex({ baseURL: ready.baseURL, token, ca }))) {
       await log('校园配置在等确认，但 Web 界面自检没过，不提交。')
       return
     }
@@ -176,34 +233,47 @@ async function confirmConfiguration(ready) {
   }
 }
 
+/** 给 Host 的整个进程组发信号；它不在了就算。 */
+function signalHost(signal) {
+  try { process.kill(-child.pid, signal) } catch { try { child.kill(signal) } catch { /* 已经退出。 */ } }
+}
+
 const forward = signal => {
   if (stopping) return
   stopping = true
   void log(`收到 ${signal}，转发给 Host。`)
-  child.kill(signal)
-  killTimer = setTimeout(() => { void log('Host 没有按时退出，强制结束。'); child.kill('SIGKILL') }, KILL_GRACE_MS)
+  signalHost(signal === 'SIGQUIT' ? 'SIGTERM' : signal)
+  killTimer = setTimeout(() => { void log('Host 没有按时退出，强制结束。'); signalHost('SIGKILL') }, KILL_GRACE_MS)
   killTimer.unref?.()
 }
 process.on('SIGTERM', () => forward('SIGTERM'))
 process.on('SIGINT', () => forward('SIGINT'))
+// 容器与 systemd 的优雅停止信号：按 SIGTERM 处理。
+process.on('SIGQUIT', () => forward('SIGQUIT'))
 
 child.on('error', error => {
   void log(`拉起 Host 失败：${error?.message ?? error}`).finally(() => process.exit(1))
 })
 
 child.on('exit', (code, signal) => {
+  finished = true
+  readiness.abort()
   clearTimeout(killTimer)
-  const exitCode = code === null ? 1 : code
+  // 主动停止时一律算成功（systemd 的 Restart=on-failure 不该因为强杀而重启）；意外退出才记退出码。
+  const exitCode = stopping ? 0 : (code === null ? 1 : code)
   const finish = async () => {
     await log(`Host 退出（code=${code ?? 'null'} signal=${signal ?? 'null'}）。`)
+    const stubborn = await terminateTree({ root: child.pid, group: child.pid, pids: findByRunMarker(`${RUN_MARKER}=${runId}`), graceMs: stopping ? 3000 : 1000 }).catch(() => [])
+    if (stubborn.length > 0) await log(`强制结束了 ${stubborn.length} 个残留进程：${stubborn.join('、')}`)
     await queue
     if (stopping) {
       // 正常停止：清理状态文件（§6.2）。
       await clearState(layout)
-    } else if (state !== null) {
-      // 意外退出：留下退出码，status 会显示；不自动重启。
+    } else {
+      // 意外退出或就绪检查失败：留下退出码与失败原因，status 会显示；不自动重启。
       await writeState(layout, { ...state, pid: null, hostPid: null, exitCode, stoppedAt: new Date().toISOString() })
     }
+    await lock.release()
   }
-  finish().catch(() => {}).finally(() => process.exit(exitCode))
+  finish().catch(error => { process.stderr.write(`tokenworks: ${error?.stack ?? error}\n`) }).finally(() => process.exit(exitCode))
 })

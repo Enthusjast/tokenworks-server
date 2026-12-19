@@ -7745,6 +7745,11 @@
       "description": "命令调 Host 远程方法的协议：/connect 换签名 cookie，POST /api/<namespace>/<method>。"
     },
     {
+      "path": "edition/runtime/cli/lib/lock.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "实例锁与操作锁：O_EXCL 锁文件记持有者进程身份，死锁按身份校验清理；会改状态的命令共用操作锁。"
+    },
+    {
       "path": "edition/runtime/cli/lib/options.mjs",
       "source": "词元工坊本仓新增文件",
       "description": "命令行参数解析；plugin 子命令原样转发。"
@@ -7760,9 +7765,19 @@
       "description": "安装布局与数据目录；profile 名 tokenworks，数据目录与桌面端分开。"
     },
     {
+      "path": "edition/runtime/cli/lib/pid-identity.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "进程身份：启动时刻、boot_id 与命令行摘要，PID 复用时不会把别人的进程当成自己的。"
+    },
+    {
       "path": "edition/runtime/cli/lib/private-dir.mjs",
       "source": "词元工坊本仓新增文件",
       "description": "私有目录：建出来并保证权限 0700，已经存在但权限更宽的也收紧。"
+    },
+    {
+      "path": "edition/runtime/cli/lib/process-tree.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "进程树与端口占用：按 /proc 找子孙进程、整组结束、按监听端口找孤儿 Runtime。"
     },
     {
       "path": "edition/runtime/cli/lib/process.mjs",
@@ -7778,6 +7793,11 @@
       "path": "edition/runtime/cli/lib/prompt.mjs",
       "source": "词元工坊本仓新增文件",
       "description": "不回显地读一行（口令、粘贴的回调 URL）。"
+    },
+    {
+      "path": "edition/runtime/cli/lib/readiness.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "就绪握手：启动地址、连接、健康 RPC、Web 首页与学校登录 backend 都通过才算就绪。"
     },
     {
       "path": "edition/runtime/cli/lib/redact.mjs",
@@ -7928,6 +7948,16 @@
       "path": "tools/test/runtime-gating.test.mjs",
       "source": "词元工坊本仓新增文件",
       "description": "profile 名门控与覆盖层的单测：三处判断放行 tokenworks，遥测与 desktopPlatform 不改。"
+    },
+    {
+      "path": "tools/test/runtime-lifecycle.test.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "生命周期的集成测试：假安装加假 Host 走 start / status / stop / restart、崩溃与孤儿，外加就绪握手、TLS 与 IPv6 传输、systemd 单元。"
+    },
+    {
+      "path": "tools/test/runtime-lock.test.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "锁、进程身份、进程树与端口占用的单测：并发、死锁清理、只删自己的锁、PID 复用、孤儿发现。"
     },
     {
       "path": "tools/test/runtime-package.test.mjs",

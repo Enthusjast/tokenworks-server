@@ -1,8 +1,9 @@
-// 进程管理：拉起监督进程、等就绪、停（§6.2）。
+// 进程管理：拉起监督进程、等就绪、停（§6.2、§7）。
 import { spawn } from 'node:child_process'
 import { readFile } from 'node:fs/promises'
 import { createServer } from 'node:net'
-import { isAlive, runningState } from './state.mjs'
+import { pidIdentity, sameIdentity } from './pid-identity.mjs'
+import { clearState, isAlive, runningState } from './state.mjs'
 
 /**
  * 启动监督进程。分离模式下 start 立刻返回，Host 的 stdout 由监督进程接走（否则管道会断）。
@@ -20,34 +21,40 @@ export function spawnSupervisor({ layout, args, env = {}, foreground = false }) 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 
 /**
- * 等状态文件里出现启动地址。
- * @returns {Promise<{ok: true, state: object} | {ok: false, reason: string}>}
+ * 等状态文件进入 ready（§7.3）：启动行、连接、健康 RPC、Web 首页、学校登录 backend 都过了才算。
+ * 监督进程退出、状态变成 failed 或超时都算失败。
+ * @returns {Promise<{ok: true, state: object} | {ok: false, reason: string, state?: object}>}
  */
 export async function waitForReady(layout, { timeoutMs = 180_000, pid } = {}) {
   const deadline = Date.now() + timeoutMs
   for (;;) {
     const { state, running } = await runningState(layout)
-    if (running && typeof state.launchURL === 'string' && state.launchURL.length > 0) return { ok: true, state }
+    if (running && state.phase === 'ready') return { ok: true, state }
+    if (running && state.phase === 'failed') return { ok: false, reason: 'failed', state }
     // 监督进程已经退出：不必再等。
-    if (pid !== undefined && !isAlive(pid)) return { ok: false, reason: 'supervisor-exited' }
-    if (Date.now() >= deadline) return { ok: false, reason: 'timeout' }
+    if (pid !== undefined && !isAlive(pid)) return { ok: false, reason: 'supervisor-exited', state: state ?? undefined }
+    if (Date.now() >= deadline) return { ok: false, reason: 'timeout', state: state ?? undefined }
     await sleep(200)
   }
 }
 
 /**
- * 停掉监督进程（它把 SIGTERM 转发给 Host，Host 首次 SIGTERM 优雅退出，最长 5 秒）。
- * @returns {Promise<{stopped: boolean, timedOut?: boolean, alreadyStopped?: boolean}>}
+ * 停掉监督进程（它把 SIGTERM 转发给 Host 的整个进程组，Host 首次 SIGTERM 优雅退出，最长 5 秒）。
+ * 只向状态文件里那个进程发信号：PID 被复用成别的进程时不动它，只清掉过期状态。
+ * @returns {Promise<{stopped: boolean, timedOut?: boolean, alreadyStopped?: boolean, stale?: boolean}>}
  */
 export async function stopSupervisor(layout, { timeoutMs = 30_000 } = {}) {
   const { state, running } = await runningState(layout)
-  if (!running) return { stopped: true, alreadyStopped: true }
+  if (!running) {
+    if (state !== null) await clearState(layout)
+    return { stopped: true, alreadyStopped: true, stale: state !== null }
+  }
   try { process.kill(state.pid, 'SIGTERM') } catch (error) {
-    if (error?.code === 'ESRCH') return { stopped: true, alreadyStopped: true }
+    if (error?.code === 'ESRCH') { await clearState(layout); return { stopped: true, alreadyStopped: true } }
     throw error
   }
   const deadline = Date.now() + timeoutMs
-  while (isAlive(state.pid)) {
+  while (sameIdentity(pidIdentity(state.pid), state)) {
     if (Date.now() >= deadline) return { stopped: false, timedOut: true }
     await sleep(100)
   }

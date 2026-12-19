@@ -45,8 +45,10 @@ function validate(raw) {
   concreteHost(config.host)
   if (config.publicUrl !== null && (typeof config.publicUrl !== 'string' || !/^https?:\/\//.test(config.publicUrl))) fail('publicUrl 必须是 http(s) 地址或 null')
   if (!Array.isArray(config.trustedHosts) || config.trustedHosts.some(host => typeof host !== 'string' || host.length === 0)) fail('trustedHosts 必须是字符串数组')
-  if (config.tls !== null && (typeof config.tls !== 'object' || typeof config.tls.cert !== 'string' || typeof config.tls.key !== 'string')) {
-    fail('tls 必须是 { cert, key } 或 null')
+  // ca 可选：证书不是自签的时候，命令连自己的 Host 要用它来验证（默认就信 cert 本身）。
+  if (config.tls !== null && (typeof config.tls !== 'object' || typeof config.tls.cert !== 'string' || typeof config.tls.key !== 'string'
+    || (config.tls.ca !== undefined && typeof config.tls.ca !== 'string'))) {
+    fail('tls 必须是 { cert, key, ca? } 或 null')
   }
   if (!Array.isArray(config.extraPatches) || config.extraPatches.some(file => typeof file !== 'string' || !path.isAbsolute(file))) {
     fail('extraPatches 必须是绝对路径数组')
@@ -58,6 +60,16 @@ function validate(raw) {
     fail('remotePassphraseFile 必须是绝对路径或 null')
   }
   return config
+}
+
+/**
+ * TLS 模式下命令连自己的 Host 要信任的证书（PEM 内容）：默认就是 tls.cert 本身（自签），也可以用 tls.ca 指 CA。
+ * @returns {Promise<string|undefined>}
+ */
+export async function trustedCa(config) {
+  if (config.tls === null) return undefined
+  const file = config.tls.ca ?? config.tls.cert
+  try { return await readFile(file, 'utf8') } catch (error) { fail(`读不到 TLS 证书 ${file}：${error?.code ?? error}`) }
 }
 
 /**

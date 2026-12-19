@@ -12,18 +12,34 @@ const unitPath = () => path.join(
   'systemd', 'user', 'tokenworks.service',
 )
 
-function unit(layout) {
+/** 单元文件的内容（§7.4）。导出给测试核对。 */
+export function unit(layout) {
   // 启动器：默认 ~/.local/bin/tokenworks；自定义前缀时用前缀里的那一份。
   const launcher = path.join(layout.current, 'bin', 'tokenworks')
   return `[Unit]
 Description=TokenWorks Runtime
 After=network-online.target
+# 反复起不来就停手，别无限重启。
+StartLimitIntervalSec=120
+StartLimitBurst=5
 
 [Service]
 Type=simple
 ExecStart=${launcher} start --foreground
+# 停止时由 systemd 收掉整个 cgroup：Host、Office、Chrome 一并结束。
+KillMode=control-group
+TimeoutStopSec=40
 Restart=on-failure
 RestartSec=5
+# 3 = 已经在运行：监督进程拿不到实例锁时退出码是 3，不该被当成故障重启。
+RestartPreventExitStatus=3
+UMask=0077
+# 资源上限按 Office、Chrome 与模型任务的实测再调。
+MemoryMax=8G
+TasksMax=512
+LimitNOFILE=65536
+NoNewPrivileges=true
+PrivateTmp=true
 
 [Install]
 WantedBy=default.target
@@ -44,6 +60,7 @@ export async function service(args) {
     if (reload.error !== undefined) out('没有找到 systemctl；装好 systemd 后再执行：systemctl --user daemon-reload')
     else if (reload.status !== 0) err(reload.stderr.trim())
     out('启用：systemctl --user enable --now tokenworks.service')
+    out('无人值守（退出登录后继续运行）：sudo loginctl enable-linger $USER')
     return 0
   }
   if (action === 'uninstall') {

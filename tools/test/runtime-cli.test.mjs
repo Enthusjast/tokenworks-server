@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url'
 import { DEFAULT_CONFIG, concreteHost, readConfig } from '../../edition/runtime/cli/lib/config.mjs'
 import { parseOptions, seconds } from '../../edition/runtime/cli/lib/options.mjs'
 import { PROFILE_NAME, resolve } from '../../edition/runtime/cli/lib/paths.mjs'
+import { identityFields, pidIdentity } from '../../edition/runtime/cli/lib/pid-identity.mjs'
 import { ensurePrivateDir } from '../../edition/runtime/cli/lib/private-dir.mjs'
 import { findLaunchURL, redact, tokenOf, withoutToken } from '../../edition/runtime/cli/lib/redact.mjs'
 import { clearState, readState, runningState, writeState } from '../../edition/runtime/cli/lib/state.mjs'
@@ -91,16 +92,28 @@ test('private directories are created 0700 and an existing loose one is tightene
   } finally { rmSync(root, { recursive: true, force: true }) }
 })
 
-test('the state file is 0600 and a dead pid is not running', async () => {
+test('the state file is 0600; running means the recorded process identity, so a dead or foreign pid is not running', async () => {
   const root = temp('tokenworks-runtime-state-')
   try {
     const layout = { stateHome: join(root, 'state'), stateFile: join(root, 'state', 'runtime.json') }
-    assert.deepEqual(await runningState(layout), { state: null, running: false })
-    await writeState(layout, { pid: process.pid, baseURL: 'http://127.0.0.1:3080', launchURL: 'http://127.0.0.1:3080/?token=t' })
+    const base = { baseURL: 'http://127.0.0.1:3080', launchURL: 'http://127.0.0.1:3080/?token=t' }
+    assert.deepEqual(await runningState(layout), { state: null, running: false, verified: null })
+    await writeState(layout, { ...identityFields(pidIdentity(process.pid)), ...base })
     assert.equal(statSync(layout.stateFile).mode & 0o777, 0o600)
     const live = await runningState(layout)
     assert.equal(live.running, true)
+    assert.equal(live.verified, 'identity')
     assert.equal(live.state.schemaVersion, 1)
+    // PID 还在，但启动时刻对不上：那是别人的进程。
+    await writeState(layout, { ...identityFields(pidIdentity(process.pid)), pidStartTime: '1', ...base })
+    const reused = await runningState(layout)
+    assert.equal(reused.running, false)
+    assert.equal(reused.verified, 'identity')
+    // 旧格式（没有身份字段）：只能按命令行判断，这个进程不是监督进程。
+    await writeState(layout, { pid: process.pid, ...base })
+    const heuristic = await runningState(layout)
+    assert.equal(heuristic.running, false)
+    assert.equal(heuristic.verified, 'heuristic')
     await writeState(layout, { pid: 2147483647, baseURL: 'http://127.0.0.1:3080' })
     assert.equal((await runningState(layout)).running, false)
     await clearState(layout)

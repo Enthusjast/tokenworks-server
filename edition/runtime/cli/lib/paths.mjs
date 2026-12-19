@@ -7,6 +7,9 @@ import path from 'node:path'
 /** profile 名：不用 desktop（CLI 保留名，事实 6），语义上 Runtime 也不是桌面。 */
 export const PROFILE_NAME = 'tokenworks'
 
+/** 实例编号：一个 Runtime 属于一个系统用户；多实例的布局见 §4.1。 */
+export const DEFAULT_INSTANCE_ID = 'default'
+
 /** 校园 profile 的 bundle 组成（事实 1、10）。 */
 export const PROFILE_BUNDLES = Object.freeze(['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app', '@ustc/tokenworks-desktop'])
 
@@ -34,6 +37,7 @@ export function resolve(env = process.env) {
   const campusPackage = runtimeTree === null ? null : path.join(runtimeTree, 'node_modules', '@ustc', 'tokenworks-desktop')
   return {
     prefix,
+    instanceId: DEFAULT_INSTANCE_ID,
     current,
     versionRoot,
     dataHome,

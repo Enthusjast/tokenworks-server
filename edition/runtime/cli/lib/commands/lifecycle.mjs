@@ -1,11 +1,14 @@
-// start / stop / restart / status / url / logs（§6.1、§6.2、§6.3）。
+// start / stop / restart / status / url / logs（§6.1、§6.2、§6.3、§7）。
+// 会改状态的命令都在操作锁里跑：并发时后来者立刻失败（退出码 3），不做双切换。
 import { once } from 'node:events'
 import { open, readFile, stat } from 'node:fs/promises'
 import { concreteHost, readConfig } from '../config.mjs'
 import { call } from '../host-client.mjs'
+import { readInstanceLock, withOperationLock } from '../lock.mjs'
 import { parseOptions, seconds } from '../options.mjs'
 import { resolve } from '../paths.mjs'
 import { ensurePrivateDir } from '../private-dir.mjs'
+import { findByRunMarker, findOrphans, orphanPorts, runMarkerOf, terminateTree } from '../process-tree.mjs'
 import { ensureProfile } from '../profile.mjs'
 import { logTail, portFree, spawnSupervisor, stopSupervisor, waitForReady } from '../process.mjs'
 import { withoutToken } from '../redact.mjs'
@@ -15,10 +18,12 @@ import { hostSession, profileId, requireInstalled } from '../session.mjs'
 const out = line => process.stdout.write(`${line}\n`)
 const err = line => process.stderr.write(`${line}\n`)
 
-/** 退出码：0 成功；1 失败；3 已运行；2 未运行。 */
-export async function start(args) {
-  const options = parseOptions(args, { booleans: ['foreground', 'safe'], strings: ['port', 'host', 'remote-passphrase-file'] })
-  const layout = resolve()
+const isLoopback = host => host === '127.0.0.1' || host === '::1'
+
+/** 端口上本实例的孤儿 Runtime（状态文件丢了、进程还在）。 */
+const orphansOn = (layout, port) => findOrphans(layout, [port])
+
+async function startUnlocked(layout, options) {
   await requireInstalled(layout)
   const config = await readConfig(layout)
   const port = Number(options.port ?? config.port)
@@ -31,7 +36,15 @@ export async function start(args) {
     err(`已经在运行（PID ${state.pid}，${state.baseURL}）。用 tokenworks restart 或 tokenworks stop。`)
     return 3
   }
-  if (host !== '127.0.0.1') err(`警告：监听地址是 ${host}，不是 127.0.0.1；Runtime 默认只对本机开放（§8.1）。`)
+  // 监督进程正在启动（拿着实例锁）时不能再起一个。
+  const holder = await readInstanceLock(layout)
+  if (holder !== null) { err(`另一个监督进程正在启动这个实例（PID ${holder.pid}）。`); return 3 }
+  if (!isLoopback(host)) err(`警告：监听地址是 ${host}，不是本机回环地址；Runtime 默认只对本机开放（§8.1）。`)
+  const orphans = orphansOn(layout, port)
+  if (orphans.length > 0) {
+    err(`端口 ${port} 被本实例的孤儿 Runtime 占用（PID ${orphans.map(identity => identity.pid).join('、')}）；tokenworks stop 会清理它。`)
+    return 1
+  }
   if (!(await portFree(port, host))) {
     err(`端口 ${port} 已被占用。换一个：tokenworks start --port <端口>`)
     return 1
@@ -56,7 +69,13 @@ export async function start(args) {
 
   const ready = await waitForReady(layout, { pid: child.pid })
   if (!ready.ok) {
-    err(ready.reason === 'supervisor-exited' ? '启动失败，监督进程已退出。日志末尾：' : '等待就绪超时。日志末尾：')
+    const exitCode = ready.state?.exitCode
+    const reason = {
+      failed: '就绪检查没有通过。',
+      'supervisor-exited': Number.isInteger(exitCode) ? `启动失败：Host 在就绪之前退出（退出码 ${exitCode}）。` : '启动失败，监督进程已退出。',
+      timeout: '等待就绪超时。',
+    }[ready.reason] ?? '启动失败。'
+    err(`${reason}日志末尾：`)
     const tail = await logTail(layout)
     if (tail.length > 0) err(tail)
     else err('日志是空的：用 tokenworks start --foreground 在前台跑一遍，看监督进程自己的报错。')
@@ -66,21 +85,47 @@ export async function start(args) {
   out(`已启动：${ready.state.baseURL}`)
   // 启动地址带一次性登录凭据：不进默认输出，要用就显式 `tokenworks url --token`。
   out('打开 Web 界面：tokenworks url --token（地址里带一次性登录凭据，所以不在默认输出里）')
+  if (ready.state.checks?.configuration === false) out('学校登录配置还没有下发：在 Web 界面里下载，或 tokenworks config import <文件>。')
   out('（tokenworks status 看状态；tokenworks login 登录学校账号。）')
+  return 0
+}
+
+/** 退出码：0 成功；1 失败；3 已运行。 */
+export async function start(args) {
+  const options = parseOptions(args, { booleans: ['foreground', 'safe'], strings: ['port', 'host', 'remote-passphrase-file'] })
+  const layout = resolve()
+  return withOperationLock(layout, () => startUnlocked(layout, options), { command: `start ${args.join(' ')}`.trim() })
+}
+
+async function stopUnlocked(layout, options) {
+  const config = await readConfig(layout).catch(() => null)
+  const { state } = await runningState(layout)
+  const result = await stopSupervisor(layout, { timeoutMs: seconds(options.timeout, 30) * 1000 })
+  if (result.timedOut === true) { err('超时：监督进程没有退出。可以再试一次，或手动结束它。'); return 1 }
+  // 状态文件丢了或已过期、进程还在的情况：按端口找到本实例的孤儿 Runtime 并结束它。
+  let cleaned = 0
+  if (result.alreadyStopped === true) {
+    for (const orphan of findOrphans(layout, orphanPorts(config, state))) {
+      // 监督进程已经不在了：除了进程组和还在的子孙，按启动标记把逃出进程组的也找出来。
+      const marker = runMarkerOf(orphan.pid)
+      await terminateTree({ root: orphan.pid, group: orphan.pid, pids: marker === null ? [] : findByRunMarker(marker), graceMs: 5000 }).catch(() => {})
+      cleaned += 1
+    }
+  }
+  if (result.alreadyStopped !== true) out('已停止。')
+  else if (cleaned === 0) out('没有在运行。')
+  if (result.stale === true && cleaned === 0) out('状态文件里的进程已经不在了，已清理过期状态。')
+  if (cleaned > 0) out(`清理了 ${cleaned} 个孤儿 Runtime 进程。`)
   return 0
 }
 
 export async function stop(args) {
   const options = parseOptions(args, { strings: ['timeout'] })
   const layout = resolve()
-  const result = await stopSupervisor(layout, { timeoutMs: seconds(options.timeout, 30) * 1000 })
-  if (result.alreadyStopped === true) { out('没有在运行。'); return 0 }
-  if (result.timedOut === true) { err('超时：监督进程没有退出。可以再试一次，或手动结束它。'); return 1 }
-  out('已停止。')
-  return 0
+  return withOperationLock(layout, () => stopUnlocked(layout, options), { command: `stop ${args.join(' ')}`.trim() })
 }
 
-/** restart = stop 之后 start；`--timeout` 归 stop，其余参数归 start。 */
+/** restart = stop 之后 start，两步在同一把操作锁里；`--timeout` 归 stop，其余参数归 start。 */
 export async function restart(args) {
   const stopArgs = []
   const startArgs = []
@@ -90,9 +135,12 @@ export async function restart(args) {
     if (arg.startsWith('--timeout=')) { stopArgs.push(arg); continue }
     startArgs.push(arg)
   }
-  const stopped = await stop(stopArgs)
-  if (stopped !== 0) return stopped
-  return start(startArgs)
+  const layout = resolve()
+  return withOperationLock(layout, async () => {
+    const stopped = await stopUnlocked(layout, parseOptions(stopArgs, { strings: ['timeout'] }))
+    if (stopped !== 0) return stopped
+    return startUnlocked(layout, parseOptions(startArgs, { booleans: ['foreground', 'safe'], strings: ['port', 'host', 'remote-passphrase-file'] }))
+  }, { command: `restart ${args.join(' ')}`.trim() })
 }
 
 export async function status(args) {
@@ -103,9 +151,11 @@ export async function status(args) {
   if (options.json === true) {
     out(JSON.stringify({
       running,
+      instanceId: layout.instanceId,
       ...(state === null ? {} : {
         pid: state.pid, hostPid: state.hostPid, baseURL: state.baseURL, version: state.version, dshVersion: state.dshVersion,
-        startedAt: state.startedAt, exitCode: state.exitCode ?? null,
+        phase: state.phase ?? null, checks: state.checks ?? null,
+        startedAt: state.startedAt, readyAt: state.readyAt ?? null, exitCode: state.exitCode ?? null,
       }),
       account,
     }, null, 2))
@@ -114,12 +164,14 @@ export async function status(args) {
   if (!running) {
     out('未运行。')
     if (state?.exitCode !== undefined && state.exitCode !== null) out(`上次退出码：${state.exitCode}`)
+    if (state?.phase === 'failed') out(`就绪检查没有通过：${Object.entries(state.checks ?? {}).filter(([, passed]) => !passed).map(([name]) => name).join('、')}`)
     return 2
   }
   out('运行中')
   out(`  PID ${state.pid}（Host ${state.hostPid}）`)
   out(`  地址 ${state.baseURL}`)
   out(`  版本 ${state.version}（DSH ${state.dshVersion}）`)
+  out(`  阶段 ${state.phase ?? '未知'}${state.phase === 'ready' && state.checks?.configuration === false ? '（学校登录配置未下发）' : ''}`)
   out(`  启动于 ${state.startedAt}`)
   out(`  账号 ${account ?? '未知'}`)
   return 0
