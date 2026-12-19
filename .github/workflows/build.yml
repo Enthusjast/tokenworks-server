@@ -11,6 +11,16 @@ on:
         description: 构建版本（留空则用 <productVersion>-test.<日期>.<运行序号>）
         required: false
         type: string
+      release:
+        description: 正式发布构建（不复用校园插件构建缓存）
+        required: false
+        type: boolean
+        default: false
+      verify-reproducible:
+        description: 完整构建两次并逐字节比较两次的产物（慢；release 为 true 时也会跑）
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -24,6 +34,8 @@ jobs:
     name: 构建安装包（Linux x64）
     runs-on: ubuntu-24.04
     timeout-minutes: 120
+    outputs:
+      components: ${{ steps.build.outputs.components }}
     steps:
       - uses: actions/checkout@v4
 
@@ -32,6 +44,7 @@ jobs:
         uses: ./.github/actions/build-runtime
         with:
           version: ${{ inputs.version }}
+          release: ${{ inputs.release }}
           hf-endpoint: ${{ vars.TOKENWORKS_HF_ENDPOINT }}
 
       # 安装包约 0.9 GB，超过 GitHub Actions 附件的免费额度（500 MB），所以默认只传校验与证据；
@@ -44,6 +57,7 @@ jobs:
           path: |
             .local/release/evidence
             .local/release/*.sha256
+            .local/release/components-digests.json
           retention-days: 7
           if-no-files-found: error
 
@@ -68,4 +82,60 @@ jobs:
             echo
             echo "- 安装包：\`$FILE\`"
             echo "- SHA-256：\`$(cut -d' ' -f1 ".local/release/$FILE.sha256")\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # 可复现构建（§12.1）：两台互不相干的 Runner 各完整构建一次，再逐字节比较两次的产物。
+  # 只在手动触发且勾选时（或手动触发的正式发布构建）跑；普通的 push / PR 构建不做两次。
+  reproducible:
+    name: 可复现构建（${{ matrix.root }}）
+    if: ${{ github.event_name == 'workflow_dispatch' && (inputs.verify-reproducible == true || inputs.release == true) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        root: [a, b]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 构建、探针、单测与打包
+        id: build
+        uses: ./.github/actions/build-runtime
+        with:
+          version: ${{ inputs.version }}
+          # 两次构建都不复用校园插件构建缓存：复用缓存会让第二次构建的输入与第一次不同。
+          release: 'true'
+          hf-endpoint: ${{ vars.TOKENWORKS_HF_ENDPOINT }}
+
+      - name: 上传两次构建的产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: runtime-package-${{ matrix.root }}
+          path: |
+            .local/release/*.tar.zst
+            .local/release/*.sha256
+            .local/release/components-digests.json
+          retention-days: 1
+          if-no-files-found: error
+
+  compare:
+    name: 比较两次构建
+    needs: reproducible
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: runtime-package-*
+          path: .local/reproducible
+
+      - name: 逐字节比较两次构建的产物
+        run: |
+          node tools/build/verify-reproducible.mjs .local/reproducible/runtime-package-a .local/reproducible/runtime-package-b
+          {
+            echo "### 可复现构建通过"
+            echo
+            echo "- 两次构建的产物逐字节相同：\`$(ls .local/reproducible/runtime-package-a | tr '\n' ' ')\`"
           } >> "$GITHUB_STEP_SUMMARY"

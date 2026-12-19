@@ -16,6 +16,7 @@ import { findOrphans, orphanPorts } from '../process-tree.mjs'
 import { portFree } from '../process.mjs'
 import { tokenOf } from '../redact.mjs'
 import { accountStatus } from '../session.mjs'
+import { componentState } from './component.mjs'
 import { runProxyChecks } from './proxy.mjs'
 import { readState, runningState } from '../state.mjs'
 import { SWITCHED_PHASES, readUpdateJournal } from '../update-journal.mjs'
@@ -102,6 +103,16 @@ export async function doctor(args) {
 
   const info = await versions(layout)
   check('install', 'version-info', '版本信息', info.version !== 'unknown', `Runtime ${info.version}，DSH ${info.dshVersion}，Node ${info.node}`)
+  // 按需组件（§12.3）：默认安装的组件缺了要提示；装了一半的要报。
+  if (layout.versionRoot !== null) {
+    const components = await readJson(path.join(layout.versionRoot, 'share', 'components.json'))
+    for (const entry of Array.isArray(components?.components) ? components.components : []) {
+      const state = await componentState(layout.versionRoot, entry)
+      if (state.files === state.expected) check('install', `component-${entry.id}`, `组件 ${entry.title}`, true, `${entry.id} 已安装`)
+      else if (state.files > 0) check('install', `component-${entry.id}`, `组件 ${entry.title}`, false, `${entry.id} 只装了 ${state.files}/${state.expected} 个文件；tokenworks component install ${entry.id} 重装`)
+      else check('install', `component-${entry.id}`, `组件 ${entry.title}`, true, `${entry.id} 没有安装${entry.default ? '（默认安装的组件，装脚本会补装）' : ''}；tokenworks component install ${entry.id}`, 'warn')
+    }
+  }
   if (info.nodeExpected !== undefined && info.node !== 'unknown') {
     check('install', 'bundled-node', '自带 Node', info.node === `v${info.nodeExpected}`, `期望 v${info.nodeExpected}，实际 ${info.node}`)
   }

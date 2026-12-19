@@ -59,11 +59,11 @@ function fakeChild(code = 0) {
 }
 
 /** 跑 plugin() 并收集 stdout/stderr（经 setOutput 接走，不改全局的标准流）。 */
-async function runPlugin(args) {
+async function runPlugin(args, injected = {}) {
   const lines = { out: [], err: [] }
   const stream = key => ({ write: chunk => { lines[key].push(String(chunk)); return true } })
   setOutput({ out: stream('out'), err: stream('err') })
-  try { return { code: await plugin(args), stdout: lines.out.join(''), stderr: lines.err.join('') } } finally { setOutput() }
+  try { return { code: await plugin(args, injected), stdout: lines.out.join(''), stderr: lines.err.join('') } } finally { setOutput() }
 }
 
 test('the subcommand is the first non-option argument', () => {
@@ -111,13 +111,29 @@ test('pnpm is found wherever the package puts it, and the shim runs it with the 
 
 test('commands that change the profile dependencies are refused without running anything', async () => {
   await withInstallation({}, async fixture => {
-    for (const args of [['add', 'left-pad'], ['install'], ['update'], ['remove', 'left-pad'], ['allow-version', 'x@1', '--dsh-version', '1'], ['exec', 'sh'], ['link', '../x']]) {
+    for (const args of [['update'], ['allow-version', 'x@1', '--dsh-version', '1'], ['exec', 'sh'], ['link', '../x'], ['import'], ['dlx', 'x'], ['publish']]) {
       const result = await runPlugin(args)
       assert.equal(result.code, 1, args.join(' '))
       assert.match(result.stderr, /不会执行/)
       assert.equal(existsSync(fixture.marker), false, `被拒绝的命令不能启动 dsh：${args.join(' ')}`)
       assert.equal(existsSync(join(fixture.layout.stateHome, 'bin', 'pnpm')), false, '被拒绝的命令不生成垫片')
     }
+  })
+})
+
+test('the managed subcommands are answered here and never reach dsh or pnpm', async () => {
+  await withInstallation({}, async fixture => {
+    const spawnImpl = () => { throw new Error('自己实现的子命令不转发给 dsh') }
+    await assert.rejects(plugin(['install'], { spawnImpl }), error => error.code === 'usage')
+    await assert.rejects(plugin(['add', './local'], { spawnImpl }), error => error.code === 'invalid-spec')
+    await assert.rejects(plugin(['remove', 'left-pad'], { spawnImpl }), error => error.code === 'not-installed' && error.exit === 1)
+    const listed = await runPlugin(['list', '--json'], { spawnImpl })
+    assert.equal(listed.code, 0, listed.stderr)
+    assert.deepEqual(JSON.parse(listed.stdout), { ok: true, plugins: [] })
+    const audited = await runPlugin(['audit', '--json'], { spawnImpl })
+    assert.deepEqual(JSON.parse(audited.stdout), { ok: true, records: [] })
+    assert.equal(existsSync(fixture.marker), false)
+    assert.equal(existsSync(join(fixture.layout.stateHome, 'bin', 'pnpm')), false, '查询自己实现的子命令不需要垫片')
   })
 })
 

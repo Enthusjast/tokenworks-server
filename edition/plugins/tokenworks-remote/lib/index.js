@@ -309,6 +309,9 @@ export default class TokenworksRemote extends TypertRemoteService {
     this.requestApprovalEscalation(record, { deviceId }).then(() => phoneApprovalAllowed(this, record, deviceId), () => {})
   }
 
+  /** 不带条目的一次性 owner 口令核对（§11.1 插件安装等动作的 owner 确认）；与确认共用全局失败计数和退避。 */
+  async verifyOwnerPassphrase(passphrase) { return throughGateway(() => this.ownerConfirmation.verify(passphrase)) }
+
   /** 统一确认中心（§10.4）：现在等机主处理的事项，按创建时间排序，序号从 1 开始。 */
   pending() { return this.center.pending() }
   async confirmPending(index, passphrase) { return throughGateway(() => this.center.confirmPending(index, passphrase)) }
@@ -410,7 +413,7 @@ async function readPhoneActivity(service) {
 
 for (const method of ['offered', 'status', 'setChannel', 'decideEnrollment', 'removeDevice', 'removeAllDevices', 'resetIdentity', 'clearEnrollBlock', 'sameNameHosts', 'rename', 'workspaces', 'setWorkspaceOpen',
   'ownerConfirmations', 'confirmOwnerAction', 'cancelOwnerAction', 'rotateOwnerPassphrase',
-  'pending', 'confirmPending', 'cancelPending', 'events', 'approvals', 'answerApproval']) {
+  'pending', 'confirmPending', 'cancelPending', 'events', 'approvals', 'answerApproval', 'verifyOwnerPassphrase']) {
   Remote(method)(TokenworksRemote.prototype[method], {
     kind: 'method', name: method, static: false, private: false,
     addInitializer(initializer) { initializers.push(initializer) },

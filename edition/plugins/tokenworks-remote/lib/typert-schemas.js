@@ -35,5 +35,7 @@ export const descriptors = [
   // 无人值守审批（计划 §10.5）：提权审批的「允许」必须带 owner 口令。
   ['approvals', []],
   ['answerApproval', [parameter('id', id), parameter('decision', z.enum(['allow-once', 'reject'])), optional('passphrase', passphrase)]],
+  // 不带条目的一次性 owner 口令核对（插件安装等动作的 owner 确认）。
+  ['verifyOwnerPassphrase', [parameter('passphrase', passphrase)]],
 ].map(([method, parameters]) => ({ id: `${pkg}#tokenworksRemote/${method}`, service: 'tokenworksRemote', namespace: 'tokenworksRemote', method, parameters, result,
   invocation: { kind: 'direct' }, sourceLocation: { file: 'lib/index.js', line: 1, column: 1 } }))

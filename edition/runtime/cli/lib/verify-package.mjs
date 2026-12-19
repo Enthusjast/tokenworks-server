@@ -4,6 +4,9 @@
 // 内容一致」加上「目录里没有清单外的文件、符号链接或别的特殊文件」等于整棵树与打包时逐字节相同。
 // 路径一律按相对路径处理：绝对路径、`..`、反斜杠、重复路径都拒绝。
 //
+// 按需组件（§12.3）：核心包的清单不含组件文件，它们的哈希在 share/components.json 里按组件登记。
+// 装了的组件按组件清单逐文件核对；没装的组件允许缺；两边都没登记的文件仍然是清单外。
+//
 //   node verify-package.mjs <版本目录>        # 成功打印一行 JSON，失败退出码 1
 import { createHash } from 'node:crypto'
 import { createReadStream } from 'node:fs'
@@ -16,6 +19,7 @@ import { pathToFileURL } from 'node:url'
 export const MAX_PACKAGE_FILES = 200_000
 export const MAX_PACKAGE_BYTES = 8 * 1024 * 1024 * 1024
 const MANIFEST_RELATIVE = 'share/manifest.json'
+const COMPONENTS_RELATIVE = 'share/components.json'
 const HASH_CONCURRENCY = 8
 
 const failure = (code, message, details) => Object.assign(new Error(message), { code, ...(details === undefined ? {} : { details }) })
@@ -54,12 +58,47 @@ async function mapLimit(items, limit, worker) {
   await Promise.all(runners)
 }
 
+/** 组件清单里的文件表：路径 → 条目（带组件 id）；格式不对就让整包判为无效。 */
+export function componentFileEntries(document) {
+  if (document === null || typeof document !== 'object' || document.schemaVersion !== 1 || !Array.isArray(document.components)) {
+    throw failure('package-invalid', '组件清单的格式不对')
+  }
+  const files = new Map()
+  const ids = new Set()
+  for (const component of document.components) {
+    const id = component?.id
+    if (typeof id !== 'string' || !/^[a-z0-9][a-z0-9-]{0,63}$/.test(id)) throw failure('package-invalid', `组件清单里的组件 id 不合法：${JSON.stringify(id ?? null)}`)
+    if (ids.has(id)) throw failure('package-invalid', `组件清单里重复出现组件：${id}`)
+    ids.add(id)
+    if (typeof component.title !== 'string' || typeof component.default !== 'boolean' || !Array.isArray(component.files)
+      || !packageRelativePath(component.archive) || !Number.isSafeInteger(component.bytes) || component.bytes < 0
+      || typeof component.sha256 !== 'string' || !/^[a-f0-9]{64}$/.test(component.sha256)) {
+      throw failure('package-invalid', `组件 ${id} 的登记不合法`)
+    }
+    for (const entry of component.files) {
+      const where = JSON.stringify(entry?.path ?? null)
+      if (entry === null || typeof entry !== 'object' || !packageRelativePath(entry.path)
+        || !Number.isSafeInteger(entry.bytes) || entry.bytes < 0 || typeof entry.sha256 !== 'string' || !/^[a-f0-9]{64}$/.test(entry.sha256)) {
+        throw failure('package-invalid', `组件 ${id} 的文件条目不合法：${where}`)
+      }
+      if (files.has(entry.path)) throw failure('package-invalid', `组件清单里重复出现：${entry.path}`)
+      files.set(entry.path, { ...entry, component: id })
+    }
+  }
+  return files
+}
+
 /**
  * @param {string} root 版本目录（已解包）
- * @param {{manifestFile?: string, manifest?: object}} [options]
- * @returns {Promise<{files: number, bytes: number, version?: string, target?: string}>}
+ * @param {{manifestFile?: string, manifest?: object, componentsFile?: string, components?: object|null}} [options]
+ *   components：直接给组件清单文档；给 null 表示「不看组件」（目录里必须只有核心清单里的文件）。
+ * @returns {Promise<{files: number, bytes: number, version?: string, target?: string, components: Record<string, {installed: boolean, files: number, expected: number}>}>}
+ *   components：每个组件装了几个文件、一共应有几个（files < expected 就是装了一半）。
  */
-export async function verifyPackageTree(root, { manifestFile = path.join(root, 'share', 'manifest.json'), manifest } = {}) {
+export async function verifyPackageTree(root, {
+  manifestFile = path.join(root, 'share', 'manifest.json'), manifest,
+  componentsFile = path.join(root, 'share', 'components.json'), components,
+} = {}) {
   let document = manifest
   if (document === undefined) {
     try { document = JSON.parse(await readFile(manifestFile, 'utf8')) } catch { throw failure('package-invalid', `读不了安装清单：${manifestFile}`) }
@@ -80,6 +119,22 @@ export async function verifyPackageTree(root, { manifestFile = path.join(root, '
     listed.set(entry.path, entry)
   }
 
+  let componentDocument = components
+  if (componentDocument === undefined) {
+    componentDocument = await readFile(componentsFile, 'utf8').then(text => JSON.parse(text), error => {
+      if (error?.code === 'ENOENT') return null
+      throw failure('package-invalid', `读不了组件清单：${componentsFile}`)
+    })
+  }
+  const componentFiles = componentDocument === null ? new Map() : componentFileEntries(componentDocument)
+  for (const path of componentFiles.keys()) {
+    if (listed.has(path)) throw failure('package-invalid', `组件清单与核心清单重复登记：${path}`)
+  }
+  const installed = new Map()
+  for (const entry of componentFiles.values()) installed.set(entry.component, (installed.get(entry.component) ?? 0) + 1)
+  const expected = new Map(installed)
+  for (const id of installed.keys()) installed.set(id, 0)
+
   const own = path.relative(root, manifestFile).split(path.sep).join('/')
   const found = await walk(root)
   const problems = []
@@ -90,9 +145,10 @@ export async function verifyPackageTree(root, { manifestFile = path.join(root, '
     if (item.path === own) continue
     if (item.entry.isSymbolicLink()) { problems.push(`${item.path}（符号链接）`); continue }
     if (!item.entry.isFile()) { problems.push(`${item.path}（不是普通文件）`); continue }
-    const entry = listed.get(item.path)
+    const entry = listed.get(item.path) ?? componentFiles.get(item.path)
     if (entry === undefined) { problems.push(`${item.path}（清单外）`); continue }
-    seen.add(item.path)
+    if (listed.has(item.path)) seen.add(item.path)
+    else installed.set(entry.component, installed.get(entry.component) + 1)
     const info = await lstat(item.full)
     if (info.size !== entry.bytes) { problems.push(`${item.path}（大小 ${info.size} ≠ ${entry.bytes}）`); continue }
     total += info.size
@@ -113,6 +169,7 @@ export async function verifyPackageTree(root, { manifestFile = path.join(root, '
     files: listed.size, bytes: total,
     ...(typeof document.version === 'string' ? { version: document.version } : {}),
     ...(typeof document.target === 'string' ? { target: document.target } : {}),
+    components: Object.fromEntries([...installed].map(([id, count]) => [id, { installed: count > 0, files: count, expected: expected.get(id) }])),
   }
 }
 

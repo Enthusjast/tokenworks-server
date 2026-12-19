@@ -37,6 +37,9 @@ outputs:
   sha512:
     description: 安装包 SHA-512（base64）
     value: ${{ steps.package.outputs.sha512 }}
+  components:
+    description: 按需组件归档的摘要（components-digests.json 的 JSON 字符串；没有组件时是 []）
+    value: ${{ steps.package.outputs.components }}
 
 runs:
   using: composite
@@ -163,13 +166,23 @@ runs:
         echo "file=$file" >> "$GITHUB_OUTPUT"
         mkdir -p .local/release/evidence
         cp "$archive" "$archive.sha256" .local/release/
+        # 按需组件（§12.3）：组件归档、它们的 .sha256 与 components-digests.json 一起进 .local/release，
+        # 与核心包同一套签名清单。
+        artifacts_dir=$(dirname "$archive")
+        if [ -f "$artifacts_dir/components-digests.json" ]; then
+          while read -r component_file; do
+            [ -n "$component_file" ] || continue
+            cp "$artifacts_dir/$component_file" "$artifacts_dir/$component_file.sha256" .local/release/
+          done < <(node -p "require('$artifacts_dir/components-digests.json').map(entry => entry.fileName).join('\n')")
+          cp "$artifacts_dir/components-digests.json" .local/release/
+        fi
         receipts=(.local/src-*/source-receipt.json)
         if [ "${#receipts[@]}" -ne 1 ] || [ ! -f "${receipts[0]}" ]; then
           echo "期望恰好一份源码快照回执，实际：${receipts[*]}" >&2
           exit 1
         fi
         cp "${receipts[0]}" desktop.lock.json .local/release/evidence/
-        (cd .local/release && sha256sum -c "$file.sha256")
+        (cd .local/release && for sum in ./*.sha256; do sha256sum -c "$sum"; done)
         # 摘要从归档现场算出并作为输出交给签名作业；签名作业只拿这些数，不接触包。
         node -e '
           const { createHash } = require("node:crypto")
@@ -185,4 +198,13 @@ runs:
               writeFileSync(".local/release/evidence/digests.json", `${JSON.stringify(digests, null, 2)}\n`)
               for (const [key, value] of Object.entries(digests)) console.log(`${key}=${value}`)
             })' ".local/release/$file" >> "$GITHUB_OUTPUT"
+        if [ -f .local/release/components-digests.json ]; then
+          {
+            echo "components<<EOF"
+            node -p "JSON.stringify(require('./.local/release/components-digests.json'))"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+        else
+          echo "components=[]" >> "$GITHUB_OUTPUT"
+        fi
         echo "archive=$archive" >> "$GITHUB_OUTPUT"

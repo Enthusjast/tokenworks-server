@@ -39,9 +39,9 @@ jobs:
 
       - name: 单元测试
         run: |
-          node --test tools/test/runtime-cli.test.mjs tools/test/runtime-contract.test.mjs tools/test/runtime-update.test.mjs tools/test/runtime-gating.test.mjs \
-            tools/test/runtime-package.test.mjs tools/test/runtime-plugin.test.mjs tools/test/runtime-lock.test.mjs \
-            tools/test/runtime-lifecycle.test.mjs tools/test/runtime-transaction.test.mjs \
+          node --test tools/test/runtime-cli.test.mjs tools/test/runtime-contract.test.mjs tools/test/runtime-component.test.mjs tools/test/runtime-update.test.mjs tools/test/runtime-gating.test.mjs \
+            tools/test/runtime-package.test.mjs tools/test/runtime-plugin.test.mjs tools/test/runtime-plugin-install.test.mjs tools/test/runtime-lock.test.mjs \
+            tools/test/runtime-lifecycle.test.mjs tools/test/runtime-transaction.test.mjs tools/test/runtime-build.test.mjs \
             tools/test/runtime-diagnostics.test.mjs tools/test/runtime-remote.test.mjs \
             tools/test/runtime-login.test.mjs tools/test/runtime-proxy.test.mjs \
             tools/test/install-script.test.mjs tools/test/source-receipt.test.mjs

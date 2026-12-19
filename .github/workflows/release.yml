@@ -38,6 +38,8 @@ jobs:
       bytes: ${{ steps.build.outputs.bytes }}
       sha256: ${{ steps.build.outputs.sha256 }}
       sha512: ${{ steps.build.outputs.sha512 }}
+      # 按需组件归档的摘要（JSON；没有拆分时为空）：sign-channel 只拿它，不下载组件包。
+      components: ${{ steps.build.outputs.components }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -121,11 +123,33 @@ jobs:
               --notes "这是 \`tokenworks update\` 读取的渠道指针，不是人工下载的版本。安装包在 \`v$VERSION\`。"
           fi
           gh release upload "$CHANNEL" ".local/release/$FILE" ".local/release/$FILE.sha256" --clobber
-          # 渠道 Release 只留当前与上一版安装包，历史版本由各自的 v<版本> Release 保留。
+          # 渠道 Release 只留当前与上一版的安装包（核心包和它们的组件包），历史版本由各自的 v<版本> Release 保留。
           # 清理是锦上添花：列表为空或 gh 报错都不该让已经上传好的发布失败。
-          gh release view "$CHANNEL" --json assets --jq '.assets[].name' \
-            | { grep '^tokenworks-runtime-.*\.tar\.zst$' || true; } | sort -V | head -n -2 \
-            | while read -r old; do gh release delete-asset "$CHANNEL" "$old" --yes; done || true
+          names=$(gh release view "$CHANNEL" --json assets --jq '.assets[].name' || true)
+          printf '%s\n' "$names" \
+            | { grep -E '^tokenworks-runtime-.+-linux-x64(\.[a-z0-9-]+)?\.tar\.zst$' || true; } \
+            | sed -E 's/^tokenworks-runtime-(.+)-linux-x64(\.[a-z0-9-]+)?\.tar\.zst$/\1/' | sort -V -u | head -n -2 \
+            | while read -r old; do
+                printf '%s\n' "$names" | { grep -E "^tokenworks-runtime-${old}-linux-x64(\.[a-z0-9-]+)?\.tar\.zst$" || true; } \
+                  | while read -r name; do gh release delete-asset "$CHANNEL" "$name" --yes; done
+              done || true
+
+      # 按需组件（§12.3）：组件包与它们的摘要索引上传到版本 Release 和渠道 Release（清单里的下载地址在渠道前缀之下）。
+      # 放在渠道 Release 建好之后：第一次发布时它还不存在。
+      - name: 上传组件包
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.build.outputs.version }}
+          CHANNEL: ${{ steps.build.outputs.channel }}
+        run: |
+          shopt -s nullglob
+          archives=(.local/release/tokenworks-runtime-"$VERSION"-linux-x64.*.tar.zst)
+          if [ ${#archives[@]} -eq 0 ]; then echo "这个版本没有按需组件"; exit 0; fi
+          files=()
+          for archive in "${archives[@]}"; do files+=("$archive" "$archive.sha256"); done
+          if [ -f .local/release/components-digests.json ]; then files+=(.local/release/components-digests.json); fi
+          gh release upload "v$VERSION" "${files[@]}" --clobber
+          gh release upload "$CHANNEL" "${files[@]}" --clobber
 
       - name: 作业摘要
         env:
@@ -158,6 +182,7 @@ jobs:
       BYTES: ${{ needs.build-upload.outputs.bytes }}
       SHA256: ${{ needs.build-upload.outputs.sha256 }}
       SHA512: ${{ needs.build-upload.outputs.sha512 }}
+      COMPONENTS: ${{ needs.build-upload.outputs.components }}
       RUNTIME_UPDATE_PRIVATE_KEY: ${{ secrets.RUNTIME_UPDATE_PRIVATE_KEY }}
     steps:
       - uses: actions/checkout@v4
@@ -216,6 +241,11 @@ jobs:
             fs.writeFileSync(".local/runtime-updates.json", `${JSON.stringify(config, null, 2)}\n`)'
           umask 077
           printf '%s\n' "$RUNTIME_UPDATE_PRIVATE_KEY" > .local/key.pem
+          # 有按需组件时，把构建作业给的摘要索引一并签进组件清单（同一把钥匙、同一个渠道）。
+          if [ -n "$COMPONENTS" ] && [ "$COMPONENTS" != "[]" ]; then
+            printf '%s\n' "$COMPONENTS" > .local/components-digests.json
+            extra+=(--components .local/components-digests.json)
+          fi
           TOKENWORKS_RUNTIME_UPDATES_CONFIG="$PWD/.local/runtime-updates.json" \
             node tools/release/runtime-update-manifest.mjs --version "$VERSION" --key .local/key.pem --file-name "$FILE" \
               --bytes "$BYTES" --sha256 "$SHA256" --sha512 "$SHA512" --out .local/release "${extra[@]}"
@@ -227,6 +257,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release upload "$CHANNEL" .local/release/latest-runtime-linux-x64.json .local/release/latest-runtime-linux-x64.json.sig --clobber
+          if [ -f .local/release/latest-runtime-linux-x64.components.json ]; then
+            gh release upload "$CHANNEL" .local/release/latest-runtime-linux-x64.components.json .local/release/latest-runtime-linux-x64.components.json.sig --clobber
+          fi
 
       - name: 清理私钥
         if: always()

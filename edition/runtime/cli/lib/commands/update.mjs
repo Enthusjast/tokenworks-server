@@ -26,12 +26,13 @@ import { runningState } from '../state.mjs'
 import { softwareUpdateSource, verifiedSoftwareRelease } from '../software-update-protocol.mjs'
 import { SWITCHED_PHASES, TERMINAL_PHASES, readUpdateJournal, writeUpdateJournal } from '../update-journal.mjs'
 import { verifyPackageTree } from '../verify-package.mjs'
+import { restoreComponents } from './component.mjs'
 import { versions } from './doctor.mjs'
 import { serviceActive } from './service.mjs'
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
-const TARGET = 'runtime-linux-x64'
-const MANIFEST_NAME = `latest-${TARGET}.json`
+export const TARGET = 'runtime-linux-x64'
+export const MANIFEST_NAME = `latest-${TARGET}.json`
 const MiB = 1024 * 1024
 /** 下载前要留出的空间：压缩包 + 解压后的大约三倍 + 256 MiB 余量。 */
 const SPACE_FACTOR = 3
@@ -120,7 +121,7 @@ async function cleanStaging(layout) {
  * 流式下载：服务器声明的长度、实际收到的字节数都不能超过清单里的字节数，超过立即中止。
  * @returns {Promise<{bytes: number, sha256: string, sha512: string}>} 收到的长度与摘要，由调用方对照清单
  */
-async function download(fetchImpl, artifact, archive, onProgress) {
+export async function download(fetchImpl, artifact, archive, onProgress) {
   const response = await fetchImpl(artifact.url, { signal: AbortSignal.timeout(30 * 60_000) })
   if (!response.ok || response.body === null) throw failure('download-failed', `下载失败：HTTP ${response.status}`)
   const declared = Number(response.headers?.get?.('content-length') ?? NaN)
@@ -155,7 +156,7 @@ async function download(fetchImpl, artifact, archive, onProgress) {
 }
 
 /** 下载到的文件与清单里的长度、摘要是否一致；不一致说明原因。 */
-function mismatch(received, artifact) {
+export function mismatch(received, artifact) {
   if (received.bytes !== artifact.bytes || received.sha256 !== artifact.sha256) return '下载的文件与清单里的长度或 SHA-256 不一致'
   if (artifact.sha512 !== undefined && received.sha512 !== artifact.sha512) return '下载的文件与清单里的 SHA-512 不一致'
   return null
@@ -389,6 +390,9 @@ async function updateUnlocked(layout, options, { fetchImpl = fetch, run = runCli
   }
   await rm(staging, { recursive: true, force: true }).catch(() => {})
 
+  // 上一版装着的组件按版本目录算：重启之前在新版本目录里补上，装不上只提示，不影响核心升级。
+  await restoreComponents({ oldRoot, target, version: release.version, stateHome: layout.stateHome, fetchImpl, say })
+
   await mark('restarting')
   const up = await bringUp(target, runtime, run, quiet)
   await mark('health-check')
@@ -456,7 +460,7 @@ async function updateUnlocked(layout, options, { fetchImpl = fetch, run = runCli
   })
 }
 
-async function fetchBuffer(fetchImpl, url, limit) {
+export async function fetchBuffer(fetchImpl, url, limit) {
   const response = await fetchImpl(url, { signal: AbortSignal.timeout(60_000) })
   if (!response.ok) throw failure('update-unavailable', `取 ${url} 失败：HTTP ${response.status}`)
   const bytes = Buffer.from(await response.arrayBuffer())

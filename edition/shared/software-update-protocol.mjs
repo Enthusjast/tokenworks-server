@@ -147,6 +147,44 @@ export function verifiedSoftwareRelease(body,signature,{source,selectedChannel,c
       ...(artifact.sha512===undefined?{}:{sha512:artifact.sha512})}}
 }
 
+/**
+ * 按需组件的签名清单（§12.3）：与发行清单同一把钥匙、同一个渠道、同一套过期规则；
+ * 每个组件一个归档，文件名由版本和组件 id 决定，清单里的下载地址必须在渠道前缀之下。
+ * 清单的版本必须正好是已装版本：组件路径按版本目录算，别的版本的组件装不进来。
+ * @returns {{version: string, channel: string, expiresAt: string, components: {id: string, fileName: string, bytes: number, sha256: string, url: string, sha512?: string}[]}}
+ */
+export function verifiedComponentRelease(body,signature,{source,selectedChannel,currentVersion,now=Date.now()}) {
+  if(body.length>SOFTWARE_MANIFEST_LIMIT||signature.length>SOFTWARE_SIGNATURE_LIMIT)fail('oversized-manifest')
+  if(!channel(selectedChannel)||(selectedChannel==='nightly')!==(source.channel==='nightly'))fail('invalid-channel')
+  const text=signature.toString('utf8').trim(),bytes=Buffer.from(text,'base64')
+  if(bytes.length!==64||bytes.toString('base64')!==text)fail('invalid-signature')
+  if(![source.publicKey,source.backupPublicKey].some(key=>key!==undefined&&verify(null,body,key,bytes)))fail('invalid-signature')
+  let manifest
+  try {manifest=JSON.parse(body.toString('utf8'))}catch{fail('invalid-manifest')}
+  if(!object(manifest)||manifest.schemaVersion!==1||manifest.distribution!==source.distribution||manifest.channel!==selectedChannel||manifest.target!=='runtime-linux-x64')fail('wrong-edition')
+  if(typeof manifest.version!=='string'||manifest.version!==currentVersion)fail('invalid-version')
+  if(selectedChannel==='stable'&&manifest.version.includes('-'))fail('prerelease-on-stable')
+  expiry(manifest.expiresAt,now)
+  if(!Array.isArray(manifest.components)||manifest.components.length<1||manifest.components.length>64)fail('invalid-artifact')
+  const seen=new Set()
+  const components=manifest.components.map(entry=>{
+    const id=entry?.id
+    if(!object(entry)||typeof id!=='string'||!/^[a-z0-9][a-z0-9-]{0,63}$/.test(id)||seen.has(id))fail('invalid-artifact')
+    seen.add(id)
+    const fileName=`tokenworks-runtime-${manifest.version}-linux-x64.${id}.tar.zst`
+    if(entry.fileName!==fileName||!portableFile(entry.fileName,/\.tar\.zst$/i)||!Number.isSafeInteger(entry.bytes)||entry.bytes<1||
+      typeof entry.sha256!=='string'||!/^[a-f0-9]{64}$/i.test(entry.sha256))fail('invalid-artifact')
+    const url=softwareArtifactURL(source,selectedChannel,entry.url)
+    let urlFile
+    try {urlFile=decodeURIComponent(new URL(url).pathname.split('/').at(-1))}catch{fail('invalid-artifact')}
+    if(urlFile!==fileName)fail('invalid-artifact')
+    if(entry.sha512!==undefined&&(typeof entry.sha512!=='string'||Buffer.from(entry.sha512,'base64').length!==64||
+      Buffer.from(entry.sha512,'base64').toString('base64')!==entry.sha512))fail('invalid-artifact')
+    return {id,fileName,bytes:entry.bytes,sha256:entry.sha256.toLowerCase(),url,...(entry.sha512===undefined?{}:{sha512:entry.sha512})}
+  })
+  return {version:manifest.version,channel:selectedChannel,expiresAt:manifest.expiresAt,components}
+}
+
 /** The official installer handoff must never execute a legacy ZIP release. */
 export function requireNsisRelease(release) {
   if(release.format!=='nsis')fail('legacy-installer')

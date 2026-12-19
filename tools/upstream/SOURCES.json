@@ -5738,14 +5738,14 @@
       "path": "edition/shared/software-update-protocol.mjs",
       "commit": "1d375d8834a91dca6d954d954cd0ba9850eaf5b5",
       "upstreamSHA256": "87aaa470947176d7a3b1cc38a8c28037984f0c86981590d2884002e709cdd79f",
-      "localChange": "在官方桌面接入已验签学校配置、离线导入和隔离的软件更新验收。 校验封装的 nightly 通道和独立发行标识。"
+      "localChange": "在官方桌面接入已验签学校配置、离线导入和隔离的软件更新验收。 校验封装的 nightly 通道和独立发行标识。 新增 verifiedComponentRelease：按需组件的签名清单，沿用同一把钥匙、渠道前缀与过期规则。"
     },
     {
       "source": "dsh-desktop/internal/updater/updater.go",
       "path": "edition/shared/software-update-protocol.mjs",
       "commit": "1d375d8834a91dca6d954d954cd0ba9850eaf5b5",
       "upstreamSHA256": "91344eff700e5e673e464965e22bbaad11655565e444498a21d0c415a91ffa0f",
-      "localChange": "在官方桌面接入已验签学校配置、离线导入和隔离的软件更新验收。 校验封装的 nightly 通道和独立发行标识。"
+      "localChange": "在官方桌面接入已验签学校配置、离线导入和隔离的软件更新验收。 校验封装的 nightly 通道和独立发行标识。 新增 verifiedComponentRelease：按需组件的签名清单，沿用同一把钥匙、渠道前缀与过期规则。"
     },
     {
       "source": "dsh-desktop/internal/updater/highest.go",
@@ -7727,6 +7727,11 @@
       "description": "completion bash|zsh|fish：打印补全脚本；命令表与入口互相核对。"
     },
     {
+      "path": "edition/runtime/cli/lib/commands/component.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "component list / install / remove / verify：按需组件的列出、带签名清单的安装与移除；升级后补装上一版装着的组件。"
+    },
+    {
       "path": "edition/runtime/cli/lib/commands/config.mjs",
       "source": "词元工坊本仓新增文件",
       "description": "config get / set / unset / import：读写前整份校验；import 离线导入签名配置。"
@@ -7875,6 +7880,61 @@
       "path": "edition/runtime/cli/lib/pid-identity.mjs",
       "source": "词元工坊本仓新增文件",
       "description": "进程身份：启动时刻、boot_id 与命令行摘要，PID 复用时不会把别人的进程当成自己的。"
+    },
+    {
+      "path": "edition/runtime/cli/lib/plugins/audit.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "插件安装审计：append-only 的 JSONL，只记标识与结果，口令与带凭据的地址不落盘。"
+    },
+    {
+      "path": "edition/runtime/cli/lib/plugins/doctor.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "plugin doctor / list / audit：随包还是第三方、来源与版本、lockfile 状态、文件哈希、权限声明与检测、native、凭据、网络、最近安装者与时间。"
+    },
+    {
+      "path": "edition/runtime/cli/lib/plugins/download.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "插件包的限额下载：边下边算 sha256/sha512，按 registry 的 integrity 核对后才解包。"
+    },
+    {
+      "path": "edition/runtime/cli/lib/plugins/host-control.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "插件安装后的重启与健康检查，以及失败时的回滚重启。"
+    },
+    {
+      "path": "edition/runtime/cli/lib/plugins/install.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "plugin install / remove 的十步流程：解析、下载核对、安全解包、静态检查、展示、owner 口令、lockfile、隔离安装、重启健康检查、失败回滚。"
+    },
+    {
+      "path": "edition/runtime/cli/lib/plugins/lock.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "插件 lockfile：名字、版本、来源、integrity、逐文件哈希、权限、安装者与时间；原子写。"
+    },
+    {
+      "path": "edition/runtime/cli/lib/plugins/pnpm.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "在 profile 目录里跑安装自带的 pnpm（经垫片），以及经它查 registry。"
+    },
+    {
+      "path": "edition/runtime/cli/lib/plugins/profile.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "profile 目录的读写：装之前备份 package.json、pnpm-lock.yaml 与已有插件，装之后把名字加进 dsh.profile.bundles，回滚时还原。"
+    },
+    {
+      "path": "edition/runtime/cli/lib/plugins/registry.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "插件规格的解析与校验：只接受 registry 上的名字和精确版本，路径、git、地址一律拒绝。"
+    },
+    {
+      "path": "edition/runtime/cli/lib/plugins/sdk.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "plugin new / validate / test：生成自包含的插件骨架（入口、typert 描述、补丁、权限清单、测试模板），不执行插件代码的静态校验。"
+    },
+    {
+      "path": "edition/runtime/cli/lib/plugins/static-check.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "插件的静态检查：包结构、生命周期脚本、native 模块、网络、凭据、子进程、写文件范围，并与插件自己的 tokenworks.permissions 声明对比。"
     },
     {
       "path": "edition/runtime/cli/lib/private-dir.mjs",
@@ -8062,6 +8122,11 @@
       "description": "tokenworks 命令模块的单测：参数、配置、状态文件、涂改、布局与 owner 口令摘要。"
     },
     {
+      "path": "tools/test/runtime-component.test.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "按需组件的测试：签名组件清单的校验、带组件的安装目录核对、component 命令的安装与移除、升级后补装、签名工具。"
+    },
+    {
       "path": "tools/test/runtime-contract.test.mjs",
       "source": "词元工坊本仓新增文件",
       "description": "命令与随包插件之间的约定：方法名、参数名、错误码，走真实的确认中心与 owner 口令校验。"
@@ -8095,6 +8160,11 @@
       "path": "tools/test/runtime-package.test.mjs",
       "source": "词元工坊本仓新增文件",
       "description": "包内清单核对的单测：清单外文件、符号链接、缺失、大小与内容不一致、路径与条目格式。"
+    },
+    {
+      "path": "tools/test/runtime-plugin-install.test.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "插件安装流程的测试：解析、下载核对、静态检查、owner 口令、lockfile、审计、隔离安装、重启健康检查与回滚，全部走注入的接缝，不碰网络与真 Host。"
     },
     {
       "path": "tools/test/runtime-plugin.test.mjs",

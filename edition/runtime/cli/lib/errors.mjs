@@ -40,6 +40,7 @@ const EXIT_BY_CODE = Object.freeze({
   'not-ready': EXIT.notFound,
   'no-profile': EXIT.notFound,
   'no-such-version': EXIT.notFound,
+  'no-such-component': EXIT.notFound,
   'already-running': EXIT.conflict,
   locked: EXIT.conflict,
   'data-newer': EXIT.conflict,

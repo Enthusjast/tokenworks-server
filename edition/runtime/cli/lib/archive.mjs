@@ -128,10 +128,14 @@ class Reader {
 /**
  * @param {string} archive 压缩包路径（`.zst` 结尾的用内置 zstd 解压，其余按纯 tar 读）
  * @param {string} directory 目标目录（必须已经存在）
- * @param {{maxFiles?: number, maxBytes?: number}} [limits]
+ * @param {{maxFiles?: number, maxBytes?: number, allowedTopLevel?: Iterable<string>|null, allowedPrefixes?: string[]}} [limits]
+ *   allowedTopLevel：允许的顶层名字，null 表示不限（插件包、组件包用）；allowedPrefixes：只允许这几个相对路径之下的条目
+ *   （组件包用：解压出来的必须正好落在组件登记的路径里）。路径安全（相对路径、无 `..`、无链接）与大小上限不受这两个选项影响。
  * @returns {Promise<{files: number, bytes: number}>}
  */
-export async function extractArchive(archive, directory, { maxFiles = MAX_PACKAGE_FILES, maxBytes = MAX_PACKAGE_BYTES } = {}) {
+export async function extractArchive(archive, directory, {
+  maxFiles = MAX_PACKAGE_FILES, maxBytes = MAX_PACKAGE_BYTES, allowedTopLevel = TOP_LEVEL, allowedPrefixes,
+} = {}) {
   const root = path.resolve(directory)
   const source = createReadStream(archive)
   const stream = archive.endsWith('.zst') ? createZstdDecompress() : source
@@ -177,7 +181,10 @@ export async function extractArchive(archive, directory, { maxFiles = MAX_PACKAG
         if (type !== '5' || size !== 0) throw failure('archive-entry', '根目录位置上有非目录条目')
         continue
       }
-      if (!TOP_LEVEL.has(relative.split('/')[0])) throw failure('archive-entry', `压缩包里有 Runtime 目录结构之外的内容：${relative}`)
+      const allowed = allowedPrefixes === undefined
+        ? allowedTopLevel === null || allowedTopLevel.has(relative.split('/')[0])
+        : allowedPrefixes.some(prefix => relative === prefix || relative.startsWith(`${prefix}/`))
+      if (!allowed) throw failure('archive-entry', `压缩包里有允许范围之外的内容：${relative}`)
       const full = path.join(root, relative)
       if (!full.startsWith(root + path.sep)) throw failure('archive-entry', `条目的路径越出目标目录：${relative}`)
       if (type === '5') {

@@ -5,13 +5,15 @@ export const COMMAND_NAMES = Object.freeze([
   'start', 'stop', 'restart', 'status', 'url', 'logs', 'health',
   'login', 'logout', 'whoami',
   'doctor', 'version', 'update', 'rollback', 'token',
-  'plugin', 'service', 'config', 'remote', 'approvals', 'watch', 'proxy-check',
+  'plugin', 'service', 'config', 'remote', 'approvals', 'watch', 'proxy-check', 'component',
   'support-bundle', 'uninstall', 'completion', 'help',
 ])
 const SUBCOMMANDS = Object.freeze({
   config: 'get set unset import',
   remote: 'init status pending confirm cancel passphrase',
+  plugin: 'list install remove doctor audit new validate test ls why outdated view info licenses version-exemptions',
   approvals: 'list allow deny',
+  component: 'list install remove verify',
   service: 'install uninstall status',
   token: 'rotate',
   completion: 'bash zsh fish',

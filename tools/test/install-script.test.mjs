@@ -246,11 +246,12 @@ test('the packaged installer refuses a package whose contents drifted from its o
     assert.equal(realpathSync(join(prefix, 'current')), join(prefix, 'versions', VERSION))
     assert.equal(statSync(join(prefix, 'versions', VERSION, 'bin', 'tokenworks.mjs')).isFile(), true)
 
-    // 清单生成之后又往包里塞了一个文件：包内清单不认。
+    // 清单生成之后又往包里塞了一个文件：包内清单不认。打包工具自己会拒绝出这种包（package 会逐文件核对），
+    // 所以这里直接用 tar 打一个「清单与内容对不上」的包，专门验证安装脚本。
     const directory = join(f.root, 'drift')
     cpSync(join(f.root, 'good'), directory, { recursive: true })
     writeFileSync(join(directory, 'bin', 'sneaky'), 'echo pwned\n')
-    const packed = spawnSync(process.execPath, [buildTool, 'package', directory, '--out', join(f.root, 'drift.tar.zst')], { encoding: 'utf8' })
+    const packed = spawnSync('tar', ['--zstd', '-cf', join(f.root, 'drift.tar.zst'), '-C', directory, '.'], { encoding: 'utf8' })
     assert.equal(packed.status, 0, packed.stderr)
     const drift = await runProcess('sh', [packagedInstaller, join(f.root, 'drift.tar.zst'), join(home, 'drift')], { env: { PATH: process.env.PATH, HOME: home } })
     assert.notEqual(drift.status, 0, '清单外文件应被拒绝')

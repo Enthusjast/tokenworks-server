@@ -33,14 +33,16 @@ command -v tar >/dev/null 2>&1 || die "需要 tar"
 tar --help 2>/dev/null | grep -q -- --zstd || die "需要支持 --zstd 的 tar 和 zstd（Debian/Ubuntu：apt install zstd）"
 
 # 解包前先看清单：路径都在包内（相对路径、没有 ..），只有普通文件和目录，没有符号链接与硬链接，条目数有上限。
-# 名字里有空白或换行的条目解析不了，一律拒绝。
+# tar -tvf 的一行是「类型与权限 属主 大小 日期时间 名字」；日期有两种写法（YYYY-MM-DD HH:MM 与 Mon DD YYYY），
+# 包里的时间戳钉在提交时间上，放久了会落到后一种，所以按日期的形状定位名字，不按字段数。
 echo "检查包的目录结构…"
 entries=$(LC_ALL=C tar --zstd -tvf "$archive" | awk -v limit="$MAX_ENTRIES" '
   {
     type = substr($0, 1, 1)
     if (type != "-" && type != "d") { print "不允许的条目类型：" $0 > "/dev/stderr"; bad = 1; next }
-    if (NF != 6) { print "无法解析的条目：" $0 > "/dev/stderr"; bad = 1; next }
-    name = $6
+    if (match($0, /[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9] [0-9][0-9]:[0-9][0-9](:[0-9][0-9])? /)) name = substr($0, RSTART + RLENGTH)
+    else if (match($0, /[A-Z][a-z][a-z] +[0-9]+ +[0-9][0-9][0-9][0-9] /)) name = substr($0, RSTART + RLENGTH)
+    else { print "无法解析的条目：" $0 > "/dev/stderr"; bad = 1; next }
     if (name != "." && name !~ /^\.\//) { print "路径不在包内：" name > "/dev/stderr"; bad = 1; next }
     if (name ~ /(^|\/)\.\.(\/|$)/) { print "路径越界：" name > "/dev/stderr"; bad = 1; next }
     if (++count > limit) { print "条目数超过上限 " limit > "/dev/stderr"; bad = 1; exit }
@@ -88,6 +90,24 @@ mv -Tf "$prefix/.current-$$" "$prefix/current"
 
 mkdir -p "$HOME/.local/bin"
 ln -sfn "$prefix/current/bin/tokenworks" "$HOME/.local/bin/tokenworks"
+
+# 默认安装的按需组件（§12.3）：核心包之外的浏览器、Office、媒体处理各自成包，签名清单与核心包同一套。
+# 装不上不影响核心安装：之后可以运行 tokenworks component install <id> 补装。
+node_installed="$target/runtime/node/bin/node"
+if [ -x "$node_installed" ] && [ -f "$target/share/components.json" ]; then
+  defaults=$("$node_installed" -e '
+    const fs = require("node:fs")
+    try {
+      const document = JSON.parse(fs.readFileSync(process.argv[1], "utf8"))
+      process.stdout.write((document.components ?? []).filter(entry => entry.default === true).map(entry => entry.id).join("\n"))
+    } catch { /* 组件清单读不了：这个版本不拆分。 */ }
+  ' "$target/share/components.json" 2>/dev/null || true)
+  for id in $defaults; do
+    echo "安装组件 $id…"
+    TOKENWORKS_PREFIX="$prefix" "$node_installed" "$target/bin/tokenworks.mjs" component install "$id" --yes \
+      || echo "组件 $id 没有装上（核心安装不受影响）；之后可以运行 tokenworks component install $id。" >&2
+  done
+fi
 
 echo "已安装 Runtime $version：$target"
 echo "命令：$HOME/.local/bin/tokenworks"

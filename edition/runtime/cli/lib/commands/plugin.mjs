@@ -1,23 +1,33 @@
-// plugin <参数>：转发 `dsh plugin --profile tokenworks`。与桌面端有两处不同：
-// 1. Runtime 默认不开放安装第三方插件（服务器安全基线，见 share/runtime.patch.yml）：只有只读查询会转给 pnpm，
-//    改依赖的命令（add/install/update/remove/link/import/exec…）一律不执行。
-// 2. 安装里的 pnpm 只有 pnpm.cjs / pnpm.mjs，没有可执行入口：按找到的入口生成一个 pnpm 垫片放进 PATH。
+// plugin <参数>：
+// 1. TokenWorks 自己的插件命令（install / add / remove / list / doctor / audit / new / validate / test）在这里实现，
+//    装机、卸载全程走隔离的 profile 目录、lockfile 与审计（计划 §11.1–§11.3）。
+// 2. 其余只读查询（ls、why、outdated…）照旧转发 `dsh plugin --profile tokenworks`；改依赖的命令一律拒绝。
+// 安装里的 pnpm 只有 pnpm.cjs / pnpm.mjs，没有可执行入口：按找到的入口生成一个 pnpm 垫片放进 PATH。
 import { spawn } from 'node:child_process'
-import { randomUUID } from 'node:crypto'
-import { access, chmod, readFile, rename, writeFile } from 'node:fs/promises'
+import os from 'node:os'
 import path from 'node:path'
 import { withOperationLock } from '../lock.mjs'
-import { PROFILE_NAME, resolve } from '../paths.mjs'
 import { err } from '../output.mjs'
+import { PROFILE_NAME, resolve } from '../paths.mjs'
 import { ensurePrivateDir } from '../private-dir.mjs'
+import { auditCommand } from '../plugins/audit.mjs'
+import { doctorPluginCommand, listPluginsCommand } from '../plugins/doctor.mjs'
+import { downloadTarball } from '../plugins/download.mjs'
+import { healthCheck, restartHost, verifyOwnerPassphrase } from '../plugins/host-control.mjs'
+import { installPlugin, removePlugin } from '../plugins/install.mjs'
+import { ensurePnpmShim, findPnpm, runPnpm } from '../plugins/pnpm.mjs'
+import { resolveFromRegistry } from '../plugins/registry.mjs'
+import { newPluginCommand, testPluginCommand, validatePluginCommand } from '../plugins/sdk.mjs'
+import { confirm, readSecret } from '../prompt.mjs'
 import { requireInstalled } from '../session.mjs'
+
+export { ensurePnpmShim, findPnpm }
 
 /** 只读的 pnpm / dsh plugin 子命令；其余一律拒绝。 */
 export const READ_ONLY_PLUGIN_COMMANDS = Object.freeze(['ls', 'list', 'why', 'outdated', 'audit', 'view', 'info', 'licenses', 'version-exemptions'])
-/** 安装里可能出现的 pnpm 入口，按优先顺序。 */
-const PNPM_ENTRIES = ['bin/pnpm.cjs', 'bin/pnpm.mjs', 'dist/pnpm.mjs', 'bin/pnpm', 'pnpm.cjs', 'pnpm.mjs', 'pnpm']
 
-const shellQuote = value => `'${String(value).replaceAll("'", `'\\''`)}'`
+/** TokenWorks 自己实现的子命令：先于只读转发拦截。 */
+const MANAGED_PLUGIN_COMMANDS = Object.freeze(['install', 'add', 'remove', 'list', 'doctor', 'audit', 'new', 'validate', 'test'])
 
 /** 第一个不是选项的参数就是子命令；没有就是帮助。 */
 export function pluginSubcommand(args) {
@@ -28,41 +38,69 @@ export function pluginSubcommand(args) {
   return null
 }
 
-/** 安装里的 pnpm 入口（给自带 Node 跑的脚本或可执行文件）；找不到返回 undefined。 */
-export async function findPnpm(layout) {
-  if (layout.versionRoot === null) return undefined
-  for (const root of [path.join(layout.primaryRuntime, 'dependencies', 'pnpm'), path.join(layout.versionRoot, 'runtime', 'pnpm')]) {
-    for (const candidate of PNPM_ENTRIES) {
-      const file = path.join(root, candidate)
-      if (await access(file).then(() => true, () => false)) return file
-    }
+/** 去掉子命令本身，剩下的交给子命令自己的选项解析。 */
+function withoutSubcommand(args) {
+  const rest = [...args]
+  for (let index = 0; index < rest.length; index++) {
+    const arg = rest[index]
+    if (arg === '--' || arg.startsWith('-')) continue
+    rest.splice(index, 1)
+    return rest
   }
-  return undefined
+  return rest
 }
 
 /**
- * 在状态目录里放一个 pnpm 垫片（0700 目录、0755 文件），内容随入口与 Node 变化重写。
- * @returns {Promise<string>} 垫片路径
+ * 安装流程的接缝：解析、下载、pnpm、owner 口令、重启与健康检查都可以在测试里换掉。
+ * @param {object} layout
+ * @param {Record<string, Function>} [injected]
  */
-export async function ensurePnpmShim(layout, entry) {
-  const directory = path.join(layout.stateHome, 'bin')
-  const shim = path.join(directory, 'pnpm')
-  const node = layout.node ?? process.execPath
-  const text = `#!/bin/sh\n# 由 tokenworks plugin 生成：安装里的 pnpm 没有可执行入口。\nexec ${shellQuote(node)} ${shellQuote(entry)} "$@"\n`
-  const current = await readFile(shim, 'utf8').catch(() => null)
-  if (current !== text) {
-    await ensurePrivateDir(directory)
-    const temporary = `${shim}.${randomUUID()}.tmp`
-    await writeFile(temporary, text, { mode: 0o755 })
-    await rename(temporary, shim)
+function seams(layout, injected = {}) {
+  const pnpm = injected.pnpmImpl ?? ((argv, options = {}) => runPnpm(layout, argv, options))
+  return {
+    pnpm,
+    resolveMetadata: injected.resolveImpl ?? (async request => resolveFromRegistry(request, { pnpm, cwd: await ensurePrivateDir(layout.stateHome) })),
+    download: injected.downloadImpl ?? downloadTarball,
+    readSecret: injected.readSecretImpl ?? readSecret,
+    verifyOwner: injected.verifyOwnerImpl ?? (passphrase => verifyOwnerPassphrase(layout, passphrase)),
+    confirm: injected.confirmImpl ?? confirm,
+    restart: injected.restartImpl ?? restartHost,
+    health: injected.healthImpl ?? healthCheck,
+    spawn: injected.spawnImpl ?? spawn,
+    user: injected.userImpl ?? (() => os.userInfo().username),
+    now: injected.nowImpl ?? (() => new Date()),
   }
-  await chmod(shim, 0o755)
-  return shim
+}
+
+async function runManaged(layout, subcommand, args, injected) {
+  const rest = withoutSubcommand(args)
+  const deps = seams(layout, injected)
+  switch (subcommand) {
+    case 'install':
+    case 'add':
+      return installPlugin(layout, rest, deps)
+    case 'remove':
+      return removePlugin(layout, rest, deps)
+    case 'list':
+      return listPluginsCommand(layout, rest)
+    case 'doctor':
+      return doctorPluginCommand(layout, rest)
+    case 'audit':
+      return auditCommand(layout, rest)
+    case 'new':
+      return newPluginCommand(layout, rest)
+    case 'validate':
+      return validatePluginCommand(rest)
+    case 'test':
+      return testPluginCommand(rest, { spawn: deps.spawn })
+    default:
+      throw new Error(`没有实现的插件子命令：${subcommand}`)
+  }
 }
 
 /**
  * @param {string[]} args
- * @param {{spawnImpl?: typeof spawn}} [injected] 测试用：替换拉起 dsh 的方式
+ * @param {Record<string, Function>} [injected] 测试用：替换拉起 dsh / pnpm、registry、下载、owner 口令、重启与健康检查的方式
  */
 export async function plugin(args, injected = {}) {
   const layout = resolve()
@@ -71,8 +109,12 @@ export async function plugin(args, injected = {}) {
   return withOperationLock(layout, () => pluginUnlocked(layout, args, injected), { command: `plugin ${args.join(' ')}`.trim() })
 }
 
-async function pluginUnlocked(layout, args, { spawnImpl = spawn } = {}) {
+async function pluginUnlocked(layout, args, injected = {}) {
+  const { spawnImpl = spawn } = injected
   const subcommand = pluginSubcommand(args)
+  if (subcommand !== null && MANAGED_PLUGIN_COMMANDS.includes(subcommand)) {
+    return runManaged(layout, subcommand, args, injected)
+  }
   if (subcommand !== null && !READ_ONLY_PLUGIN_COMMANDS.includes(subcommand)) {
     err(`Runtime 默认不开放安装第三方插件：\`tokenworks plugin ${subcommand}\` 不会执行。`)
     err(`可以查询：${READ_ONLY_PLUGIN_COMMANDS.join('、')}。`)

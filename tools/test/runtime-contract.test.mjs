@@ -155,7 +155,7 @@ test('the plugin exposes exactly the methods the CLI calls, with the arguments t
   const index = read(new URL('lib/index.js', REMOTE))
   const marked = markedMethods(index)
   const declared = declaredParameters(read(new URL('lib/typert-schemas.js', REMOTE)))
-  for (const method of ['pending', 'confirmPending', 'cancelPending', 'events', 'approvals', 'answerApproval']) {
+  for (const method of ['pending', 'confirmPending', 'cancelPending', 'events', 'approvals', 'answerApproval', 'verifyOwnerPassphrase']) {
     assert.ok(marked.includes(method), `lib/index.js 的 Remote 列表里没有 ${method}`)
     assert.ok(Object.hasOwn(declared, method), `typert-schemas.js 里没有 ${method}`)
   }
@@ -163,6 +163,7 @@ test('the plugin exposes exactly the methods the CLI calls, with the arguments t
   assert.deepEqual(declared.cancelPending, ['index'])
   assert.deepEqual(declared.events, ['since'])
   assert.deepEqual(declared.answerApproval, ['id', 'decision', 'passphrase'])
+  assert.deepEqual(declared.verifyOwnerPassphrase, ['passphrase'])
 })
 
 test('remote pending lists the real centre, and confirm / cancel by index go through the real owner confirmation', async () => {

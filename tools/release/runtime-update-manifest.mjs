@@ -19,16 +19,17 @@ import { createPrivateKey, createPublicKey, sign } from 'node:crypto'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { compareSoftwareVersions, softwareUpdateSource, verifiedSoftwareRelease } from '../../edition/shared/software-update-protocol.mjs'
+import { compareSoftwareVersions, softwareUpdateSource, verifiedComponentRelease, verifiedSoftwareRelease } from '../../edition/shared/software-update-protocol.mjs'
 
 const TARGET = 'runtime-linux-x64'
 const VALID_DAYS = 90
 const MAX_BYTES = 8 * 1024 * 1024 * 1024
 const VERSION = /^0\.(?:2\.2\d\d|3\.[1-9]\d*)(?:-test\.\d{8}\.[1-9]\d*)?$/
-const FLAGS = new Set(['--version', '--key', '--file-name', '--bytes', '--sha256', '--sha512', '--out', '--previous'])
+const COMPONENT_ID = /^[a-z0-9][a-z0-9-]{0,63}$/
+const FLAGS = new Set(['--version', '--key', '--file-name', '--bytes', '--sha256', '--sha512', '--out', '--previous', '--components'])
 
 function usage() {
-  console.error('用法：runtime-update-manifest.mjs --version <版本> --key <私钥|-> --file-name <包名> --bytes <字节数> --sha256 <十六进制> --sha512 <base64> --out <目录> [--previous <现有清单>]')
+  console.error('用法：runtime-update-manifest.mjs --version <版本> --key <私钥|-> --file-name <包名> --bytes <字节数> --sha256 <十六进制> --sha512 <base64> --out <目录> [--previous <现有清单>] [--components <components-digests.json>]')
   process.exit(2)
 }
 function fail(message) {
@@ -114,12 +115,56 @@ if (artifact.fileName !== expectedName || artifact.bytes !== bytes || artifact.s
   fail('清单经客户端校验后与收到的摘要不一致')
 }
 
+// 按需组件（§12.3）：构建作业给出每个组件归档的摘要，这里写进同一把钥匙签名的组件清单。
+// 文件名由版本和组件 id 决定；清单写之前用客户端自己的校验核对一遍。
+let componentDocument = null
+if (options.components !== undefined) {
+  let index
+  try { index = JSON.parse(readFileSync(options.components, 'utf8')) } catch { fail(`读不了组件摘要：${options.components}`) }
+  if (!Array.isArray(index) || index.length < 1 || index.length > 64) fail('组件摘要应是一个 1–64 项的数组')
+  const seen = new Set()
+  const components = index.map(entry => {
+    const id = entry?.id
+    if (typeof id !== 'string' || !COMPONENT_ID.test(id) || seen.has(id)) fail(`组件 id 不合法或重复：${JSON.stringify(id ?? null)}`)
+    seen.add(id)
+    const name = `tokenworks-runtime-${version}-linux-x64.${id}.tar.zst`
+    if (entry.fileName !== name) fail(`组件 ${id} 的文件名应为 ${name}：${entry.fileName}`)
+    if (!/^\d+$/.test(String(entry.bytes)) || !Number.isSafeInteger(Number(entry.bytes)) || Number(entry.bytes) < 1 || Number(entry.bytes) > MAX_BYTES) {
+      fail(`组件 ${id} 的字节数超出范围：${entry.bytes}`)
+    }
+    if (typeof entry.sha256 !== 'string' || !/^[a-f0-9]{64}$/.test(entry.sha256)) fail(`组件 ${id} 的 SHA-256 应为 64 位小写十六进制：${entry.sha256}`)
+    const digest = Buffer.from(String(entry.sha512), 'base64')
+    if (digest.length !== 64 || digest.toString('base64') !== entry.sha512) fail(`组件 ${id} 的 SHA-512 应为 64 字节的规范 base64`)
+    const url = `${baseURL}/${channel}/${name}`
+    return { id, fileName: name, bytes: Number(entry.bytes), sha256: entry.sha256, sha512: entry.sha512, url }
+  })
+  const componentText = Buffer.from(`${JSON.stringify({
+    schemaVersion: 1, distribution: config.distribution, channel, version, target: TARGET,
+    publishedAt: iso(published), expiresAt: iso(new Date(published.getTime() + VALID_DAYS * 864e5)), components,
+  }, null, 2)}\n`)
+  const componentSignature = Buffer.from(`${sign(null, componentText, key).toString('base64')}\n`)
+  const verified = verifiedComponentRelease(componentText, componentSignature, { source, selectedChannel: channel, currentVersion: version })
+  if (verified.components.length !== components.length
+    || verified.components.some((entry, position) => entry.fileName !== components[position].fileName || entry.bytes !== components[position].bytes
+      || entry.sha256 !== components[position].sha256 || entry.sha512 !== components[position].sha512 || entry.url !== components[position].url)) {
+    fail('组件清单经客户端校验后与收到的摘要不一致')
+  }
+  componentDocument = { text: componentText, signature: componentSignature, components }
+}
+
 mkdirSync(options.out, { recursive: true })
 const manifest = join(options.out, `latest-${TARGET}.json`)
 const signaturePath = `${manifest}.sig`
 writeFileSync(manifest, text)
 writeFileSync(signaturePath, signature)
+let componentsOutput
+if (componentDocument !== null) {
+  componentsOutput = join(options.out, `latest-${TARGET}.components.json`)
+  writeFileSync(componentsOutput, componentDocument.text)
+  writeFileSync(`${componentsOutput}.sig`, componentDocument.signature)
+}
 console.log(JSON.stringify({
   version, channel, fileName: expectedName, bytes, sha256, sha512, manifest, signature: signaturePath,
   artifactURL, sha256Url: `${artifactURL}.sha256`,
+  ...(componentsOutput === undefined ? {} : { components: componentsOutput, componentIds: componentDocument.components.map(entry => entry.id) }),
 }, null, 2))

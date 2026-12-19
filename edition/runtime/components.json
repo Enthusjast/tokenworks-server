@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "components": [
+    {
+      "id": "browser",
+      "title": "浏览器",
+      "description": "无头 Chrome（Chrome for Testing）：浏览器工具、网页抓取与截图用。不装时浏览器相关功能不可用。",
+      "default": false,
+      "paths": [
+        "media-browser"
+      ]
+    },
+    {
+      "id": "office",
+      "title": "Office",
+      "description": "Office 文档处理：LibreOffice 内核（libreoffice-kit）与 primary runtime 的 Python、Node 依赖。",
+      "default": false,
+      "paths": [
+        "runtime/primary-runtime/dependencies/python",
+        "runtime/primary-runtime/dependencies/node",
+        "runtime/dsh/node_modules/@deepseek-ai/libreoffice-kit-linux-x64-glibc",
+        "runtime/dsh/node_modules/@deepseek-ai/libreoffice-kit"
+      ]
+    },
+    {
+      "id": "media",
+      "title": "媒体与文档处理",
+      "description": "音视频与文档产物：视频合成（Remotion 及其依赖）、语音转写（Whisper、sherpa-onnx）和产物渲染用的浏览器。",
+      "default": false,
+      "paths": [
+        "runtime/dsh/node_modules/@eduwork/dsh-artifact-services/media/browser",
+        "runtime/dsh/node_modules/@eduwork/dsh-artifact-services/media/transcription",
+        "runtime/dsh/node_modules/@eduwork/dsh-artifact-services/node_modules",
+        "runtime/dsh/node_modules/sherpa-onnx-linux-x64"
+      ]
+    }
+  ]
+}

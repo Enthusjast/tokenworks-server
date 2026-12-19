@@ -19,6 +19,13 @@ checkout=$edition_root
 [[ $(node --version) == "v$(node -p "require('./desktop.lock.json').node")" ]] || { echo 'Pinned Node version required' >&2; exit 1; }
 [[ $(pnpm --version) == "$(node -p "require('./desktop.lock.json').pnpm")" ]] || { echo 'Pinned pnpm version required' >&2; exit 1; }
 [[ $(git -C "$upstream_root" rev-parse HEAD) == "$(node -p "require('./desktop.lock.json').commit")" ]] || { echo 'Official source commit mismatch' >&2; exit 1; }
+# 可复现构建（§12.1）：包里的时间戳一律取锁定提交的提交时间，不取构建机上的当前时间；
+# TokenWorks 自己的提交由检出带进来（源码快照不是 git 检出，build-runtime.mjs 在快照里算不出来）。
+lock_commit=$(node -p "require('./desktop.lock.json').commit")
+SOURCE_DATE_EPOCH=$(git -C "$upstream_root" show -s --format=%ct "$lock_commit")
+export SOURCE_DATE_EPOCH
+TOKENWORKS_COMMIT=$(git -C "$checkout" rev-parse HEAD 2>/dev/null || true)
+export TOKENWORKS_COMMIT
 if [[ -e "$edition_root/.git" ]]; then
   if [[ -d "$edition_root/.local" ]]; then
     find "$edition_root/.local" -mindepth 1 -maxdepth 1 -type d -name 'src-*' -exec rm -rf -- {} + || echo 'Stale source snapshots under .local/ could not be removed' >&2
@@ -89,7 +96,10 @@ node tools/probes/probe-runtime-cli.mjs "$version_dir/runtime/dsh"
 artifacts="$edition_root/.local/runtime-artifacts"
 mkdir -p "$artifacts"
 archive="$artifacts/tokenworks-runtime-$build_version-linux-x64.tar.zst"
-node tools/build/build-runtime.mjs package "$version_dir" --out "$archive"
+# TOKENWORKS_CHECK_DETERMINISTIC=1：同一棵版本目录再打一遍，两次的摘要必须相同（发版前自检）。
+package_options=(--out "$archive")
+if [ "${TOKENWORKS_CHECK_DETERMINISTIC:-}" = 1 ]; then package_options+=(--check-deterministic); fi
+node tools/build/build-runtime.mjs package "$version_dir" "${package_options[@]}"
 
 # 真实包的验收：解包、安装、清单核对、启动、状态、停止。
 node tools/probes/probe-runtime-package.mjs "$archive"
