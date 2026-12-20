@@ -8137,6 +8137,61 @@
       "description": "按需组件的划分：浏览器、Office、媒体各自成包，登记路径与默认是否安装。"
     },
     {
+      "path": "edition/runtime/control/auth.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "控制面鉴权：校验学校 OIDC 令牌（RS256/ES256、JWKS 缓存、issuer/audience/有效期）与管理员声明。"
+    },
+    {
+      "path": "edition/runtime/control/backup.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "实例备份与恢复：data/state/config 打包成 tar.zst，恢复时逐文件核对并可回滚。"
+    },
+    {
+      "path": "edition/runtime/control/bin/tokenworks-control.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "控制面命令入口。"
+    },
+    {
+      "path": "edition/runtime/control/cli.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "控制面命令：serve、实例的列出与启停销毁、作业、回收、备份恢复、版本。"
+    },
+    {
+      "path": "edition/runtime/control/idle.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "空闲回收：按状态目录的活动痕迹判断实例是否闲置，超时即停。"
+    },
+    {
+      "path": "edition/runtime/control/jobs.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "控制面作业队列：创建、销毁、备份、恢复、更新这些长操作的排队、落盘与失败记录。"
+    },
+    {
+      "path": "edition/runtime/control/layout.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "控制面目录布局：共享版本目录、每用户实例目录、注册表、作业表、审计与套接字。"
+    },
+    {
+      "path": "edition/runtime/control/registry.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "实例注册表：每用户一个实例、状态迁移表、配额与端口，原子写。"
+    },
+    {
+      "path": "edition/runtime/control/scheduler.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "调度后端：进程、systemd 单元与 rootless Podman 三种拉起方式，只拼命令不碰 Host。"
+    },
+    {
+      "path": "edition/runtime/control/server.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "控制面 HTTP 接口（/control/v1）：实例的创建、启停、销毁、备份恢复、更新，作业与回收；令牌鉴权、限流与审计。"
+    },
+    {
+      "path": "edition/runtime/control/versions.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "共享版本：按签名清单导入发行包、逐文件核对、切换与回退实例的 current。"
+    },
+    {
       "path": "edition/runtime/runtime.patch.yml",
       "source": "词元工坊本仓新增文件",
       "description": "无头 Runtime 的覆盖层：把学校登录改成 web 后端加粘贴回调，并关闭插件 authoring（服务器安全基线）。"
@@ -8342,6 +8397,16 @@
       "description": "命令与随包插件之间的约定：方法名、参数名、错误码，走真实的确认中心与 owner 口令校验。"
     },
     {
+      "path": "tools/test/runtime-control-core.test.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "控制面基础模块的测试：布局、注册表、鉴权、调度、作业、备份、空闲回收、版本。"
+    },
+    {
+      "path": "tools/test/runtime-control-server.test.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "控制面接口与命令的测试：鉴权与隔离、实例生命周期、作业、限流、审计。"
+    },
+    {
       "path": "tools/test/runtime-diagnostics.test.mjs",
       "source": "词元工坊本仓新增文件",
       "description": "CLI 与诊断的测试：退出码表、统一错误文档、--json 契约、health、doctor --json、token rotate、config、completion、日志轮转、support-bundle、uninstall 与非交互输入。"
@@ -8350,6 +8415,11 @@
       "path": "tools/test/runtime-gating.test.mjs",
       "source": "词元工坊本仓新增文件",
       "description": "profile 名门控与覆盖层的单测：三处判断放行 tokenworks，遥测与 desktopPlatform 不改。"
+    },
+    {
+      "path": "tools/test/runtime-instance.test.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "多实例布局的测试：默认实例路径不变、命名实例各归各的、编号校验、systemd 单元名、--instance。"
     },
     {
       "path": "tools/test/runtime-lifecycle.test.mjs",

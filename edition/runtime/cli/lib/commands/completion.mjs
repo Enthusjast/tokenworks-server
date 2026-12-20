@@ -20,7 +20,7 @@ const SUBCOMMANDS = Object.freeze({
   token: 'rotate',
   completion: 'bash zsh fish',
 })
-const FLAGS = '--json --yes --no-input --help'
+const FLAGS = '--json --yes --no-input --instance --help'
 const COMMANDS = COMMAND_NAMES.join(' ')
 
 const BASH = `# tokenworks 补全（tokenworks completion bash）
