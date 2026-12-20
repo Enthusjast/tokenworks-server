@@ -140,31 +140,6 @@ export const completeLoginResult = Object.freeze({
   mode: 'strict', create() { return this.schema }, typeSymbol: `${pkg}#CompleteLoginResult`, schema: accountSchema,
 })
 
-/** 迁移会话：令牌字段的形状固定，其余字段原样保留，保存时仍由后端加载路径复核。 */
-export const migrationSessionSchema = z.object({
-  accessToken: z.string().min(1),
-  refreshToken: z.string().optional(),
-  expiresAt: z.number().finite(),
-  refreshAt: z.number().finite().optional(),
-}).passthrough()
-
-export const importSessionParameters = z.object({
-  profileID: profileIdSchema,
-  session: migrationSessionSchema,
-}).strict()
-
-export const importSessionResult = Object.freeze({
-  mode: 'strict', create() { return this.schema }, typeSymbol: `${pkg}#ImportSessionResult`,
-  schema: z.object({ ok: z.boolean() }).strict(),
-})
-
-export const migrateToRuntimeParameters = z.object({ profileID: profileIdSchema }).strict()
-
-export const migrateToRuntimeResult = Object.freeze({
-  mode: 'strict', create() { return this.schema }, typeSymbol: `${pkg}#MigrateToRuntimeResult`,
-  schema: z.object({ ok: z.boolean(), outcome: z.string() }).strict(),
-})
-
 export function jsonParameter(name, schema, typeSymbol) {
   return Object.freeze({ name, wire: name, source: 'json', codec: Object.freeze({ mode: 'strict', create() { return this.schema }, typeSymbol, schema }) })
 }

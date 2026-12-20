@@ -3,24 +3,12 @@
 import { realpathSync } from 'node:fs'
 import { homedir } from 'node:os'
 import path from 'node:path'
-import { failure } from './errors.mjs'
 
 /** profile 名：不用 desktop（CLI 保留名，事实 6），语义上 Runtime 也不是桌面。 */
 export const PROFILE_NAME = 'tokenworks'
 
 /** 实例编号：一个 Runtime 属于一个系统用户；多实例的布局见 §4.1。 */
 export const DEFAULT_INSTANCE_ID = 'default'
-
-const INSTANCE_PATTERN = /^[a-z0-9][a-z0-9-]{0,31}$/
-
-/** 实例编号：环境变量或默认实例。编号要进目录名和单元名，所以只收小写字母、数字和连字符。 */
-export function instanceIdOf(env = process.env) {
-  const raw = typeof env.TOKENWORKS_INSTANCE === 'string' && env.TOKENWORKS_INSTANCE.length > 0 ? env.TOKENWORKS_INSTANCE : DEFAULT_INSTANCE_ID
-  if (!INSTANCE_PATTERN.test(raw)) {
-    throw failure('invalid-instance', `实例编号不合法：${raw}（只允许小写字母、数字和连字符，最长 32 个字符）`)
-  }
-  return raw
-}
 
 /** 校园 profile 的 bundle 组成（事实 1、10）。 */
 export const PROFILE_BUNDLES = Object.freeze(['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app', '@ustc/tokenworks-desktop'])
@@ -36,28 +24,25 @@ const xdg = (env, variable, fallback) => {
  * @returns {ReturnType<typeof resolve>} 布局；`versionRoot` 为 null 表示还没安装
  */
 export function resolve(env = process.env) {
-  const instanceId = instanceIdOf(env)
-  const named = instanceId !== DEFAULT_INSTANCE_ID
-  const explicitPrefix = typeof env.TOKENWORKS_PREFIX === 'string' && env.TOKENWORKS_PREFIX.length > 0
-  const basePrefix = explicitPrefix ? path.resolve(env.TOKENWORKS_PREFIX) : path.join(homedir(), '.local', 'tokenworks')
-  // 显式给的 TOKENWORKS_PREFIX 原样使用（控制面按实例给前缀）；否则非默认实例的版本目录在 instances/<编号> 下。
-  const prefix = explicitPrefix || !named ? basePrefix : path.join(basePrefix, 'instances', instanceId)
+  const prefix = typeof env.TOKENWORKS_PREFIX === 'string' && env.TOKENWORKS_PREFIX.length > 0
+    ? path.resolve(env.TOKENWORKS_PREFIX)
+    : path.join(homedir(), '.local', 'tokenworks')
   const current = path.join(prefix, 'current')
   let versionRoot = null
   try { versionRoot = realpathSync(current) } catch { versionRoot = null }
-  const dataHome = path.join(xdg(env, 'XDG_DATA_HOME', ['.local', 'share']), 'tokenworks-runtime', ...(named ? [instanceId] : []))
-  const stateHome = path.join(xdg(env, 'XDG_STATE_HOME', ['.local', 'state']), 'tokenworks-runtime', ...(named ? [instanceId] : []))
+  const dataHome = path.join(xdg(env, 'XDG_DATA_HOME', ['.local', 'share']), 'tokenworks-runtime')
+  const stateHome = path.join(xdg(env, 'XDG_STATE_HOME', ['.local', 'state']), 'tokenworks-runtime')
   const configHome = path.join(xdg(env, 'XDG_CONFIG_HOME', ['.config']), 'tokenworks')
   const runtimeTree = versionRoot === null ? null : path.join(versionRoot, 'runtime', 'dsh')
   const campusPackage = runtimeTree === null ? null : path.join(runtimeTree, 'node_modules', '@ustc', 'tokenworks-desktop')
   return {
     prefix,
-    instanceId,
+    instanceId: DEFAULT_INSTANCE_ID,
     current,
     versionRoot,
     dataHome,
     stateHome,
-    configFile: named ? path.join(configHome, `${instanceId}.json`) : path.join(configHome, 'runtime.json'),
+    configFile: path.join(configHome, 'runtime.json'),
     runtimeTree,
     campusPackage,
     node: versionRoot === null ? null : path.join(versionRoot, 'runtime', 'node', 'bin', 'node'),
@@ -82,8 +67,6 @@ export function resolve(env = process.env) {
     apiRunsDir: path.join(stateHome, 'api', 'runs'),
     apiAuditFile: path.join(stateHome, 'api', 'audit.jsonl'),
     apiWorkspacesDir: path.join(dataHome, 'api-workspaces'),
-    connectorSocket: path.join(stateHome, 'connector.sock'),
-    connectorDevicesFile: path.join(stateHome, 'connector-devices.json'),
   }
 }
 

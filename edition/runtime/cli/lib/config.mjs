@@ -37,25 +37,6 @@ export const DEFAULT_CONFIG = Object.freeze({
     rateLimit: Object.freeze({ perMinute: 120, burst: 30 }),
     waitTimeoutMs: 20000,
   }),
-  /** 连接器（tokenworks-connector/1）：桌面端接进来拿本机能力。默认只开本机 Unix 套接字。 */
-  connector: Object.freeze({
-    enabled: true,
-    /** null = 用布局里的 <stateHome>/connector.sock。 */
-    socketPath: null,
-    /** null | { host, port }；port 为 0 表示让系统挑一个空闲端口。 */
-    listen: null,
-    /** null | { cert, key }；给了就走 TLS。 */
-    tls: null,
-    /** 安全存储默认不开放：它是设备上的密钥盒，只有用户明确打开才给。 */
-    allowSecureStorage: false,
-    /** 凭据迁移默认不开放：凭据包离开本机必须由用户点头。 */
-    allowCredentials: false,
-    maxDevices: 5,
-    resumeWindowMs: 120000,
-    defaultTimeoutMs: 30000,
-    maxTimeoutMs: 600000,
-    enrollTimeoutMs: 120000,
-  }),
 })
 
 const fail = message => { throw Object.assign(new Error(message), { code: 'invalid-config' }) }
@@ -76,36 +57,6 @@ export function concreteHost(host) {
 }
 
 const API_POSITIVE_INTEGERS = Object.freeze(['maxConcurrentRuns', 'maxRunSeconds', 'maxInputBytes', 'artifactMaxBytes', 'artifactScanMaxFiles', 'waitTimeoutMs'])
-const CONNECTOR_POSITIVE_INTEGERS = Object.freeze(['maxDevices', 'resumeWindowMs', 'defaultTimeoutMs', 'maxTimeoutMs', 'enrollTimeoutMs'])
-
-/** 校验 connector 段；返回一份新的对象（默认值是冻结的，不能把引用直接发出去）。 */
-function validateConnector(raw) {
-  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) fail('connector 必须是一个 JSON 对象')
-  const unknown = Object.keys(raw).filter(key => !Object.hasOwn(DEFAULT_CONFIG.connector, key))
-  if (unknown.length > 0) fail(`connector 里有不认识的字段：${unknown.join('、')}`)
-  const connector = { ...DEFAULT_CONFIG.connector, ...raw }
-  if (typeof connector.enabled !== 'boolean') fail('connector.enabled 必须是布尔值')
-  if (connector.socketPath !== null && (typeof connector.socketPath !== 'string' || !path.isAbsolute(connector.socketPath))) {
-    fail('connector.socketPath 必须是绝对路径或 null')
-  }
-  if (connector.listen !== null) {
-    if (typeof connector.listen !== 'object' || Array.isArray(connector.listen)) fail('connector.listen 必须是 { host, port } 或 null')
-    concreteHost(connector.listen.host)
-    if (!Number.isInteger(connector.listen.port) || connector.listen.port < 0 || connector.listen.port > 65535) {
-      fail('connector.listen.port 必须是 0–65535 的整数')
-    }
-    connector.listen = { host: connector.listen.host, port: connector.listen.port }
-  }
-  if (connector.tls !== null && (typeof connector.tls !== 'object' || Array.isArray(connector.tls)
-    || typeof connector.tls.cert !== 'string' || typeof connector.tls.key !== 'string')) fail('connector.tls 必须是 { cert, key } 或 null')
-  for (const key of ['allowSecureStorage', 'allowCredentials']) {
-    if (typeof connector[key] !== 'boolean') fail(`connector.${key} 必须是布尔值`)
-  }
-  for (const key of CONNECTOR_POSITIVE_INTEGERS) {
-    if (!Number.isInteger(connector[key]) || connector[key] <= 0) fail(`connector.${key} 必须是正整数`)
-  }
-  return connector
-}
 
 /** 校验 api 段；返回一份新的对象（默认值是冻结的，不能把引用直接发出去）。 */
 function validateApi(raw) {
@@ -168,8 +119,6 @@ export function validateConfig(raw) {
   if (typeof config.allowInsecureHttp !== 'boolean') fail('allowInsecureHttp 必须是布尔值')
   // api 段单独校验：默认值是冻结对象，这里换一份可用的新对象。
   config.api = validateApi(raw.api === undefined ? {} : raw.api)
-  // connector 段同样单独校验：默认值是冻结对象，这里换一份可用的新对象。
-  config.connector = validateConnector(raw.connector === undefined ? {} : raw.connector)
   return config
 }
 

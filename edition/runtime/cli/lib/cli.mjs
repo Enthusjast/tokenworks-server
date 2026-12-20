@@ -3,7 +3,6 @@ import { login, logout, whoami } from './commands/account.mjs'
 import { api } from './commands/api.mjs'
 import { approvals } from './commands/approvals.mjs'
 import { component } from './commands/component.mjs'
-import { connector } from './commands/connector.mjs'
 import { COMMAND_NAMES, completion } from './commands/completion.mjs'
 import { configCommand } from './commands/config.mjs'
 import { doctor, version } from './commands/doctor.mjs'
@@ -21,7 +20,6 @@ import { update } from './commands/update.mjs'
 import { watch } from './commands/watch.mjs'
 import { EXIT, errorDocument, exitCodeOf, failure } from './errors.mjs'
 import { emitJson, err, out } from './output.mjs'
-import { instanceIdOf } from './paths.mjs'
 import { setInputPolicy } from './prompt.mjs'
 
 const COMMANDS = {
@@ -30,7 +28,7 @@ const COMMANDS = {
   doctor, version, update, rollback, token,
   plugin, service,
   config: configCommand,
-  remote, approvals, api, watch, 'proxy-check': proxyCheck, component, connector,
+  remote, approvals, api, watch, 'proxy-check': proxyCheck, component,
   'support-bundle': supportBundle,
   uninstall,
   completion,
@@ -67,7 +65,6 @@ const USAGE = `tokenworks — 词元工坊 Runtime（无头）
   api token create --name <名字> --scope <a,b> [--ttl <秒|1h|30m|7d>] [--workspace-root <目录>]… [--json]
   api token list [--json]
   api token revoke <id> [--json]
-  connector status|pending|confirm <序号> [--allow a,b]|cancel <序号>|devices|revoke <deviceId>|grant <deviceId> <a,b>
   watch [--json] [--since N] [--timeout 秒] [--once]
   proxy-check [--url <地址>] [--json]
   component list | install <id> | remove <id> | verify
@@ -77,7 +74,6 @@ const USAGE = `tokenworks — 词元工坊 Runtime（无头）
 
 通用选项：--json（或 --output json）输出 JSON 文档；--yes 代替确认；--no-input 不提问；
 --passphrase-stdin 让口令从标准输入读。口令不要放进命令行参数。
---instance <编号> 选定实例（多实例；不写就是 default）。
 退出码：0 成功；1 失败；2 未运行或资源不存在；3 已运行或状态冲突；10 update --check 发现新版本；
 11 更新源过期；12 更新签名无效；13 环境不满足；14 需要交互确认。`
 
@@ -87,28 +83,6 @@ const GLOBAL_FLAGS = new Set(['--no-input', '--passphrase-stdin'])
 /** 这次调用有没有要 JSON（决定错误怎么输出）。 */
 const wantsJson = args => args.includes('--json')
   || args.some((arg, index) => arg === '--output=json' || (arg === '--output' && args[index + 1] === 'json'))
-
-/**
- * 全局开关 --instance <编号>（§4.1）：摘出来写进环境，命令与它拉起的监督进程都按这个编号解析布局。
- * 编号在这里就校验：写错的编号不能落到命令里才发现。
- */
-function takeInstance(args) {
-  const rest = []
-  for (let index = 0; index < args.length; index += 1) {
-    const arg = args[index]
-    if (arg === '--instance') {
-      const value = args[++index]
-      if (value === undefined) throw failure('usage', '--instance 需要一个实例编号')
-      process.env.TOKENWORKS_INSTANCE = value
-    } else if (arg.startsWith('--instance=')) {
-      process.env.TOKENWORKS_INSTANCE = arg.slice('--instance='.length)
-    } else {
-      rest.push(arg)
-    }
-  }
-  instanceIdOf(process.env)
-  return rest
-}
 
 /**
  * @param {string[]} argv
@@ -121,9 +95,9 @@ export async function run(argv) {
     return EXIT.ok
   }
   setInputPolicy({ noInput: rest.includes('--no-input'), stdinSecrets: rest.includes('--passphrase-stdin') })
-  const json = wantsJson(rest)
+  const args = rest.filter(arg => !GLOBAL_FLAGS.has(arg))
+  const json = wantsJson(args)
   try {
-    const args = takeInstance(rest.filter(arg => !GLOBAL_FLAGS.has(arg)))
     const handler = COMMANDS[command]
     if (handler === undefined) throw failure('unknown-command', `不认识的命令：${command}`)
     const code = await handler(args)

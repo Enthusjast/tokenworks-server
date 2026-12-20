@@ -1,7 +1,6 @@
 import {
   accountResult, baseURLSchema, beginResult, callbackInfoResult, callbackURLSchema, completeLoginResult, configurationResult, configurationTargetSchema, openConfigurationResult, jsonParameter, managementResult, loginIdSchema, loginResult,
   modelCatalogModeSchema, profileIdSchema, reconcileOptionsSchema, restartResult, runtimeModelsSchema, resourcesResult, enterpriseSelectionResult, enterpriseSelectionOptionsSchema,
-  importSessionParameters, importSessionResult, migrateToRuntimeParameters, migrateToRuntimeResult,
 } from './typert-schemas.js'
 
 const pkg = '@eduwork/dsh-oidc'
@@ -40,15 +39,6 @@ export const TYPERT = {
     descriptor('removeProfile', [profile()], managementResult),
     descriptor('configureModels', [profile(), modelMode(), models()], managementResult),
     descriptor('restart', [], restartResult),
-    // 凭据迁移只出现在 Host face：renderer face 不生成这两个方法的调用桩，结果也不含令牌。
-    // 网关按描述符顺序逐个传参；字段 schema 取自导出的整体参数 schema，避免两处校验漂移。
-    descriptor('importSession', [
-      jsonParameter('profileID', importSessionParameters.shape.profileID, `${pkg}#ImportSessionProfileID`),
-      jsonParameter('session', importSessionParameters.shape.session, `${pkg}#ImportSession`),
-    ], importSessionResult),
-    descriptor('migrateToRuntime', [
-      jsonParameter('profileID', migrateToRuntimeParameters.shape.profileID, `${pkg}#MigrateToRuntimeProfileID`),
-    ], migrateToRuntimeResult),
   ],
   model: { services: [], events: [], objects: [] },
 }

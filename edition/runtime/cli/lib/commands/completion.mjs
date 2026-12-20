@@ -5,7 +5,7 @@ export const COMMAND_NAMES = Object.freeze([
   'start', 'stop', 'restart', 'status', 'url', 'logs', 'health',
   'login', 'logout', 'whoami',
   'doctor', 'version', 'update', 'rollback', 'token',
-  'plugin', 'service', 'config', 'remote', 'approvals', 'api', 'watch', 'proxy-check', 'component', 'connector',
+  'plugin', 'service', 'config', 'remote', 'approvals', 'api', 'watch', 'proxy-check', 'component',
   'support-bundle', 'uninstall', 'completion', 'help',
 ])
 const SUBCOMMANDS = Object.freeze({
@@ -14,13 +14,12 @@ const SUBCOMMANDS = Object.freeze({
   plugin: 'list install remove doctor audit new validate test ls why outdated view info licenses version-exemptions',
   approvals: 'list allow deny',
   api: 'status token',
-  connector: 'status pending confirm cancel devices revoke grant',
   component: 'list install remove verify',
   service: 'install uninstall status',
   token: 'rotate',
   completion: 'bash zsh fish',
 })
-const FLAGS = '--json --yes --no-input --instance --help'
+const FLAGS = '--json --yes --no-input --help'
 const COMMANDS = COMMAND_NAMES.join(' ')
 
 const BASH = `# tokenworks 补全（tokenworks completion bash）

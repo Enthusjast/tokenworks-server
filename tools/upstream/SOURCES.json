@@ -186,7 +186,7 @@
       "source": "packages/dsh-oidc/src/host/index.js",
       "path": "edition/plugins/dsh-oidc/src/host/index.js",
       "upstreamSHA256": "d146b0fcf8e72da1085268e7f5356760f481c683a345c8b7a5013adda4ca544e",
-      "localChange": "12-13 并入 EduWork d507b4be/#248：OidcAccountService 增加仅 Host 可用的 accountIdentity/accountAuthorization/accountUserInfo，不进 Remote/Typert。桌面 Connector 的凭据迁移（§14）：新增只写的 importSession 与经桌面桥接转交的 migrateToRuntime，结果都不含令牌。"
+      "localChange": "12-13 并入 EduWork d507b4be/#248：OidcAccountService 增加仅 Host 可用的 accountIdentity/accountAuthorization/accountUserInfo，不进 Remote/Typert。"
     },
     {
       "source": "packages/dsh-oidc/src/host/litellm-protocol.js",
@@ -212,7 +212,7 @@
       "source": "packages/dsh-oidc/src/host/oidc.js",
       "path": "edition/plugins/dsh-oidc/src/host/oidc.js",
       "upstreamSHA256": "3a7f99f157d2cac8995c1bfd6ce8e81464a8ea6b004706007698ca427803c7d5",
-      "localChange": "Only a well-formed OAuth error code reaches the user-visible message; a failed token revocation logs its code instead of the Error object (audit 2026-11-24 L9). DSH 0.3: the web callback route declares auth: anonymous (routes default to required)；12-13 并入 EduWork d507b4be（#379，含 #248 的 accountIdentity）：记录令牌授权范围，增加仅 Host 可用的 accountAuthorization/accountUserInfo；UserInfo 只发往发现文档里的端点，未并入上游任意地址的 serviceURL 读取授权；scope 格式不合法时记为未知，不让登录或刷新失败。桌面 Connector 的凭据迁移（§14）：WebOidcBackend 增加 exportSession 与 importSession（校验令牌字段后存进凭据库）。"
+      "localChange": "Only a well-formed OAuth error code reaches the user-visible message; a failed token revocation logs its code instead of the Error object (audit 2026-11-24 L9). DSH 0.3: the web callback route declares auth: anonymous (routes default to required)；12-13 并入 EduWork d507b4be（#379，含 #248 的 accountIdentity）：记录令牌授权范围，增加仅 Host 可用的 accountAuthorization/accountUserInfo；UserInfo 只发往发现文档里的端点，未并入上游任意地址的 serviceURL 读取授权；scope 格式不合法时记为未知，不让登录或刷新失败。"
     },
     {
       "source": "packages/dsh-oidc/src/host/profile.js",
@@ -266,13 +266,13 @@
       "source": "packages/dsh-oidc/src/host/typert-schemas.js",
       "path": "edition/plugins/dsh-oidc/src/host/typert-schemas.js",
       "upstreamSHA256": "f458e5937bd6385c71c1116b65869b62bb6f0782528b66eb72f28fbdb7f0d57a",
-      "localChange": "无头 Runtime 的粘贴登录：redirect 形态的 begin 结果可带 loginID 与到期时间，新增 callbackURL 入参与 completeLogin 结果（账户状态，不含令牌）。桌面 Connector 的凭据迁移（§14）：新增 importSession 与 migrateToRuntime 的参数与结果 schema。"
+      "localChange": "无头 Runtime 的粘贴登录：redirect 形态的 begin 结果可带 loginID 与到期时间，新增 callbackURL 入参与 completeLogin 结果（账户状态，不含令牌）。"
     },
     {
       "source": "packages/dsh-oidc/src/host/typert.host.js",
       "path": "edition/plugins/dsh-oidc/src/host/typert.host.js",
       "upstreamSHA256": "ac2a5b6b42873e13f7d98946b6dfc41e9c259be2a836fa93cb6c7e3edaaac1f8",
-      "localChange": "登记 completeLogin（粘贴回调），供 tokenworks login 经 Host RPC 调用。桌面 Connector 的凭据迁移（§14）：Host face 登记 importSession 与 migrateToRuntime（renderer face 不登记）。"
+      "localChange": "登记 completeLogin（粘贴回调），供 tokenworks login 经 Host RPC 调用。"
     },
     {
       "source": "packages/dsh-oidc/src/host/typert.remote-client.js",
@@ -6797,34 +6797,14 @@
       "description": "保留第三方署名与许可证，补充本仓维护及运行时适配说明。"
     },
     {
-      "path": "edition/plugins/dsh-desktop-pet/lib/connector-protocol.mjs",
-      "source": "词元工坊本仓新增文件",
-      "description": "转一手 edition/shared/connector-protocol.mjs（桌面 Connector 协议）；打包时由 tools/build/shared-files.mjs 换成共享文件本身。"
-    },
-    {
       "path": "edition/plugins/dsh-desktop-pet/lib/electron/bridge.mjs",
       "source": "TokenWorks 官方桌面迁移中的本仓新增文件",
       "description": "仅限私有 Bearer 通道的桌宠、通知、文件选择、登录打开、系统凭据存储（safeStorage）与原生确认框接口；拒绝浏览器 Origin。"
     },
     {
-      "path": "edition/plugins/dsh-desktop-pet/lib/electron/capabilities.mjs",
-      "source": "词元工坊本仓新增文件",
-      "description": "桌面 Connector 的能力处理器：打开链接、选目录、确认框、通知、剪贴板、麦克风状态、系统凭据存储；调用前按协议校验参数。"
-    },
-    {
       "path": "edition/plugins/dsh-desktop-pet/lib/electron/configuration-picker.mjs",
       "source": "TokenWorks 官方桌面迁移中的本仓新增文件",
       "description": "接入官方桌面通知与会话导航；去除品牌形象，保留社区素材及几何行为。"
-    },
-    {
-      "path": "edition/plugins/dsh-desktop-pet/lib/electron/connector-client.mjs",
-      "source": "词元工坊本仓新增文件",
-      "description": "桌面 Connector 客户端：握手与能力协商、调用分发与用户确认、断线重连与重发、凭据迁移。"
-    },
-    {
-      "path": "edition/plugins/dsh-desktop-pet/lib/electron/device-certificate.mjs",
-      "source": "词元工坊本仓新增文件",
-      "description": "设备密钥与自签证书：P-256 私钥文件（0600）与手写 DER 的自签证书，供 mTLS 钉证书用。"
     },
     {
       "path": "edition/plugins/dsh-desktop-pet/lib/electron/login-browser.mjs",
@@ -6867,11 +6847,6 @@
       "description": "更新受影响的行为验证：接入官方桌面通知与会话导航；去除品牌形象，保留社区素材及几何行为。"
     },
     {
-      "path": "edition/plugins/dsh-desktop-pet/test/capabilities.test.mjs",
-      "source": "词元工坊本仓新增文件",
-      "description": "能力处理器的测试：参数校验与返回形状。"
-    },
-    {
       "path": "edition/plugins/dsh-desktop-pet/test/client-preview.test.mjs",
       "source": "EduWork 782020d2（MulanPSL-2.0 AND MIT）：packages/dsh-desktop-pet/test/client-preview.test.mjs",
       "description": "经真实 Gateway 验证动作预览的参数；改从 EDUWORK_TEST_RUNTIME 加载运行时。"
@@ -6880,21 +6855,6 @@
       "path": "edition/plugins/dsh-desktop-pet/test/configuration-picker.test.mjs",
       "source": "TokenWorks 官方桌面迁移中的本仓新增文件",
       "description": "更新受影响的行为验证：接入官方桌面通知与会话导航；去除品牌形象，保留社区素材及几何行为。"
-    },
-    {
-      "path": "edition/plugins/dsh-desktop-pet/test/connector-client.test.mjs",
-      "source": "词元工坊本仓新增文件",
-      "description": "Connector 客户端的测试：握手、待确认、确认策略、重发与丢失、重连、吊销、凭据迁移。"
-    },
-    {
-      "path": "edition/plugins/dsh-desktop-pet/test/connector-routes.test.mjs",
-      "source": "词元工坊本仓新增文件",
-      "description": "桥接上的连接器路由测试：状态与迁移、缺连接器时 404、超限请求体。"
-    },
-    {
-      "path": "edition/plugins/dsh-desktop-pet/test/device-certificate.test.mjs",
-      "source": "词元工坊本仓新增文件",
-      "description": "设备证书的测试：X509Certificate 解析、真实 TLS 握手、密钥文件权限。"
     },
     {
       "path": "edition/plugins/dsh-desktop-pet/test/directory-picker.test.mjs",
@@ -7065,11 +7025,6 @@
       "path": "edition/plugins/dsh-oidc/test/api-key.test.js",
       "source": "词元工坊 DSH 0.3 迁移本仓新增文件",
       "description": "验证自带 API Key 校验的去空白、空白与非法字符报错及不回显 Key。"
-    },
-    {
-      "path": "edition/plugins/dsh-oidc/test/connector-migration.test.js",
-      "source": "词元工坊本仓新增文件",
-      "description": "凭据迁移的测试：导出会话、导入会话与校验、migrateToRuntime 的桥接调用与结果不含令牌。"
     },
     {
       "path": "edition/plugins/dsh-oidc/test/helpers/paste-fixture.js",
@@ -7832,11 +7787,6 @@
       "description": "config get / set / unset / import：读写前整份校验；import 离线导入签名配置。"
     },
     {
-      "path": "edition/runtime/cli/lib/commands/connector.mjs",
-      "source": "词元工坊本仓新增文件",
-      "description": "tokenworks connector：连接器状态、待确认接入的确认与取消、设备列出、吊销与授权。"
-    },
-    {
       "path": "edition/runtime/cli/lib/commands/doctor.mjs",
       "source": "词元工坊本仓新增文件",
       "description": "doctor / version：按安装、运行、网络、身份、更新五组自检，每项带稳定的 id；--verify 按包内清单逐文件核对安装目录；--json 输出结构化结果。"
@@ -7905,41 +7855,6 @@
       "path": "edition/runtime/cli/lib/config.mjs",
       "source": "词元工坊本仓新增文件",
       "description": "用户配置：监听地址只接受具体 IP，默认只监听 127.0.0.1。"
-    },
-    {
-      "path": "edition/runtime/cli/lib/connector-protocol.mjs",
-      "source": "词元工坊本仓新增文件",
-      "description": "转一手 edition/shared/connector-protocol.mjs（桌面 Connector 协议）；组装时由 tools/build/build-runtime.mjs 换成共享文件本身。"
-    },
-    {
-      "path": "edition/runtime/cli/lib/connector/bridge.mjs",
-      "source": "词元工坊本仓新增文件",
-      "description": "给 Host 的本机桥接：把 desktopServices 的桥路由翻成连接器调用；没有桌面在线时答不可用，让 Host 退回口令盒。"
-    },
-    {
-      "path": "edition/runtime/cli/lib/connector/devices.mjs",
-      "source": "词元工坊本仓新增文件",
-      "description": "连接器设备库：设备公钥、能力授权、吊销与接入失败封锁，0600 原子写。"
-    },
-    {
-      "path": "edition/runtime/cli/lib/connector/host-connector.mjs",
-      "source": "词元工坊本仓新增文件",
-      "description": "连接器装配：设备库、调用中枢、服务端、桥接与凭据接收端接到监督进程上。"
-    },
-    {
-      "path": "edition/runtime/cli/lib/connector/hub.mjs",
-      "source": "词元工坊本仓新增文件",
-      "description": "连接器调用中枢：登记与主人确认、能力协商、调用与超时、断线重发窗口、吊销、凭据迁移与审计。"
-    },
-    {
-      "path": "edition/runtime/cli/lib/connector/server.mjs",
-      "source": "词元工坊本仓新增文件",
-      "description": "连接器服务端：Unix 套接字与钉证书的 mTLS、帧校验、心跳、主人管理帧（仅本机）。"
-    },
-    {
-      "path": "edition/runtime/cli/lib/connector/sink.mjs",
-      "source": "词元工坊本仓新增文件",
-      "description": "凭据迁移的接收端：经 Host RPC 把桌面端交来的会话写进 Runtime 的凭据库。"
     },
     {
       "path": "edition/runtime/cli/lib/disk.mjs",
@@ -8137,61 +8052,6 @@
       "description": "按需组件的划分：浏览器、Office、媒体各自成包，登记路径与默认是否安装。"
     },
     {
-      "path": "edition/runtime/control/auth.mjs",
-      "source": "词元工坊本仓新增文件",
-      "description": "控制面鉴权：校验学校 OIDC 令牌（RS256/ES256、JWKS 缓存、issuer/audience/有效期）与管理员声明。"
-    },
-    {
-      "path": "edition/runtime/control/backup.mjs",
-      "source": "词元工坊本仓新增文件",
-      "description": "实例备份与恢复：data/state/config 打包成 tar.zst，恢复时逐文件核对并可回滚。"
-    },
-    {
-      "path": "edition/runtime/control/bin/tokenworks-control.mjs",
-      "source": "词元工坊本仓新增文件",
-      "description": "控制面命令入口。"
-    },
-    {
-      "path": "edition/runtime/control/cli.mjs",
-      "source": "词元工坊本仓新增文件",
-      "description": "控制面命令：serve、实例的列出与启停销毁、作业、回收、备份恢复、版本。"
-    },
-    {
-      "path": "edition/runtime/control/idle.mjs",
-      "source": "词元工坊本仓新增文件",
-      "description": "空闲回收：按状态目录的活动痕迹判断实例是否闲置，超时即停。"
-    },
-    {
-      "path": "edition/runtime/control/jobs.mjs",
-      "source": "词元工坊本仓新增文件",
-      "description": "控制面作业队列：创建、销毁、备份、恢复、更新这些长操作的排队、落盘与失败记录。"
-    },
-    {
-      "path": "edition/runtime/control/layout.mjs",
-      "source": "词元工坊本仓新增文件",
-      "description": "控制面目录布局：共享版本目录、每用户实例目录、注册表、作业表、审计与套接字。"
-    },
-    {
-      "path": "edition/runtime/control/registry.mjs",
-      "source": "词元工坊本仓新增文件",
-      "description": "实例注册表：每用户一个实例、状态迁移表、配额与端口，原子写。"
-    },
-    {
-      "path": "edition/runtime/control/scheduler.mjs",
-      "source": "词元工坊本仓新增文件",
-      "description": "调度后端：进程、systemd 单元与 rootless Podman 三种拉起方式，只拼命令不碰 Host。"
-    },
-    {
-      "path": "edition/runtime/control/server.mjs",
-      "source": "词元工坊本仓新增文件",
-      "description": "控制面 HTTP 接口（/control/v1）：实例的创建、启停、销毁、备份恢复、更新，作业与回收；令牌鉴权、限流与审计。"
-    },
-    {
-      "path": "edition/runtime/control/versions.mjs",
-      "source": "词元工坊本仓新增文件",
-      "description": "共享版本：按签名清单导入发行包、逐文件核对、切换与回退实例的 current。"
-    },
-    {
       "path": "edition/runtime/runtime.patch.yml",
       "source": "词元工坊本仓新增文件",
       "description": "无头 Runtime 的覆盖层：把学校登录改成 web 后端加粘贴回调，并关闭插件 authoring（服务器安全基线）。"
@@ -8215,11 +8075,6 @@
       "path": "edition/shared/campus.mjs",
       "source": "词元工坊本仓新增文件",
       "description": "学校相关常量（统一身份入口、OIDC 签发方、bootstrap、校园网检测、iWAN、大模型平台、网关域名后缀、登录档案 id）的唯一定义。"
-    },
-    {
-      "path": "edition/shared/connector-protocol.mjs",
-      "source": "词元工坊本仓新增文件",
-      "description": "桌面 Connector 协议（tokenworks-connector/1）：帧编解码、设备签名与配对码、能力参数与结果校验；桌面插件与 Runtime 共用。"
     },
     {
       "path": "edition/shared/product-agent.mjs",
@@ -8372,39 +8227,9 @@
       "description": "按需组件的测试：签名组件清单的校验、带组件的安装目录核对、component 命令的安装与移除、升级后补装、签名工具。"
     },
     {
-      "path": "tools/test/runtime-connector-cli.test.mjs",
-      "source": "词元工坊本仓新增文件",
-      "description": "连接器配置校验与 tokenworks connector 命令的测试。"
-    },
-    {
-      "path": "tools/test/runtime-connector-core.test.mjs",
-      "source": "词元工坊本仓新增文件",
-      "description": "连接器协议、设备库与调用中枢的测试。"
-    },
-    {
-      "path": "tools/test/runtime-connector-server.test.mjs",
-      "source": "词元工坊本仓新增文件",
-      "description": "连接器服务端与本机桥接的集成测试：登记、调用、断线重发、吊销、mTLS、凭据迁移。"
-    },
-    {
-      "path": "tools/test/runtime-connector.test.mjs",
-      "source": "词元工坊本仓新增文件",
-      "description": "桌面 Connector 两端的接线测试：插件里的真实客户端接上 Runtime 的真实服务端。"
-    },
-    {
       "path": "tools/test/runtime-contract.test.mjs",
       "source": "词元工坊本仓新增文件",
       "description": "命令与随包插件之间的约定：方法名、参数名、错误码，走真实的确认中心与 owner 口令校验。"
-    },
-    {
-      "path": "tools/test/runtime-control-core.test.mjs",
-      "source": "词元工坊本仓新增文件",
-      "description": "控制面基础模块的测试：布局、注册表、鉴权、调度、作业、备份、空闲回收、版本。"
-    },
-    {
-      "path": "tools/test/runtime-control-server.test.mjs",
-      "source": "词元工坊本仓新增文件",
-      "description": "控制面接口与命令的测试：鉴权与隔离、实例生命周期、作业、限流、审计。"
     },
     {
       "path": "tools/test/runtime-diagnostics.test.mjs",
@@ -8415,11 +8240,6 @@
       "path": "tools/test/runtime-gating.test.mjs",
       "source": "词元工坊本仓新增文件",
       "description": "profile 名门控与覆盖层的单测：三处判断放行 tokenworks，遥测与 desktopPlatform 不改。"
-    },
-    {
-      "path": "tools/test/runtime-instance.test.mjs",
-      "source": "词元工坊本仓新增文件",
-      "description": "多实例布局的测试：默认实例路径不变、命名实例各归各的、编号校验、systemd 单元名、--instance。"
     },
     {
       "path": "tools/test/runtime-lifecycle.test.mjs",
