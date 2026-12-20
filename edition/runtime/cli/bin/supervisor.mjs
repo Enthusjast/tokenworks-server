@@ -9,6 +9,7 @@ import { readFile, stat } from 'node:fs/promises'
 import path from 'node:path'
 import process from 'node:process'
 import { createRuntimeApi } from '../lib/api/host-api.mjs'
+import { createRuntimeConnector } from '../lib/connector/host-connector.mjs'
 import { readConfig, trustedCa } from '../lib/config.mjs'
 import { call, openSession, probeIndex } from '../lib/host-client.mjs'
 import { createLogWriter } from '../lib/log-file.mjs'
@@ -121,6 +122,19 @@ if (config.publicUrl !== null) args.push('--public-url', config.publicUrl)
 for (const trusted of config.trustedHosts) args.push('--trusted-host', trusted)
 if (config.tls !== null) args.push('--tls-cert', config.tls.cert, '--tls-key', config.tls.key)
 
+// 连接器要在拉起 Host 之前起来：桥接的 baseURL/token 要经 fd 4 交给 Host，Host 一启动就得能读。
+// 起不来只记日志：没有连接器只是桌面端接不进来，不能拦住 Host（今天的行为）。
+let connector = null
+try {
+  connector = await createRuntimeConnector({ layout, config, log })
+  await log(`Runtime 连接器已启动（${connector.server?.socketPath ?? '未监听'}）。`)
+} catch (error) {
+  connector = null
+  await log(`Runtime 连接器没有启动：${error?.message ?? error}`)
+}
+// 桥接只经这条管道传：环境里不留地址与令牌。
+const bridge = connector?.bridge ?? null
+
 const passphraseFile = options['remote-passphrase-file'] ?? config.remotePassphraseFile
 const env = {
   ...process.env,
@@ -138,8 +152,10 @@ const env = {
 // 学校登录的回调地址跟着对外地址走（反代终止 TLS、非回环监听时，redirect_uri 必须是用户浏览器能到的那个 origin）。
 if (config.publicUrl !== null) env.TOKENWORKS_OIDC_PUBLIC_BASE_URL = new URL(config.publicUrl).origin
 else delete env.TOKENWORKS_OIDC_PUBLIC_BASE_URL
-// Runtime 没有桌面外壳：桥接管道一律不继承，否则校园插件会以为自己在 Electron 里。
-delete env.TOKENWORKS_DESKTOP_BRIDGE_FD
+// Runtime 没有桌面外壳时桥接管道一律不继承，否则校园插件会以为自己在 Electron 里。
+// 有桥接才把 fd 4 交给 Host；没有就保持删除，别让外面环境里的同名变量漏进去。
+if (bridge !== null) env.TOKENWORKS_DESKTOP_BRIDGE_FD = '4'
+else delete env.TOKENWORKS_DESKTOP_BRIDGE_FD
 delete env.ELECTRON_RUN_AS_NODE
 if (options.safe) env.TOKENWORKS_SAFE_MODE = '1'
 else delete env.TOKENWORKS_SAFE_MODE
@@ -152,7 +168,22 @@ const runId = randomUUID()
 env[RUN_MARKER] = runId
 
 // detached：Host 自成一个进程组，停止时能把 Office、Chrome 之类一并收掉（§7.4）。
-const child = spawn(process.execPath, args, { env, stdio: ['ignore', 'pipe', 'pipe'], detached: true })
+// 有桥时多开一条管道（fd 4）：Host 起来第一件事就是把它读完，桌面能力才接得上。
+const child = spawn(process.execPath, args, {
+  env,
+  // fd 3 留空（不建 IPC 通道）：一条没人用的 IPC 通道会让 Host 的事件循环一直活着，优雅退出就退不干净。
+  stdio: bridge === null ? ['ignore', 'pipe', 'pipe'] : ['ignore', 'pipe', 'pipe', 'ignore', 'pipe'],
+  detached: true,
+})
+if (bridge !== null) {
+  // 桥配置必须落在 Host 的 fd 4 上：stdio 数组的下标就是子进程的 fd 号，插件（desktop-services.js）只认 fd 4。
+  const handoff = child.stdio[4]
+  if (handoff !== null && handoff !== undefined) {
+    // Host 可能压根不读这条管道（老版本、提前退出）：EPIPE 之类不能把监督进程带崩。
+    handoff.on('error', () => {})
+    try { handoff.end(JSON.stringify(bridge)) } catch { /* 同上。 */ }
+  }
+}
 const self = identityFields(pidIdentity(process.pid))
 const hostIdentity = pidIdentity(child.pid)
 let state = {
@@ -199,6 +230,14 @@ async function closeApi() {
   try { await handle.close() } catch (error) { await log(`关闭 Runtime API 失败：${error?.message ?? error}`) }
 }
 
+/** Connector 的句柄：Host 退出或就绪失败时都要先收掉（桌面端不能挂在一个没有 Host 的 Runtime 上）。 */
+async function closeConnector() {
+  const handle = connector
+  connector = null
+  if (handle === null) return
+  try { await handle.close() } catch (error) { await log(`关闭 Connector 失败：${error?.message ?? error}`) }
+}
+
 /** 就绪之后才起 API：它要拿启动行里的进程 token 连 Host。起不来只记日志，不能拦住 Host。 */
 async function startApi(ready) {
   try {
@@ -223,8 +262,9 @@ async function becomeReady(url) {
     await log(`就绪检查没有通过：${result.failures.join('；')}`)
     state = { ...state, phase: 'failed', launchURL: url.href, checks: result.checks, failedAt: new Date().toISOString() }
     await writeState(layout, state)
-    // Host 要被结束：先把接口收掉，别让还在跑的请求挂在半路。
+    // Host 要被结束：先把接口与连接器收掉，别让还在跑的请求挂在半路。
     await closeApi()
+    await closeConnector()
     // Host 起来了但不能用：结束它，状态文件留着失败原因。
     signalHost('SIGTERM')
     killTimer = setTimeout(() => { void log('Host 没有按时退出，强制结束。'); signalHost('SIGKILL') }, KILL_GRACE_MS)
@@ -234,6 +274,12 @@ async function becomeReady(url) {
   if (finished || stopping) return
   state = { ...state, phase: 'ready', readyAt: new Date().toISOString(), launchURL: url.href, checks: result.checks }
   await writeState(layout, state)
+  // 桥接要等 Host 就绪才交：桌面端此时才能拿到能用的 baseURL 与 token（凭据迁移也要落到 Host 上）。
+  try {
+    await connector?.attachHost({ baseURL: state.baseURL, token: tokenOf(state.launchURL), ca })
+  } catch (error) {
+    await log(`把桥接交给 Host 失败：${error?.message ?? error}`)
+  }
   await log('已就绪，状态文件已写。')
   await startApi(state)
   void confirmConfiguration(state)
@@ -307,8 +353,9 @@ child.on('exit', (code, signal) => {
   const exitCode = stopping ? 0 : (code === null ? 1 : code)
   const finish = async () => {
     await log(`Host 退出（code=${code ?? 'null'} signal=${signal ?? 'null'}）。`)
-    // Host 没了，接口再留着只会对着一个死掉的 Host 报错：先收掉。
+    // Host 没了，接口与连接器再留着只会对着一个死掉的 Host 报错：先收掉。
     await closeApi()
+    await closeConnector()
     const stubborn = await terminateTree({ root: child.pid, group: child.pid, pids: findByRunMarker(`${RUN_MARKER}=${runId}`), graceMs: stopping ? 3000 : 1000 }).catch(() => [])
     if (stubborn.length > 0) await log(`强制结束了 ${stubborn.length} 个残留进程：${stubborn.join('、')}`)
     await queue

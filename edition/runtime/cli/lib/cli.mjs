@@ -3,6 +3,7 @@ import { login, logout, whoami } from './commands/account.mjs'
 import { api } from './commands/api.mjs'
 import { approvals } from './commands/approvals.mjs'
 import { component } from './commands/component.mjs'
+import { connector } from './commands/connector.mjs'
 import { COMMAND_NAMES, completion } from './commands/completion.mjs'
 import { configCommand } from './commands/config.mjs'
 import { doctor, version } from './commands/doctor.mjs'
@@ -28,7 +29,7 @@ const COMMANDS = {
   doctor, version, update, rollback, token,
   plugin, service,
   config: configCommand,
-  remote, approvals, api, watch, 'proxy-check': proxyCheck, component,
+  remote, approvals, api, watch, 'proxy-check': proxyCheck, component, connector,
   'support-bundle': supportBundle,
   uninstall,
   completion,
@@ -65,6 +66,7 @@ const USAGE = `tokenworks — 词元工坊 Runtime（无头）
   api token create --name <名字> --scope <a,b> [--ttl <秒|1h|30m|7d>] [--workspace-root <目录>]… [--json]
   api token list [--json]
   api token revoke <id> [--json]
+  connector status|pending|confirm <序号> [--allow a,b]|cancel <序号>|devices|revoke <deviceId>|grant <deviceId> <a,b>
   watch [--json] [--since N] [--timeout 秒] [--once]
   proxy-check [--url <地址>] [--json]
   component list | install <id> | remove <id> | verify

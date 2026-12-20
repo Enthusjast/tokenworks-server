@@ -5,7 +5,7 @@ export const COMMAND_NAMES = Object.freeze([
   'start', 'stop', 'restart', 'status', 'url', 'logs', 'health',
   'login', 'logout', 'whoami',
   'doctor', 'version', 'update', 'rollback', 'token',
-  'plugin', 'service', 'config', 'remote', 'approvals', 'api', 'watch', 'proxy-check', 'component',
+  'plugin', 'service', 'config', 'remote', 'approvals', 'api', 'watch', 'proxy-check', 'component', 'connector',
   'support-bundle', 'uninstall', 'completion', 'help',
 ])
 const SUBCOMMANDS = Object.freeze({
@@ -14,6 +14,7 @@ const SUBCOMMANDS = Object.freeze({
   plugin: 'list install remove doctor audit new validate test ls why outdated view info licenses version-exemptions',
   approvals: 'list allow deny',
   api: 'status token',
+  connector: 'status pending confirm cancel devices revoke grant',
   component: 'list install remove verify',
   service: 'install uninstall status',
   token: 'rotate',

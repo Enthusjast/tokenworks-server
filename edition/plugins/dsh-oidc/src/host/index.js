@@ -258,6 +258,24 @@ export class OidcAccountService extends TypertRemoteService {
     }
     throw new Error('企业登录已完成，但尚未找到可用模型。请刷新模型目录或联系服务管理员。')
   }
+  /**
+   * 写入迁移来的会话；返回值只有成功标记，任何情况下都不回显令牌。
+   * 网关按 Typert 描述符的顺序逐个传参（profileID, session），不是传一个对象。
+   */
+  importSession(profileID, session) { return this.callBackend('importSession', profileID, session) }
+
+  /** 把当前会话交给本机桌面连接器；失败一律折叠成不含凭据的结果。 */
+  async migrateToRuntime(profileID) {
+    try {
+      const session = await this.callBackend('exportSession', profileID)
+      const services = this.ctx.get('desktopServices')
+      if (!services?.bridge?.baseURL) return { ok: false, outcome: 'desktop-unavailable' }
+      const result = await services.request('/v1/connector/migrate', { kind: 'oidc', bundle: session }, 600000)
+      return { ok: result?.ok === true, outcome: String(result?.outcome ?? 'unknown') }
+    } catch (error) {
+      return { ok: false, outcome: error?.code ?? 'failed' }
+    }
+  }
   async logout(profileID) { return this.notifyAccount(await this.callBackend('logout', profileID)) }
   async management() {
     const result = await this.callBackend('management')
@@ -274,7 +292,7 @@ export class OidcAccountService extends TypertRemoteService {
 
 for (const method of [
   'configuration', 'openConfiguration', 'status', 'resources', 'begin', 'loginStatus', 'cancelLogin', 'completeLogin', 'callbackInfo', 'reconcile', 'selectEnterpriseModel', 'logout', 'management',
-  'activate', 'configure', 'addCustom', 'updateCustom', 'removeProfile', 'configureModels', 'restart',
+  'activate', 'configure', 'addCustom', 'updateCustom', 'removeProfile', 'configureModels', 'restart', 'importSession', 'migrateToRuntime',
 ]) {
   Remote(method)(OidcAccountService.prototype[method], {
     kind: 'method', name: method, static: false, private: false,

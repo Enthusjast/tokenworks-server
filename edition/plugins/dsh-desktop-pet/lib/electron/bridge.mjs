@@ -6,11 +6,18 @@ import {validateSecureData} from './secure-storage.mjs'
 import {validateConfirmRequest} from './native-confirm.mjs'
 
 /** Process-private transport for the existing pet and notification protocols. */
-export async function startPetBridge({pet,attention,configuration,directory,openLogin,secureStorage,confirm,log}) {
+export async function startPetBridge({pet,attention,configuration,directory,openLogin,secureStorage,confirm,connector,log}) {
   const token=randomBytes(32).toString('hex'),credential=Buffer.from('Bearer '+token)
   const emptyRequest=body=>{
     if(body===null||typeof body!=='object'||Array.isArray(body)||Object.keys(body).length!==0)throw Error('Empty picker request required')
     return body
+  }
+  // 凭据包只会经本机私有 bridge 转发：种类固定、包本身是对象，且序列化后不得超过 Runtime 的凭据上限。
+  const migrateRequest=body=>{
+    if(body===null||typeof body!=='object'||Array.isArray(body)||Object.keys(body).length!==2||body.kind!=='oidc'
+      ||body.bundle===null||typeof body.bundle!=='object'||Array.isArray(body.bundle))throw Error('Credential migration request required')
+    if(Buffer.byteLength(JSON.stringify(body.bundle),'utf8')>65536)throw Error('Credential bundle too large')
+    return {kind:'oidc',bundle:body.bundle}
   }
   const server=createServer(async (request,response)=>{
     const reply=(status,value)=>{response.writeHead(status,{'content-type':'application/json','cache-control':'no-store'});response.end(JSON.stringify(value))}
@@ -31,7 +38,10 @@ export async function startPetBridge({pet,attention,configuration,directory,open
       :request.url==='/v1/secure-storage/encrypt'&&secureStorage?{validate:validateSecureData,handle:body=>secureStorage.encrypt(body),limit:8192}
       :request.url==='/v1/secure-storage/decrypt'&&secureStorage?{validate:validateSecureData,handle:body=>secureStorage.decrypt(body),limit:8192}
       // 手机远程里扩大权限的动作：系统原生确认框（GATEWAY-SESSION-SECRET.md 选项 c）。
-      :request.url==='/v1/confirm'&&confirm?{validate:validateConfirmRequest,handle:body=>confirm.confirm(body),limit:8192}:null
+      :request.url==='/v1/confirm'&&confirm?{validate:validateConfirmRequest,handle:body=>confirm.confirm(body),limit:8192}
+      // 无头 Runtime 的连接器：状态只读；迁移只转发凭据包，结果由连接器给出。
+      :request.url==='/v1/connector/status'&&connector?{validate:emptyRequest,handle:()=>connector.status(),limit:32}
+      :request.url==='/v1/connector/migrate'&&connector?{validate:migrateRequest,handle:body=>connector.migrate(body.kind,body.bundle),limit:65536}:null
     if(!route){reply(404,{error:'not found'});return}
     if(request.method!=='POST'){response.setHeader('allow','POST');reply(405,{error:'method not allowed'});return}
     if(request.headers['content-type']?.split(';',1)[0]!=='application/json'){reply(415,{error:'JSON required'});return}

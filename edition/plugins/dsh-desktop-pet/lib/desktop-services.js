@@ -61,7 +61,13 @@ export default class DesktopServices extends Service {
   }
   async request(path,body,timeout){
     const response=await fetch(this.bridge.baseURL+path,{method:'POST',headers:{authorization:'Bearer '+this.bridge.token,'content-type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(timeout)})
-    if(!response.ok)throw Error('Desktop request failed')
+    if(!response.ok){
+      // 桥接带回来的错误码要留着（connector-unavailable 等）：调用方据此决定是退回口令确认还是直接失败。
+      const error=Error('Desktop request failed')
+      const detail=await response.json().catch(()=>null)
+      if(typeof detail?.error?.code==='string')error.code=detail.error.code
+      throw error
+    }
     return response.json()
   }
   notificationBridge(body){

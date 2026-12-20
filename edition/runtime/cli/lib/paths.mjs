@@ -67,6 +67,8 @@ export function resolve(env = process.env) {
     apiRunsDir: path.join(stateHome, 'api', 'runs'),
     apiAuditFile: path.join(stateHome, 'api', 'audit.jsonl'),
     apiWorkspacesDir: path.join(dataHome, 'api-workspaces'),
+    connectorSocket: path.join(stateHome, 'connector.sock'),
+    connectorDevicesFile: path.join(stateHome, 'connector-devices.json'),
   }
 }
 

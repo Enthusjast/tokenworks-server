@@ -19,7 +19,11 @@ export async function confirmOnDesktop(services, request, { development = false 
     throw failure('confirm-unavailable', '需要在词元工坊桌面应用里确认，这个操作不能经网关直接执行 / This must be confirmed in the TokenWorks desktop app')
   }
   let confirmed
-  try { confirmed = await services.confirmAction(request) } catch {
+  try { confirmed = await services.confirmAction(request) } catch (error) {
+    // 连接器在、但没有桌面在线（或这台桌面没被授权确认）：与「没有桌面外壳」同等处理，交给 owner 口令。
+    if (error?.code === 'connector-unavailable' || error?.code === 'capability-not-granted') {
+      throw failure('confirm-unavailable', '需要在词元工坊桌面应用里确认，这个操作不能经网关直接执行 / This must be confirmed in the TokenWorks desktop app')
+    }
     throw failure('confirm-failed', '没能弹出确认框，请重试 / Could not show the confirmation, please retry')
   }
   if (confirmed !== true) throw failure('confirm-cancelled', '已在电脑上取消 / Cancelled on this computer')

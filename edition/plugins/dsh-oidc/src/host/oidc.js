@@ -612,6 +612,27 @@ export class WebOidcBackend {
     return session
   }
 
+  /** 导出当前会话供本机连接器迁移；未登录时沿用现有的公开错误，不泄露任何凭据。 */
+  async exportSession(profileID) {
+    const session = await this.activeSession(this.profile(profileID))
+    if (!session) throw publicError('oidc_login_required', 'organization sign-in is required')
+    return session
+  }
+
+  /** 导入连接器迁移来的会话。只校验令牌字段的形状，保存后由既有加载路径继续校验其余内容。 */
+  async importSession(profileID, session) {
+    const profile = this.profile(profileID)
+    if (session === null || typeof session !== 'object' || Array.isArray(session)
+      || typeof session.accessToken !== 'string' || session.accessToken === ''
+      || (session.refreshToken !== undefined && typeof session.refreshToken !== 'string')
+      || !Number.isFinite(session.expiresAt)
+      || (session.refreshAt !== undefined && !Number.isFinite(session.refreshAt))) {
+      throw publicError('oidc_session_invalid', 'OIDC session is malformed')
+    }
+    await this.saveSession(profile, session)
+    return { ok: true }
+  }
+
   async status(profileID) {
     const profile = this.profile(profileID)
     const epoch = this.accountEpoch(profile)
