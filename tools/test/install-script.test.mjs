@@ -120,7 +120,8 @@ async function fixture() {
     const prefix = join(home, 'prefix')
     const result = await runProcess('bash', [installScript, ...args], {
       env: {
-        PATH: process.env.PATH, HOME: home, CURL_CA_BUNDLE: cert,
+        // 安装脚本先看 TMPDIR 和前缀所在的磁盘够不够 2.6 GB；把 TMPDIR 指到夹具自己所在的盘（/tmp 常是受限的 tmpfs）。
+        PATH: process.env.PATH, HOME: home, TMPDIR: root, CURL_CA_BUNDLE: cert,
         TOKENWORKS_BASE_URL: origin, TOKENWORKS_REPO: REPO, TOKENWORKS_UPDATE_PUBLIC_KEY: raw,
         TOKENWORKS_PREFIX: prefix, ...env,
       },
@@ -240,7 +241,7 @@ test('the packaged installer refuses a package whose contents drifted from its o
   try {
     const home = mkdtempSync(join(f.root, 'manual-'))
     const prefix = join(home, 'prefix')
-    const manual = await runProcess('sh', [packagedInstaller, f.good.archive, prefix], { env: { PATH: process.env.PATH, HOME: home } })
+    const manual = await runProcess('sh', [packagedInstaller, f.good.archive, prefix], { env: { PATH: process.env.PATH, HOME: home, TMPDIR: f.root } })
     assert.equal(manual.status, 0, `${manual.stdout}\n${manual.stderr}`)
     assert.match(manual.stdout, /清单核对通过/)
     assert.equal(realpathSync(join(prefix, 'current')), join(prefix, 'versions', VERSION))
@@ -253,7 +254,7 @@ test('the packaged installer refuses a package whose contents drifted from its o
     writeFileSync(join(directory, 'bin', 'sneaky'), 'echo pwned\n')
     const packed = spawnSync('tar', ['--zstd', '-cf', join(f.root, 'drift.tar.zst'), '-C', directory, '.'], { encoding: 'utf8' })
     assert.equal(packed.status, 0, packed.stderr)
-    const drift = await runProcess('sh', [packagedInstaller, join(f.root, 'drift.tar.zst'), join(home, 'drift')], { env: { PATH: process.env.PATH, HOME: home } })
+    const drift = await runProcess('sh', [packagedInstaller, join(f.root, 'drift.tar.zst'), join(home, 'drift')], { env: { PATH: process.env.PATH, HOME: home, TMPDIR: f.root } })
     assert.notEqual(drift.status, 0, '清单外文件应被拒绝')
     assert.match(drift.stderr, /清单外/)
     assert.equal(existsSync(join(home, 'drift', 'current')), false, '被拒绝的安装不切换 current')
