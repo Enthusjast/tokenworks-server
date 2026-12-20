@@ -376,3 +376,53 @@ test('the systemd unit stops the whole cgroup and does not restart when the inst
     ]) assert.ok(text.includes(line), `单元文件里缺 ${line}`)
   } finally { fixture.cleanup() }
 })
+
+test('as a container entry the supervisor forwards SIGINT and SIGQUIT, clears the state and releases the lock', async () => {
+  for (const signal of ['SIGINT', 'SIGQUIT']) {
+    const fixture = installation()
+    try {
+      const port = await freePort()
+      assert.equal(cli(fixture, ['start', '--port', String(port)]).status, 0)
+      const info = JSON.parse(cli(fixture, ['status', '--json']).stdout)
+      process.kill(info.pid, signal)
+      assert.deepEqual(await waitGone([info.pid, ...fixture.pids()]), [], `${signal} 之后监督进程、Host 和子进程都要退出`)
+      assert.equal(existsSync(lockFiles(fixture.layout).instance), false, `${signal} 之后实例锁要放掉`)
+      assert.equal(existsSync(fixture.layout.stateFile), false, `${signal} 之后状态文件要清掉`)
+      assert.match(readFileSync(fixture.layout.logFile, 'utf8'), new RegExp(`收到 ${signal}，转发给 Host。`))
+    } finally { fixture.cleanup() }
+  }
+})
+
+test('a Host killed by an uncatchable signal is reported as a crash, its tree is cleaned and the instance can start again', async () => {
+  const fixture = installation()
+  try {
+    const port = await freePort()
+    assert.equal(cli(fixture, ['start', '--port', String(port)]).status, 0)
+    const info = JSON.parse(cli(fixture, ['status', '--json']).stdout)
+    // OOM killer 也是 SIGKILL：Host 无从收拾，监督进程要替它清场并留下退出码。
+    process.kill(info.hostPid, 'SIGKILL')
+    assert.deepEqual(await waitGone([info.pid, ...fixture.pids()]), [])
+    const state = JSON.parse(readFileSync(fixture.layout.stateFile, 'utf8'))
+    assert.equal(state.pid, null)
+    assert.equal(state.hostPid, null)
+    assert.equal(state.exitCode, 1)
+    assert.equal(cli(fixture, ['status']).status, 2)
+    assert.equal(existsSync(lockFiles(fixture.layout).instance), false)
+    assert.equal(cli(fixture, ['start', '--port', String(port)]).status, 0)
+    assert.equal(cli(fixture, ['stop']).status, 0)
+  } finally { fixture.cleanup() }
+})
+
+test('a Host that ignores SIGTERM is force-killed once the stop timeout expires', async () => {
+  const fixture = installation()
+  try {
+    const port = await freePort()
+    assert.equal(cli(fixture, ['start', '--port', String(port)], { mode: 'stubborn', env: { TOKENWORKS_KILL_GRACE_MS: '300' } }).status, 0)
+    const info = JSON.parse(cli(fixture, ['status', '--json']).stdout)
+    const stopped = cli(fixture, ['stop'])
+    assert.equal(stopped.status, 0, stopped.stderr)
+    assert.match(stopped.stdout, /已停止/)
+    assert.deepEqual(await waitGone([info.pid, ...fixture.pids()]), [])
+    assert.match(readFileSync(fixture.layout.logFile, 'utf8'), /Host 没有按时退出，强制结束。/)
+  } finally { fixture.cleanup() }
+})

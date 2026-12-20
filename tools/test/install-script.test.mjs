@@ -260,3 +260,18 @@ test('the packaged installer refuses a package whose contents drifted from its o
     assert.equal(existsSync(join(home, 'drift', 'versions', VERSION)), false)
   } finally { f.cleanup() }
 })
+
+test('the installer trusts the same publisher key and default source as the Runtime update config', () => {
+  const publisher = JSON.parse(readFileSync(join(repo, 'edition/publisher/runtime-updates.json'), 'utf8'))
+  const script = readFileSync(installScript, 'utf8')
+  const constant = name => {
+    const match = script.match(new RegExp(`^${name}=(?:'([^']*)'|"([^"]*)"|(\\S+))$`, 'm'))
+    assert.ok(match !== null, `install.sh 里找不到 ${name}`)
+    return match[1] ?? match[2] ?? match[3]
+  }
+  assert.equal(constant('DEFAULT_PUBLIC_KEY'), publisher.publicKey, 'install.sh 内置的更新公钥要与 edition/publisher/runtime-updates.json 一致')
+  assert.equal(`${constant('DEFAULT_BASE_URL')}/${constant('DEFAULT_REPO')}/releases/download`, publisher.baseURL.replace(/\/+$/, ''))
+  assert.equal(publisher.distribution, 'tokenworks-runtime')
+  assert.equal(publisher.channel, 'stable')
+  // 包里的 share/runtime-updates.json 由 build-runtime.mjs 从同一个文件复制，tokenworks update 读的就是它（runtime-update.test.mjs）。
+})

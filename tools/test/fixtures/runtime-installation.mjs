@@ -203,6 +203,7 @@ if (pidDir) {
   writeFileSync(join(pidDir, 'escaped.pid'), String(escaped.pid))
 }
 if (mode === 'crash') { console.log('假 Host 立刻崩溃'); process.exit(7) }
+if (mode === 'stubborn') { process.on('SIGTERM', () => { console.log('假 Host 不理 SIGTERM') }) }
 const server = createServer((request, response) => {
   handle(request, response, mode)
   if (mode === 'no-oidc' && request.url.startsWith('/api/oidcAccounts/')) setTimeout(() => process.exit(3), 300)
@@ -219,7 +220,7 @@ server.on('upgrade', (request, socket) => {
 server.listen(port, host, () => {
   console.log('Local: http://' + (host.includes(':') ? '[' + host + ']' : host) + ':' + port + '/?token=token-' + process.pid)
 })
-process.on('SIGTERM', () => { server.close(); process.exit(0) })
+if (mode !== 'stubborn') process.on('SIGTERM', () => { server.close(); process.exit(0) })
 `
 
 const APP_BOOT = `import { mkdirSync, writeFileSync } from 'node:fs'

@@ -1,4 +1,4 @@
-// 真实发行包的验收：按包内安装脚本安装、整棵树清单核对、启动、状态、停止。
+// 真实发行包的验收：按包内安装脚本安装、整棵树清单核对、启动、状态、停止、卸载。
 //
 //   node tools/probes/probe-runtime-package.mjs <tokenworks-runtime-<版本>-linux-x64.tar.zst>
 //
@@ -6,6 +6,7 @@
 // 自带 Node 与启动器、清单核对都只有对真实包才有意义。成功时输出 RUNTIME_PACKAGE_READY。
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
+import { existsSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { mkdir, mkdtemp, readFile, realpath, rm, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -116,6 +117,14 @@ try {
   assert.equal(stopped.code, 0, stopped.stderr)
   const after = await cli(['status'])
   assert.equal(after.code, 2, 'status must report not running after stop')
+
+  // 5. 卸载：删掉安装目录与启动器链接，数据、状态与配置默认保留。
+  const uninstalled = await cli(['uninstall', '--yes'])
+  assert.equal(uninstalled.code, 0, `uninstall failed:\n${uninstalled.stdout}\n${uninstalled.stderr}`)
+  assert.equal(existsSync(prefix), false, 'uninstall must remove the prefix')
+  assert.equal(existsSync(join(home, '.local', 'bin', 'tokenworks')), false, 'uninstall must remove the launcher link')
+  assert.equal(existsSync(join(root, 'data', 'tokenworks-runtime')), true, 'uninstall must keep the data directory')
+  assert.equal(existsSync(join(root, 'state', 'tokenworks-runtime')), true, 'uninstall must keep the state directory')
 
   console.log('RUNTIME_PACKAGE_READY')
   await rm(root, { recursive: true, force: true })

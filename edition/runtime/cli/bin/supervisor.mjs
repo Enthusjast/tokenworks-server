@@ -22,8 +22,14 @@ import { runReadiness } from '../lib/readiness.mjs'
 import { findLaunchURL, redact, tokenOf } from '../lib/redact.mjs'
 import { clearState, runningState, writeState } from '../lib/state.mjs'
 
-/** 转发 SIGTERM 之后等 Host 自己退出；超过这个时间才强杀。DSH 首次 SIGTERM 优雅退出最长 5 秒。 */
-const KILL_GRACE_MS = 20_000
+/** 转发 SIGTERM 之后等 Host 自己退出；超过这个时间才强杀。DSH 首次 SIGTERM 优雅退出最长 5 秒。
+ * 容器或 systemd 的停止超时比这个短时，用 TOKENWORKS_KILL_GRACE_MS（非负整数毫秒）调小。 */
+const KILL_GRACE_MS = (() => {
+  const raw = process.env.TOKENWORKS_KILL_GRACE_MS
+  if (raw === undefined || raw === '') return 20_000
+  const value = Number(raw)
+  return Number.isInteger(value) && value >= 0 ? value : 20_000
+})()
 const READINESS_TIMEOUT_MS = 60_000
 
 function parseArgs(argv) {
