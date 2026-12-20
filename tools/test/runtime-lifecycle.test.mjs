@@ -2,7 +2,8 @@
 // 外加就绪握手、TLS 与 IPv6 传输、systemd 单元。
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { spawnSync } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
+import { once } from 'node:events'
 import { createServer as createHttpServer } from 'node:http'
 import { createServer as createHttpsServer } from 'node:https'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -410,6 +411,33 @@ test('a Host killed by an uncatchable signal is reported as a crash, its tree is
     assert.equal(existsSync(lockFiles(fixture.layout).instance), false)
     assert.equal(cli(fixture, ['start', '--port', String(port)]).status, 0)
     assert.equal(cli(fixture, ['stop']).status, 0)
+  } finally { fixture.cleanup() }
+})
+
+test('start --foreground is a container entry: a signal sent to it reaches the Host and its exit code is passed through', async () => {
+  const fixture = installation()
+  try {
+    const port = await freePort()
+    const child = spawn(process.execPath, [fixture.entry, 'start', '--foreground', '--port', String(port)], {
+      env: { ...process.env, ...fixture.env, FAKE_HOST_MODE: 'normal' }, stdio: 'ignore',
+    })
+    // 前台模式下 start 不返回，等状态文件进入 ready。
+    const deadline = Date.now() + 30_000
+    let state = null
+    while (Date.now() < deadline) {
+      try {
+        const parsed = JSON.parse(readFileSync(fixture.layout.stateFile, 'utf8'))
+        if (parsed.phase === 'ready') { state = parsed; break }
+      } catch { /* 还没写。 */ }
+      await new Promise(done => setTimeout(done, 50))
+    }
+    assert.ok(state !== null, 'start --foreground 要走到就绪')
+    child.kill('SIGTERM')
+    const [code] = await once(child, 'exit')
+    assert.equal(code, 0, '前台入口要带着监督进程的退出码结束')
+    assert.deepEqual(await waitGone([state.pid, ...fixture.pids()]), [])
+    assert.equal(existsSync(fixture.layout.stateFile), false)
+    assert.equal(existsSync(lockFiles(fixture.layout).instance), false)
   } finally { fixture.cleanup() }
 })
 

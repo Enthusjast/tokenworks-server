@@ -64,7 +64,15 @@ async function startUnlocked(layout, options) {
   if (options['remote-passphrase-file'] !== undefined) supervisorArgs.push('--remote-passphrase-file', String(options['remote-passphrase-file']))
   const child = spawnSupervisor({ layout, args: supervisorArgs, foreground: options.foreground === true })
   if (options.foreground === true) {
+    // systemd 与容器的 PID 1 跑的就是这条命令：信号转给监督进程，等它退出后带着它的退出码结束。
+    const handlers = {
+      SIGTERM: () => child.kill('SIGTERM'),
+      SIGINT: () => child.kill('SIGINT'),
+      SIGQUIT: () => child.kill('SIGTERM'),
+    }
+    for (const [signal, handler] of Object.entries(handlers)) process.on(signal, handler)
     const [code] = await once(child, 'exit')
+    for (const [signal, handler] of Object.entries(handlers)) process.off(signal, handler)
     return typeof code === 'number' ? code : 1
   }
   child.unref()

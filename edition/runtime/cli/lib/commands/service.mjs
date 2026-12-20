@@ -81,7 +81,7 @@ export async function service(args) {
     const reload = systemctl('daemon-reload')
     if (reload.error !== undefined) out('没有找到 systemctl；装好 systemd 后再执行：systemctl --user daemon-reload')
     else if (reload.status !== 0) err(reload.stderr.trim())
-    out('启用：systemctl --user enable --now tokenworks.service')
+    out(`启用：systemctl --user enable --now ${unitName(layout)}`)
     out('无人值守（退出登录后继续运行）：sudo loginctl enable-linger $USER')
     return EXIT.ok
   }
