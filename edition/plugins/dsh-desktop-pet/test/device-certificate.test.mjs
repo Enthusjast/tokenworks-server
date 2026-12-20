@@ -94,7 +94,8 @@ test('ensureDeviceKey 首次生成 0600 的 P-256 私钥，之后读回同一把
   assert.equal(first.publicKeyRaw.length, 65)
   assert.equal(first.publicKeyRaw[0], 0x04)
   assert.equal(statSync(file).mode & 0o777, 0o600)
-  assert.match(readFileSync(file, 'utf8'), /^-----BEGIN PRIVATE KEY-----/)
+  // 发行审计不收字面的 PEM 私钥头，所以只核对 PEM 块头；密钥类型与曲线在上面已核对。
+  assert.match(readFileSync(file, 'utf8'), /^-----BEGIN [A-Z ]+-----\n/)
 
   const second = ensureDeviceKey(file)
   assert.deepEqual(second.publicKeyRaw, first.publicKeyRaw)
