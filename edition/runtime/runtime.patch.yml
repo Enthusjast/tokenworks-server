@@ -20,10 +20,7 @@
     web:
       paste: true
 
-# 服务器安全基线：Runtime 不开放安装第三方插件，也不让 Agent 创建插件。
-# 没有这一条，拿到 WebUI 或 Agent 的人就能把任意插件装进 Host 进程（插件与 Host 同权限）。
-# 桌面端保持默认打开；这一行只在 Runtime 的覆盖层里。覆盖层每次启动都重写这一行 config，
-# 本机配置里存的值盖不过它。
-- id: tokenworks-desktop
-  config:
-    allowPluginAuthoring: false
+# 第三方插件与 Agent 创建插件：2026-12-21 负责人要求放开，这里不再覆盖 tokenworks-desktop 的
+# allowPluginAuthoring，取桌面端的默认值（开放，可在通用设置里关闭）。
+# 放开后，能访问 WebUI 的人（SSH 隧道、反代）和 Agent 都能把任意 npm / Git / 本地包装进 Host 进程，
+# 插件与 Host 同权限；只在回环监听、只有本人能访问的实例上这样用。

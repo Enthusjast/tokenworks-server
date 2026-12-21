@@ -33,20 +33,17 @@ test('the patch inventory registers the gating group', () => {
   assert.match(inventory, /### P28 无头 Runtime 的 profile 名门控（本校）/)
 })
 
-test('the runtime overlay switches school login to the paste web backend and closes plugin authoring', () => {
+test('the runtime overlay switches school login to the paste web backend and leaves plugin authoring at the desktop default', () => {
   assert.equal(PROFILE_NAME, 'tokenworks')
   assert.notEqual(PROFILE_NAME, 'desktop', '`desktop` is a reserved CLI profile name')
-  // 第二个条目是服务器安全基线：没有它，拿到 WebUI 或 Agent 的人能把任意插件装进 Host 进程。
-  // 桌面端的覆盖层里没有这一条，桌面端保持默认打开。
-  assert.deepEqual(overlay.match(/^- id: .*$/gm), ['- id: enterprise-oidc', '- id: tokenworks-desktop'])
-  assert.match(overlay, /- id: tokenworks-desktop[\s\S]*allowPluginAuthoring: false/)
+  // 2026-12-21 起不再固定 allowPluginAuthoring：WebUI 的「添加插件」和 Agent 创建插件按桌面端默认开放，
+  // 可在通用设置里关闭。覆盖层里只剩学校登录这一条。
+  assert.deepEqual(overlay.match(/^- id: .*$/gm), ['- id: enterprise-oidc'])
   for (const line of ['backend: web', 'uiMode: models-only', 'manageProductBrand: false', '  - https://id.ustc.edu.cn', '    paste: true']) {
     assert.ok(overlay.includes(line), `覆盖层缺少：${line}`)
   }
   // 覆盖层替换整行 config：桌面端的键不能再出现，否则 web 后端会读到不认识的字段（注释里提到它们不算）。
   const settings = overlay.split('\n').filter(line => !line.trimStart().startsWith('#')).join('\n')
   assert.equal(/openExternal|desktopServices/.test(settings), false)
-  // tokenworks-desktop 这一行的 config 只有这一个键；别的键（桌面端的偏好）不能跟着写进来。
-  const desktop = settings.slice(settings.indexOf('- id: tokenworks-desktop'))
-  assert.deepEqual(desktop.split('\n').filter(line => line.trim().length > 0).slice(1), ['  config:', '    allowPluginAuthoring: false'])
+  assert.equal(/tokenworks-desktop|allowPluginAuthoring/.test(settings), false, '覆盖层不能再固定插件 authoring 的开关')
 })

@@ -8054,7 +8054,7 @@
     {
       "path": "edition/runtime/runtime.patch.yml",
       "source": "词元工坊本仓新增文件",
-      "description": "无头 Runtime 的覆盖层：把学校登录改成 web 后端加粘贴回调，并关闭插件 authoring（服务器安全基线）。"
+      "description": "无头 Runtime 的覆盖层：把学校登录改成 web 后端加粘贴回调。"
     },
     {
       "path": "edition/runtime/sdk/tokenworks-runtime.mjs",

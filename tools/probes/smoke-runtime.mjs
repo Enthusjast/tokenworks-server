@@ -98,8 +98,8 @@ try {
     assert.equal(typeof app.ctx.get('oidcAccounts')?.completeLogin, 'function', 'The paste callback method must be exposed by the web backend')
     const desktop = app.ctx.get('desktopServices')
     assert.equal(typeof desktop?.canConfirm === 'function' ? desktop.canConfirm() : false, false, 'There must be no desktop bridge in the Runtime')
-    // 服务器安全基线：Runtime 不开放安装第三方插件与让 Agent 创建插件（桌面端默认打开）。
-    assert.equal(app.ctx.get('pluginAuthoringPolicy')?.allowed(), false, 'Plugin authoring must be closed in the Runtime')
+    // 2026-12-21 起放开：WebUI 的「添加插件」和 Agent 创建插件按桌面端默认开放（可在通用设置里关闭）。
+    assert.equal(app.ctx.get('pluginAuthoringPolicy')?.allowed(), true, 'Plugin authoring must be open in the Runtime')
 
     console.log('CAMPUS_RUNTIME_READY')
   } finally { await app.shutdown.shutdown(0) }
