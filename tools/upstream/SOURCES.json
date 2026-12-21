@@ -8092,6 +8092,11 @@
       "description": "一键安装脚本：按签名清单取渠道最新版，核对签名、渠道、有效期、字节数与摘要后调用包内安装脚本。"
     },
     {
+      "path": "package.json",
+      "source": "词元工坊本仓新增文件",
+      "description": "根目录的 pnpm 脚本入口：dev（开发服务器与热更新）、start、build、package、probe:*、test、check、clean、release:*，命令本体在 tools/ 下。"
+    },
+    {
       "path": "tools/Build-Runtime.sh",
       "source": "词元工坊本仓新增文件",
       "description": "无头 Runtime 的构建脚本：上游构建、校园包、dsh 树、Node 与媒体浏览器，组装、核对、单测、探针、打包与真实包验收。"
@@ -8150,6 +8155,36 @@
       "path": "tools/build/verify-reproducible.mjs",
       "source": "词元工坊本仓新增文件",
       "description": "比较两次构建的产物是否逐字节相同（可复现构建的核对）。"
+    },
+    {
+      "path": "tools/dev/audit.sh",
+      "source": "词元工坊本仓新增文件",
+      "description": "来源回执、审计与登记的本地入口：与 CI 同一个口径，审计的是导出的源码快照。"
+    },
+    {
+      "path": "tools/dev/base.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "基准版本目录的解析（显式指定、环境变量、.local/runtime-build.json）：开发服务器与插件核对共用。"
+    },
+    {
+      "path": "tools/dev/check-syntax.sh",
+      "source": "词元工坊本仓新增文件",
+      "description": "脚本语法检查（与 CI 的「脚本语法」一步相同）：shell 脚本 -n，tools 与 edition/runtime/cli 下的 .mjs 逐个 node --check。"
+    },
+    {
+      "path": "tools/dev/runtime-dev.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "开发服务器：从仓库源码跑无头 Runtime，源码变更后自动重启；插件的 client bundle 变更不重启（Host 发 rebuilt 帧，页面热替换）。"
+    },
+    {
+      "path": "tools/dev/stage-plugins.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "开发树的随包插件摆放：按 build-campus.mjs 的规则摆出与完整校园构建逐字节一致的包，并提供与基准树核对的 --check。"
+    },
+    {
+      "path": "tools/dev/toolchain.sh",
+      "source": "词元工坊本仓新增文件",
+      "description": "在 desktop.lock.json 锁定的 Node 与 pnpm 下执行一条命令（pnpm build 用）。"
     },
     {
       "path": "tools/probes/probe-runtime-cli.mjs",
@@ -8230,6 +8265,11 @@
       "path": "tools/test/runtime-contract.test.mjs",
       "source": "词元工坊本仓新增文件",
       "description": "命令与随包插件之间的约定：方法名、参数名、错误码，走真实的确认中心与 owner 口令校验。"
+    },
+    {
+      "path": "tools/test/runtime-dev.test.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "开发服务器的测试：参数、基准树解析、开发树布局、重摆插件不动基准树、变更分类与源码监听。"
     },
     {
       "path": "tools/test/runtime-diagnostics.test.mjs",

@@ -42,7 +42,7 @@ jobs:
           node --test tools/test/runtime-cli.test.mjs tools/test/runtime-contract.test.mjs tools/test/runtime-component.test.mjs tools/test/runtime-update.test.mjs tools/test/runtime-gating.test.mjs \
             tools/test/runtime-package.test.mjs tools/test/runtime-plugin.test.mjs tools/test/runtime-plugin-install.test.mjs tools/test/runtime-lock.test.mjs \
             tools/test/runtime-lifecycle.test.mjs tools/test/runtime-transaction.test.mjs tools/test/runtime-build.test.mjs \
-            tools/test/runtime-diagnostics.test.mjs tools/test/runtime-remote.test.mjs \
+            tools/test/runtime-diagnostics.test.mjs tools/test/runtime-dev.test.mjs tools/test/runtime-remote.test.mjs \
             tools/test/runtime-login.test.mjs tools/test/runtime-proxy.test.mjs \
             tools/test/runtime-api-core.test.mjs tools/test/runtime-api-runner.test.mjs tools/test/runtime-api-server.test.mjs \
             tools/test/runtime-api.test.mjs tools/test/runtime-sdk.test.mjs \

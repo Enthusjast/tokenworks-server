@@ -13,6 +13,27 @@ import { createRuntimeApi } from '../../edition/runtime/cli/lib/api/host-api.mjs
 import { createToken } from '../../edition/runtime/cli/lib/api/tokens.mjs'
 import { readEvents, readRun } from '../../edition/runtime/cli/lib/api/runs.mjs'
 
+/** 审计是异步落盘的（调用方不等它写完）：等目标行出现再断言，免得和写入抢跑。 */
+async function auditWith(f, predicate, what) {
+  const deadline = Date.now() + 3000
+  for (;;) {
+    const lines = readFileSync(f.layout.apiAuditFile, 'utf8').trim().split('\n').filter(Boolean).map(line => JSON.parse(line))
+    if (lines.some(predicate)) return lines
+    if (Date.now() > deadline) throw new Error(`审计里等不到：${what}`)
+    await new Promise(done => setTimeout(done, 10))
+  }
+}
+
+/** 事件是异步落盘的：任务状态先变成终态，最后一条事件随后才写完；等它出现再断言。 */
+async function eventsWith(f, id, type) {
+  const deadline = Date.now() + 3000
+  for (;;) {
+    const events = await readEvents(f.layout, id, { since: 0, limit: 1000 })
+    if (events.some(event => event.type === type) || Date.now() > deadline) return events
+    await new Promise(done => setTimeout(done, 10))
+  }
+}
+
 /** 一次调用：走 Unix socket，带令牌。 */
 function call(socketPath, { method = 'GET', path, token, body, headers = {} }) {
   return new Promise((resolvePromise, reject) => {
@@ -191,7 +212,7 @@ test('a run goes from creation to result, events and artifacts over the Unix soc
     assert.match(presented.id, /^art_[0-9a-f]{16}$/)
 
     // 事件：按序号递增，归一后的词汇表，没有凭据。
-    const events = await readEvents(f.layout, run.id, { since: 0, limit: 1000 })
+    const events = await eventsWith(f, run.id, 'run.finished')
     assert.deepEqual(events.map(event => event.seq), events.map((_, index) => index + 1))
     const types = events.map(event => event.type)
     for (const expected of ['run.created', 'run.started', 'turn.started', 'message.assistant', 'tool.called', 'tool.result', 'artifact.added', 'run.finished']) {
@@ -242,9 +263,8 @@ test('a run goes from creation to result, events and artifacts over the Unix soc
     assert.equal(json(conflict).error.code, 'idempotency-conflict')
 
     // 审计：建任务与结束都留痕，令牌不进审计。
-    const audit = readFileSync(f.layout.apiAuditFile, 'utf8').trim().split('\n').map(line => JSON.parse(line))
+    const audit = await auditWith(f, entry => entry.event === 'run.finished' && entry.runId === run.id && entry.status === 'succeeded', 'run.finished')
     assert.ok(audit.some(entry => entry.event === 'run.created' && entry.runId === run.id))
-    assert.ok(audit.some(entry => entry.event === 'run.finished' && entry.runId === run.id && entry.status === 'succeeded'))
     assert.equal(readFileSync(f.layout.apiAuditFile, 'utf8').includes(f.full), false)
   } finally { await f.cleanup() }
 })
@@ -301,8 +321,7 @@ test('scopes, workspace boundary and artifact authorization are enforced', async
     const missing = await call(f.layout.apiSocket, { path: `/runtime/v1/runs/${run.id}/artifacts/art_0000000000000000`, token: f.full })
     assert.equal(missing.status, 404, missing.text)
 
-    const audit = readFileSync(f.layout.apiAuditFile, 'utf8').trim().split('\n').map(line => JSON.parse(line))
-    assert.ok(audit.some(entry => entry.event === 'artifact.downloaded' && entry.artifactId === artifact.id))
+    const audit = await auditWith(f, entry => entry.event === 'artifact.downloaded' && entry.artifactId === artifact.id, 'artifact.downloaded')
     assert.ok(audit.some(entry => entry.event === 'auth.failed'))
   } finally { await f.cleanup() }
 })
@@ -318,8 +337,7 @@ test('a Host failure fails the run with the remote error code, and a finished ru
     assert.equal(run.status, 'failed')
     assert.equal(run.error.code, 'agent-preset/conflict')
     // 审计里错误码要看得见（名叫 code 的字段会被当成授权码涂掉，所以写的是 errorCode）。
-    const audit = readFileSync(f.layout.apiAuditFile, 'utf8').trim().split('\n').map(line => JSON.parse(line))
-    assert.ok(audit.some(entry => entry.event === 'run.finished' && entry.runId === run.id && entry.errorCode === 'agent-preset/conflict'))
+    await auditWith(f, entry => entry.event === 'run.finished' && entry.runId === run.id && entry.errorCode === 'agent-preset/conflict', 'run.finished 的 errorCode')
     const cancelled = await call(f.layout.apiSocket, { method: 'POST', path: `/runtime/v1/runs/${run.id}/cancel`, token: f.full })
     assert.equal(cancelled.status, 409, cancelled.text)
     assert.equal(json(cancelled).error.code, 'run-not-cancellable')
