@@ -40,6 +40,8 @@ const TEXT = {
     failed: '登录没有完成，请重试。', unavailable: '暂时无法连接学校服务，请稍后重试。',
     manual: '浏览器没有自动打开。请复制登录链接，粘贴到浏览器地址栏打开；登录完成后这里会自动继续。',
     copyLink: '复制登录链接', copied: '已复制', copyFailed: '复制失败，请手动选中上面的链接复制',
+    pasteTitle: '粘贴回调地址', pasteDescription: '在浏览器中打开下面的授权链接并完成登录，然后把浏览器地址栏里最终停留的完整地址粘贴到下面。',
+    pasteLink: '授权链接', pasteExpires: '本次登录有效期至', pasteInput: '回调地址', pasteSubmit: '提交', pasteSubmitting: '正在提交…', pasteCancel: '取消', pasteFailed: '提交失败，请核对地址后重试。',
     browserUnavailable: '无法打开浏览器登录。请检查默认浏览器设置，或看看安全软件是否拦截，然后重试。',
     campus: '校园网', offCampus: '非校园网', checking: '网络检测中', vpnHint: '请连接 iWAN 校园网隧道',
     'llm-enrollment': '正在开通大模型平台账号，请稍候', 'llm-key-unusable': '大模型平台 API Key 已停用，请到平台处理',
@@ -85,6 +87,8 @@ const TEXT = {
     failed: 'Sign-in did not complete. Please try again.', unavailable: 'Campus service is unavailable. Please try again later.',
     manual: 'Your browser did not open. Copy the sign-in link and paste it into your browser\'s address bar; TokenWorks continues automatically once you sign in.',
     copyLink: 'Copy sign-in link', copied: 'Copied', copyFailed: 'Copy failed. Select the link above and copy it manually.',
+    pasteTitle: 'Paste the callback URL', pasteDescription: 'Open the sign-in link below and finish signing in, then paste the full address your browser finally lands on.',
+    pasteLink: 'Sign-in link', pasteExpires: 'This sign-in expires at', pasteInput: 'Callback URL', pasteSubmit: 'Submit', pasteSubmitting: 'Submitting…', pasteCancel: 'Cancel', pasteFailed: 'Submission failed. Check the address and try again.',
     browserUnavailable: 'The browser for sign-in could not be opened. Check your default browser or whether security software blocked it, then try again.',
     campus: 'Campus network', offCampus: 'Off campus', checking: 'Checking network', vpnHint: 'Connect the iWAN campus tunnel',
     'llm-enrollment': 'Setting up your LLM platform account…', 'llm-key-unusable': 'LLM platform API key disabled; fix it there',
@@ -206,6 +210,77 @@ function useInstallingUpdate() {
   return installing
 }
 
+/** 粘贴模式（无头 Runtime）下 begin 返回的登录：授权链接、登录编号与到期时间。 */
+interface PasteLogin { loginID: string, authorizationURL: string, expiresAt: string }
+
+/**
+ * 把回调地址交给 Host 的粘贴入口（dsh-oidc 的 PasteWebOidcBackend 注册的同源 POST /oauth/paste，
+ * 与 `tokenworks login` 粘回终端后走的是同一个 completeLogin）。只带登录编号和回调地址；失败时抛出带 code 的错误。
+ */
+async function submitPaste(loginID: string, callbackURL: string): Promise<void> {
+  let response: Response
+  try {
+    response = await fetch('/oauth/paste', {
+      method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ loginID, callbackURL }),
+    })
+  } catch { throw Object.assign(new Error(text.pasteFailed), { code: 'oidc_paste_unreachable' }) }
+  let payload: unknown = null
+  try { payload = await response.json() } catch { payload = null }
+  const record = payload !== null && typeof payload === 'object' ? payload as Record<string, unknown> : {}
+  if (response.ok && record.ok === true) return
+  const error = record.error !== null && typeof record.error === 'object' ? record.error as Record<string, unknown> : {}
+  throw Object.assign(new Error(typeof error.message === 'string' ? error.message : text.pasteFailed), { code: typeof error.code === 'string' ? error.code : 'oidc_paste_failed' })
+}
+
+/** 粘贴登录对话框：显示可点击的授权链接，接收用户粘回的回调地址。自己的状态自己管，不占登录页的 hook 序号。 */
+function PasteDialog({ login, submit, close }: { login: PasteLogin, submit: (callbackURL: string) => Promise<void>, close: (completed: boolean) => void }) {
+  const [value, setValue] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const input = useRef<HTMLInputElement>(null)
+  useEffect(() => { input.current?.focus() }, [])
+  const expires = Date.parse(login.expiresAt)
+  const run = async (event: React.FormEvent) => {
+    event.preventDefault()
+    if (busy) return
+    setBusy(true)
+    setError('')
+    try {
+      await submit(value)
+      close(true)
+    } catch (cause) {
+      setError((cause as CodedError)?.code ? (cause as Error).message : text.pasteFailed)
+      setBusy(false)
+    }
+  }
+  const secondary = 'var(--dsw-alias-label-secondary)'
+  const plain = { minHeight: 40, padding: '8px 16px', borderRadius: 10, border: '1px solid var(--dsw-alias-border-l2)', cursor: 'pointer', background: 'var(--dsw-alias-bg-layer-1)', color: 'var(--dsw-alias-label-primary)', fontSize: 14 }
+  return h('div', {
+    'data-tokenworks-paste': '',
+    style: { position: 'fixed', inset: 0, zIndex: 2147483001, display: 'grid', placeItems: 'center', padding: 24, background: 'rgba(28, 24, 23, .32)', backdropFilter: 'blur(4px)', boxSizing: 'border-box' },
+  }, h('form', {
+    role: 'dialog', 'aria-modal': 'true', 'aria-label': text.pasteTitle, onSubmit: run,
+    style: { boxSizing: 'border-box', width: 'min(540px, 100%)', maxHeight: 'calc(100vh - 48px)', overflow: 'auto', textAlign: 'left', border: '1px solid var(--dsw-alias-border-l2)', borderRadius: 16, padding: 26, background: 'var(--dsw-alias-bg-layer-1)', color: 'var(--dsw-alias-label-primary)', boxShadow: '0 24px 80px rgba(42, 28, 24, .22)' },
+  },
+  h('h2', { style: { margin: 0, fontSize: 20, fontWeight: 650 } }, text.pasteTitle),
+  h('p', { style: { margin: '14px 0 0', color: secondary, fontSize: 13, lineHeight: 1.7 } }, text.pasteDescription),
+  h('p', { style: { margin: '16px 0 0', fontSize: 12, color: secondary } }, text.pasteLink),
+  h('p', { style: { margin: '6px 0 0', fontSize: 13 } },
+    h('a', { href: login.authorizationURL, target: '_blank', rel: 'noopener noreferrer', 'data-tokenworks-paste-link': '', style: { color: 'var(--dsw-alias-state-business-primary)', wordBreak: 'break-all' } }, login.authorizationURL)),
+  Number.isFinite(expires) && h('p', { style: { margin: '10px 0 0', color: secondary, fontSize: 12 } }, `${text.pasteExpires} ${new Date(expires).toLocaleString()}`),
+  h('label', { htmlFor: 'tokenworks-paste-callback', style: { display: 'block', margin: '16px 0 6px', fontSize: 12, color: secondary } }, text.pasteInput),
+  h('input', {
+    id: 'tokenworks-paste-callback', ref: input, type: 'text', value, disabled: busy, autoComplete: 'off', spellCheck: false, inputMode: 'url',
+    onChange: (event: React.ChangeEvent<HTMLInputElement>) => setValue(event.currentTarget.value),
+    style: { boxSizing: 'border-box', width: '100%', border: '1px solid var(--dsw-alias-border-l2)', borderRadius: 9, padding: '9px 11px', font: 'inherit', fontSize: 13, background: 'var(--dsw-alias-bg-base)', color: 'inherit' },
+  }),
+  error && h('p', { role: 'alert', style: { margin: '10px 0 0', color: 'var(--dsw-alias-state-error-primary)', fontSize: 12 } }, error),
+  h('div', { style: { marginTop: 18, display: 'flex', gap: 9, flexWrap: 'wrap' } },
+    h('button', { type: 'submit', disabled: busy || value.trim() === '', style: { ...plain, border: 'none', cursor: busy || value.trim() === '' ? 'default' : 'pointer', opacity: busy || value.trim() === '' ? 0.6 : 1, background: 'var(--dsw-alias-button-primary-fill)', color: 'var(--dsw-alias-label-primary-foreground)', fontWeight: 600 } }, busy ? text.pasteSubmitting : text.pasteSubmit),
+    h('button', { type: 'button', disabled: busy, onClick: () => close(false), style: plain }, text.pasteCancel))))
+}
+
 interface SignInGateProps {
   accounts: OidcAccounts
   onPrepared?: () => void
@@ -228,6 +303,15 @@ export function SignInGate({ accounts, onPrepared, subscribeReset, personal = nu
   const personalState = useIssue(personal) ?? (personal ? undefined : PERSONAL_UNAVAILABLE)
   const [personalStep, setPersonalStep] = useState('idle') // idle | confirm | saving
   const [personalError, setPersonalError] = useState('')
+  // 粘贴登录（无头 Runtime）：begin 返回 redirect + loginID 时弹窗。放在最后，测试按调用顺序取前面的状态。
+  const [paste, setPaste] = useState<PasteLogin | null>(null)
+  const pasteDone = useRef<((completed: boolean) => void) | null>(null)
+  const finishPaste = (completed: boolean) => {
+    setPaste(null)
+    const done = pasteDone.current
+    pasteDone.current = null
+    done?.(completed)
+  }
 
   useEffect(() => {
     let alive = true, generation = 0
@@ -254,14 +338,14 @@ export function SignInGate({ accounts, onPrepared, subscribeReset, personal = nu
       }
     }
     const reset = () => {
-      generation++;login.current?.abort();setProfile(null);setState(null);setPhase('idle');setError('')
+      generation++;login.current?.abort();finishPaste(false);setProfile(null);setState(null);setPhase('idle');setError('')
       void poll(generation)
     }
     const unsubscribe = subscribeReset?.(reset)
     void poll(generation)
     const onSignedOut = () => setState('signed_out')
     window.addEventListener(SIGNED_OUT, onSignedOut)
-    return () => { alive = false;unsubscribe?.();login.current?.abort();window.removeEventListener(SIGNED_OUT,onSignedOut) }
+    return () => { alive = false;unsubscribe?.();login.current?.abort();pasteDone.current?.(false);window.removeEventListener(SIGNED_OUT,onSignedOut) }
   }, [accounts, subscribeReset])
 
   // A successful public account read must reach a committed render before
@@ -289,6 +373,22 @@ export function SignInGate({ accounts, onPrepared, subscribeReset, personal = nu
     try {
       const started = await unwrap(accounts.begin(PROFILE_ID))
       if (started.mode === 'completed') return
+      if (started.mode === 'redirect' && typeof started.loginID === 'string' && typeof started.authorizationURL === 'string') {
+        // 无头 Runtime（粘贴模式）：浏览器不一定在这台机器上，弹窗里给授权链接，用户把回调地址粘回来。
+        loginID = started.loginID
+        if (controller.signal.aborted || login.current !== controller) return
+        setPhase('waiting')
+        const { promise, resolve } = Promise.withResolvers<boolean>()
+        pasteDone.current = resolve
+        setPaste({ loginID: started.loginID, authorizationURL: started.authorizationURL as string, expiresAt: started.expiresAt })
+        const completed = await promise
+        if (controller.signal.aborted || login.current !== controller) return
+        if (!completed) return
+        loginID = null
+        setState('connected')
+        window.dispatchEvent(new Event(SIGNED_IN))
+        return
+      }
       if (started.mode !== 'external') throw new Error(text.failed)
       loginID = started.loginID
       if (controller.signal.aborted || login.current !== controller) return
@@ -311,7 +411,7 @@ export function SignInGate({ accounts, onPrepared, subscribeReset, personal = nu
       if (login.current === controller) { login.current = null; setPhase('idle'); setManualURL('') }
     }
   }
-  const cancel = () => { login.current?.abort() }
+  const cancel = () => { login.current?.abort(); finishPaste(false) }
   const usePersonal = () => {
     if (!personal?.account) return
     setPersonalStep('saving'); setPersonalError('')
@@ -337,6 +437,7 @@ export function SignInGate({ accounts, onPrepared, subscribeReset, personal = nu
       background: 'var(--dsw-alias-bg-base)', color: 'var(--dsw-alias-label-primary)',
     },
   },
+  paste && h(PasteDialog, { login: paste, submit: (callbackURL: string) => submitPaste(paste.loginID, callbackURL), close: finishPaste }),
   // 顶部留出可拖动区域，整页遮罩下窗口仍可移动。
   h('div', { style: DRAG_REGION }),
   h('img', { src: PRODUCT_MARK, alt: 'TWorks', width: 120, height: 120, style: { marginBottom: 24, objectFit: 'contain' } }),
