@@ -1,19 +1,8 @@
-// 插件安装流程里对 Host 的三个动作：owner 口令核对、重启、健康检查。
-// 三者都做成可以替换的接缝（plugins/install.mjs 的 deps），测试里不碰真 Host。
+// 插件安装流程里对 Host 的两个动作：重启、健康检查。
+// 两者都做成可以替换的接缝（plugins/install.mjs 的 deps），测试里不碰真 Host。
 import { health } from '../commands/health.mjs'
 import { restart } from '../commands/lifecycle.mjs'
-import { failure } from '../errors.mjs'
-import { call } from '../host-client.mjs'
 import { setOutput } from '../output.mjs'
-import { hostSession } from '../session.mjs'
-
-/** owner 口令由 Host 说了算：CLI 只负责把口令读进来递给它。 */
-export async function verifyOwnerPassphrase(layout, passphrase) {
-  const { session } = await hostSession(layout)
-  const result = await call(session, 'tokenworksRemote/verifyOwnerPassphrase', { passphrase })
-  if (result?.verified !== true) throw failure('confirm-rejected', 'owner 口令没有通过核对')
-  return result
-}
 
 /** 持锁的命令在同进程里拉起子命令：认环境变量，不重复抢操作锁。 */
 async function withLockHeld(action) {

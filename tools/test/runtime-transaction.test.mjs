@@ -11,7 +11,6 @@ import { extractArchive } from '../../edition/runtime/cli/lib/archive.mjs'
 import { exitCodeOf } from '../../edition/runtime/cli/lib/errors.mjs'
 import { setOutput } from '../../edition/runtime/cli/lib/output.mjs'
 import { assertDataCompatible, readMigrationJournal, restoreMigrations, runMigrations } from '../../edition/runtime/cli/lib/migrations.mjs'
-import { ownerConfirmFile } from '../../edition/runtime/cli/lib/owner-passphrase.mjs'
 import { PROFILE_BUNDLES, resolve } from '../../edition/runtime/cli/lib/paths.mjs'
 import { identityFields, pidIdentity } from '../../edition/runtime/cli/lib/pid-identity.mjs'
 import { profileManifestFile } from '../../edition/runtime/cli/lib/profile.mjs'
@@ -508,7 +507,6 @@ test('migrations back up what they rewrite, run once and can be restored', async
     write(profileManifestFile(layout), JSON.stringify({ name: 'tokenworks', dsh: { profile: { bundles: ['@deepseek-ai/dsh-base'] } } }))
     chmodSync(layout.profileDir, 0o755)
     write(join(layout.stateHome, 'remote-passphrase'), 'secret\n', 0o644)
-    write(ownerConfirmFile(layout.dataHome), '{"version":1}\n', 0o644)
 
     const first = await runMigrations(layout)
     assert.deepEqual(first.applied, ['config', 'profile', 'remote', 'credentials'])
@@ -516,7 +514,6 @@ test('migrations back up what they rewrite, run once and can be restored', async
     assert.deepEqual(JSON.parse(readFileSync(profileManifestFile(layout), 'utf8')).dsh.profile.bundles, [...PROFILE_BUNDLES])
     assert.equal(statSync(layout.profileDir).mode & 0o777, 0o700)
     assert.equal(statSync(join(layout.stateHome, 'remote-passphrase')).mode & 0o777, 0o600)
-    assert.equal(statSync(ownerConfirmFile(layout.dataHome)).mode & 0o777, 0o600)
     assert.equal(statSync(layout.dataHome).mode & 0o777, 0o700)
     assert.deepEqual((await readMigrationJournal(layout)).versions, { config: 2, profile: 2, remote: 2, credentials: 2 })
     assert.equal(readdirSync(join(layout.stateHome, 'migration-backups')).length, 2, '改写过的两个文件各有一份备份')
@@ -532,7 +529,6 @@ test('migrations back up what they rewrite, run once and can be restored', async
     assert.deepEqual(JSON.parse(readFileSync(profileManifestFile(layout), 'utf8')).dsh.profile.bundles, ['@deepseek-ai/dsh-base'])
     assert.equal(statSync(layout.profileDir).mode & 0o777, 0o755)
     assert.equal(statSync(join(layout.stateHome, 'remote-passphrase')).mode & 0o777, 0o644)
-    assert.equal(statSync(ownerConfirmFile(layout.dataHome)).mode & 0o777, 0o644)
     assert.deepEqual((await readMigrationJournal(layout)).steps, [])
     assert.deepEqual(readdirSync(join(layout.stateHome, 'migration-backups')), [])
     // 还原之后可以再迁一遍。

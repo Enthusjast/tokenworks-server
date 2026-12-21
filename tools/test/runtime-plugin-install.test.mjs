@@ -207,8 +207,6 @@ function seams(files, overrides = {}) {
       }
       return { code: 1, stdout: '', stderr: `不认识的 pnpm 调用：${argv.join(' ')}` }
     },
-    readSecretImpl: async () => 'owner-passphrase',
-    verifyOwnerImpl: async () => ({ verified: true }),
     confirmImpl: async (question, { yes }) => { calls.confirm.push({ question, yes }); return yes === true },
     restartImpl: async () => { calls.restart += 1; return true },
     healthImpl: async () => { calls.health += 1; return true },
@@ -286,29 +284,6 @@ test('install: lockfile, audit, profile edits, restart and health check', async 
     // 暂存目录用完就清掉。
     assert.equal(existsSync(join(fixture.layout.stateHome, 'plugin-staging', `${NAME}@${VERSION}`)), false)
     assert.equal(existsSync(fixture.marker), false, '安装流程不拉起 dsh')
-  })
-})
-
-test('install: a wrong owner passphrase writes nothing and audits the denial', async () => {
-  await withInstallation(async fixture => {
-    const injected = seams(pluginFiles(), {
-      verifyOwnerImpl: async () => { throw Object.assign(new Error('口令不对'), { code: 'confirm-rejected' }) },
-    })
-    const result = await runPlugin(['install', `${NAME}@${VERSION}`, '--json'], injected)
-    assert.equal(result.code, 1)
-    assert.equal(result.error.code, 'confirm-rejected')
-    assert.match(result.error.message, /口令不对/)
-
-    assert.equal(existsSync(join(fixture.layout.dataHome, 'plugins', 'lock.json')), false, '口令没通过不写 lockfile')
-    assert.deepEqual(readProfile(fixture), fixture.manifest)
-    assert.equal(existsSync(join(fixture.layout.profileDir, 'node_modules')), false)
-    assert.equal(injected.calls.restart, 0)
-    const records = readAudit(fixture)
-    assert.equal(records.length, 1)
-    assert.equal(records[0].action, 'denied')
-    assert.equal(records[0].outcome, 'denied')
-    assert.equal(records[0].reason, 'confirm-rejected')
-    assert.equal(records[0].name, NAME)
   })
 })
 

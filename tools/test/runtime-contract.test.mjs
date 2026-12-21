@@ -1,22 +1,19 @@
 // CLI 与随包插件之间的约定（§10）：命令名、参数名、错误码。
 // 两边各自有测试，但拼在一起只有这里核：命令发出的具名参数按插件声明的名字映射成位置参数，
-// 走的是真实的 OwnerConfirmation / ConfirmationCenter / 提权审批判定，只有传输层是一台按声明分发的假 Host。
+// 走的是真实的 ConfirmationCenter / 审批判定，只有传输层是一台按声明分发的假 Host。
+// 2026-12-21 起没有 owner 口令：确认中心只有手机接入和审批，都直接处理。
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { readFileSync, rmSync } from 'node:fs'
 import { createServer } from 'node:http'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import { test } from 'node:test'
 import { ConfirmationCenter, answerApprovalOnComputer } from '../../edition/plugins/tokenworks-remote/lib/center.js'
-import { OwnerConfirmation, ownerConfirmFilePath } from '../../edition/plugins/tokenworks-remote/lib/owner-confirm.js'
 import { identityFields, pidIdentity } from '../../edition/runtime/cli/lib/pid-identity.mjs'
 import { writeState } from '../../edition/runtime/cli/lib/state.mjs'
 import { cliAsync, handle, installation } from './fixtures/runtime-installation.mjs'
 
 const REMOTE = new URL('../../edition/plugins/tokenworks-remote/', import.meta.url)
 const OIDC = new URL('../../edition/plugins/dsh-oidc/', import.meta.url)
-const PASSPHRASE = 'correct horse battery'
 const read = url => readFileSync(url, 'utf8')
 
 /** 插件声明的参数名（typert-schemas.js 里的 parameter / optional）；网关就是按这个名字把 args 映射成位置参数的。 */
@@ -34,8 +31,7 @@ function markedMethods(source) {
   return match === null ? [] : [...match[1].matchAll(/'(\w+)'/g)].map(entry => entry[1])
 }
 
-const RPC_CODES = new Set(['gateway/bad-request', 'owner-passphrase-required', 'confirm-unavailable', 'confirm-rejected', 'confirm-locked',
-  'confirm-expired', 'confirm-cancelled', 'confirm-unknown', 'confirm-limit'])
+const RPC_CODES = new Set(['gateway/bad-request'])
 
 class FakeRemote extends EventEmitter {
   constructor() {
@@ -59,7 +55,7 @@ class FakeRemote extends EventEmitter {
 class FakeBroker {
   constructor() {
     const now = Date.now()
-    // 按创建时间排：接入请求最早，然后两条审批；owner 确认在测试里后发，排在最后。
+    // 按创建时间排：接入请求最早，然后两条审批。
     this.records = [
       { id: 'ap-1', sessionId: 's1', toolName: 'bash', title: '运行命令', detail: { text: 'ls -la', truncated: false }, escalation: false, desktopOnly: false, state: 'pending', createdAt: now - 2000 },
       { id: 'ap-2', sessionId: 's1', toolName: 'bash', title: '越出沙箱运行命令', detail: { text: 'rm -rf /tmp/x', truncated: false }, escalation: true, desktopOnly: false, state: 'pending', createdAt: now - 1000 },
@@ -78,20 +74,13 @@ class FakeBroker {
   }
 }
 
-/** 一台按插件声明分发的假 Host：真实的确认中心与 owner 口令校验，只换传输层。 */
+/** 一台按插件声明分发的假 Host：真实的确认中心，只换传输层。 */
 async function host() {
   const fixture = installation()
-  const directory = mkdtempSync(join(tmpdir(), 'tokenworks-contract-'))
   const remote = new FakeRemote()
   const broker = new FakeBroker()
-  let center
-  const ownerConfirmation = new OwnerConfirmation({
-    file: ownerConfirmFilePath(directory), ttlMs: 60_000,
-    onChange: change => center?.recordOwnerConfirmation(change),
-  })
-  await ownerConfirmation.setPassphrase(PASSPHRASE)
-  center = new ConfirmationCenter({
-    remote, broker, ownerConfirmation, channel: () => 'app',
+  const center = new ConfirmationCenter({
+    remote, broker, channel: () => 'app',
     secretBox: { status: async () => ({ available: true }) }, configuration: async () => false,
   })
   const through = async operation => {
@@ -101,11 +90,11 @@ async function host() {
   }
   const service = {
     pending: () => center.pending(),
-    confirmPending: (index, passphrase) => through(() => center.confirmPending(index, passphrase)),
+    confirmPending: index => through(() => center.confirmPending(index)),
     cancelPending: index => through(() => center.cancelPending(index)),
     events: since => center.events(since),
     approvals: () => ({ items: broker.approvalRecords().map(record => ({ id: record.id, toolName: record.toolName, title: record.title, detail: record.detail?.text ?? null, privileged: record.escalation || record.desktopOnly, state: record.state })) }),
-    answerApproval: (id, decision, passphrase) => through(() => answerApprovalOnComputer({ broker, ownerConfirmation }, id, decision, passphrase)),
+    answerApproval: (id, decision) => through(() => answerApprovalOnComputer({ broker }, id, decision)),
   }
   const parameters = declaredParameters(read(new URL('lib/typert-schemas.js', REMOTE)))
   const server = createServer((request, response) => {
@@ -137,7 +126,7 @@ async function host() {
     checks: { http: true, rpc: true, oidc: true, configuration: true }, options: {},
   })
   return {
-    fixture, remote, broker, ownerConfirmation, center,
+    fixture, remote, broker, center,
     // 假 Host 就在这个进程里：命令必须异步跑，同步等它的话事件循环被占住，Host 没人应答。
     run: (args, options) => cliAsync(fixture, args, options),
     json: async (args, options) => JSON.parse((await cliAsync(fixture, args, options)).stdout),
@@ -146,7 +135,6 @@ async function host() {
       rmSync(fixture.layout.stateFile, { force: true })
       server.close()
       fixture.cleanup()
-      rmSync(directory, { recursive: true, force: true })
     },
   }
 }
@@ -155,74 +143,50 @@ test('the plugin exposes exactly the methods the CLI calls, with the arguments t
   const index = read(new URL('lib/index.js', REMOTE))
   const marked = markedMethods(index)
   const declared = declaredParameters(read(new URL('lib/typert-schemas.js', REMOTE)))
-  for (const method of ['pending', 'confirmPending', 'cancelPending', 'events', 'approvals', 'answerApproval', 'verifyOwnerPassphrase']) {
+  for (const method of ['pending', 'confirmPending', 'cancelPending', 'events', 'approvals', 'answerApproval']) {
     assert.ok(marked.includes(method), `lib/index.js 的 Remote 列表里没有 ${method}`)
     assert.ok(Object.hasOwn(declared, method), `typert-schemas.js 里没有 ${method}`)
   }
-  assert.deepEqual(declared.confirmPending, ['index', 'passphrase'])
+  assert.deepEqual(declared.confirmPending, ['index'])
   assert.deepEqual(declared.cancelPending, ['index'])
   assert.deepEqual(declared.events, ['since'])
-  assert.deepEqual(declared.answerApproval, ['id', 'decision', 'passphrase'])
-  assert.deepEqual(declared.verifyOwnerPassphrase, ['passphrase'])
+  assert.deepEqual(declared.answerApproval, ['id', 'decision'])
+  for (const removed of ['ownerConfirmations', 'confirmOwnerAction', 'cancelOwnerAction', 'rotateOwnerPassphrase', 'verifyOwnerPassphrase']) {
+    assert.ok(!marked.includes(removed), `lib/index.js 还留着 ${removed}`)
+    assert.ok(!Object.hasOwn(declared, removed), `typert-schemas.js 还留着 ${removed}`)
+  }
 })
 
-test('remote pending lists the real centre, and confirm / cancel by index go through the real owner confirmation', async () => {
+test('remote pending lists the real centre, and confirm / cancel by index go through it without a passphrase', async () => {
   const h = await host()
   try {
-    const requested = h.ownerConfirmation.request('set-channel', { channel: 'app' })
-    requested.catch(() => {})
     const listed = await h.json(['remote', 'pending', '--json'])
     assert.deepEqual(listed.pending.map(item => [item.index, item.type, item.id]), [
-      [1, 'enrollment', 'dev-1'], [2, 'approval', 'ap-1'], [3, 'approval', 'ap-2'], [4, 'owner-confirm', listed.pending[3].id],
+      [1, 'enrollment', 'dev-1'], [2, 'approval', 'ap-1'], [3, 'approval', 'ap-2'],
     ])
-    assert.deepEqual(listed.pending.map(item => item.requiresPassphrase), [true, false, true, true])
-
-    const wrong = await h.run(['remote', 'confirm', '4', '--json'], { input: 'nope\n' })
-    assert.equal(wrong.status, 1)
-    assert.equal(JSON.parse(wrong.stdout).error.code, 'confirm-rejected')
-
-    const confirmed = await h.json(['remote', 'confirm', '4', '--json'], { input: `${PASSPHRASE}\n` })
-    assert.deepEqual([confirmed.type, confirmed.outcome], ['owner-confirm', 'confirmed'])
-    await requested
+    assert.deepEqual(listed.pending.map(item => item.privileged), [undefined, false, true])
 
     const declined = await h.json(['remote', 'cancel', '1', '--json'])
     assert.deepEqual([declined.type, declined.id, declined.outcome], ['enrollment', 'dev-1', 'declined'])
     assert.deepEqual(h.remote.decisions, [['dev-1', false]])
     assert.deepEqual((await h.json(['remote', 'pending', '--json'])).pending.map(item => item.id), ['ap-1', 'ap-2'])
+
+    // 确认不要口令：提权审批直接放行，序号跟着清单走。
+    const confirmed = await h.json(['remote', 'confirm', '2', '--json'])
+    assert.deepEqual([confirmed.type, confirmed.id, confirmed.outcome], ['approval', 'ap-2', 'allowed'])
+    assert.deepEqual((await h.json(['remote', 'pending', '--json'])).pending.map(item => item.id), ['ap-1'])
   } finally { h.cleanup() }
 })
 
-test('wrong owner passphrases are counted across items, and the fourth attempt is locked out', async () => {
-  const h = await host()
-  try {
-    const requested = h.ownerConfirmation.request('set-channel', { channel: 'app' })
-    requested.catch(() => {})
-    for (let attempt = 0; attempt < 3; attempt++) {
-      const result = await h.run(['remote', 'confirm', '4', '--json'], { input: 'nope\n' })
-      assert.equal(JSON.parse(result.stdout).error.code, 'confirm-rejected')
-    }
-    const locked = await h.run(['remote', 'confirm', '4', '--json'], { input: `${PASSPHRASE}\n` })
-    assert.equal(locked.status, 1)
-    const error = JSON.parse(locked.stdout).error
-    assert.equal(error.code, 'confirm-locked')
-    assert.ok(error.message.length > 0)
-    // 锁定期间状态里也看得到。
-    assert.equal(typeof (await h.json(['watch', '--once', '--json'])).state.ownerConfirm.lockedUntil, 'string')
-  } finally { h.cleanup() }
-})
-
-test('approvals: ordinary ones are answered without a passphrase, privileged ones need the right one', async () => {
+test('approvals: ordinary and privileged ones are both answered without a passphrase', async () => {
   const h = await host()
   try {
     assert.deepEqual((await h.json(['approvals', 'list', '--json'])).approvals.map(item => [item.id, item.privileged]), [['ap-1', false], ['ap-2', true]])
     const ordinary = await h.json(['approvals', 'allow', 'ap-1', '--json'])
     assert.deepEqual([ordinary.id, ordinary.outcome], ['ap-1', 'allowed'])
-    assert.deepEqual(h.broker.answers.at(-1).options, { by: { kind: 'cli' }, ownerConfirmed: true })
+    assert.deepEqual(h.broker.answers.at(-1).options, { by: { kind: 'cli' } })
 
-    const refused = await h.run(['approvals', 'allow', 'ap-2', '--json'], { input: 'nope\n' })
-    assert.equal(refused.status, 1)
-    assert.equal(JSON.parse(refused.stdout).error.code, 'confirm-rejected')
-    const allowed = await h.json(['approvals', 'allow', 'ap-2', '--json'], { input: `${PASSPHRASE}\n` })
+    const allowed = await h.json(['approvals', 'allow', 'ap-2', '--json'])
     assert.deepEqual([allowed.id, allowed.outcome], ['ap-2', 'allowed'])
 
     const again = await h.run(['approvals', 'deny', 'ap-2', '--json'])
@@ -234,14 +198,13 @@ test('approvals: ordinary ones are answered without a passphrase, privileged one
 test('watch reads the event ring of the real centre', async () => {
   const h = await host()
   try {
-    const requested = h.ownerConfirmation.request('trust-device', { name: 'Pixel' })
-    requested.catch(() => {})
+    h.remote.emit('enrollment', h.remote.enrollmentRequest())
     const lines = (await h.run(['watch', '--once', '--since', '0', '--json'])).stdout.trim().split('\n').map(line => JSON.parse(line))
     const state = lines.find(line => line.type === 'state')
-    assert.deepEqual([state.state.channel.channel, state.state.ownerConfirm.available, state.state.remote.enabled], ['app', true, true])
+    assert.deepEqual([state.state.channel.channel, state.state.ownerConfirm, state.state.remote.enabled], ['app', undefined, true])
     const events = lines.filter(line => line.type === 'event').map(line => line.event)
-    assert.deepEqual(events.map(event => event.type), ['owner-confirm.requested'])
-    assert.equal(events[0].kind, 'trust-device')
+    assert.deepEqual(events.map(event => event.type), ['device.join-requested'])
+    assert.equal(events[0].deviceId, 'dev-1')
   } finally { h.cleanup() }
 })
 

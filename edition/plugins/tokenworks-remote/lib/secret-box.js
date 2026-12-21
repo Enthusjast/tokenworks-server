@@ -70,3 +70,41 @@ export class FallbackSecretBox {
     return this.#primary.decrypt(bytes)
   }
 }
+
+/**
+ * 无头 Runtime（2026-12-21 负责人决定）：不再用口令封装电脑身份。包装密钥随身份文件（0600）一起落盘——
+ * 能读状态文件的同一系统用户进程本来就等同持有启动 token，这里不再多一道口令。
+ */
+export class PlainSecretBox {
+  async status() { return { available: true, backend: 'plain-file' } }
+  async available() { return true }
+  async encrypt(bytes) { return Buffer.from(bytes) }
+  async decrypt(bytes) { return Buffer.from(bytes) }
+}
+
+/** 旧的口令封装密文（TWPS1 头）：无口令 Runtime 读不了，只能由用户重置远程身份。 */
+const PASSPHRASE_MAGIC = Buffer.from('TWPS1', 'ascii')
+const isLegacyPassphraseEnvelope = bytes => Buffer.isBuffer(bytes) && bytes.length >= PASSPHRASE_MAGIC.length && bytes.subarray(0, PASSPHRASE_MAGIC.length).equals(PASSPHRASE_MAGIC)
+
+/**
+ * 无头 Runtime 的选择器：桌面服务可用就用系统凭据存储，否则用明文文件。
+ * 按内容决定交给谁解，不在第一次调用时锁死（桌面服务可能比本插件晚启动）：
+ * - 口令封装的旧密文一律报读不出来，不猜；
+ * - 其余：桌面服务在就交给它解，不在（无头 Runtime）就是明文文件封的。
+ */
+export class RuntimeSecretBox {
+  #desktop
+  #plain
+
+  constructor(desktop, plain) { this.#desktop = desktop; this.#plain = plain }
+
+  async #current() { return (await this.#desktop.available()) ? this.#desktop : this.#plain }
+
+  async status() { return (await this.#current()).status() }
+  async available() { return (await this.#current()).available() }
+  async encrypt(bytes) { return (await this.#current()).encrypt(bytes) }
+  async decrypt(bytes) {
+    if (isLegacyPassphraseEnvelope(bytes)) throw Object.assign(new Error('this secret was sealed with a passphrase that is no longer used; reset the remote identity'), { code: 'passphrase-invalid' })
+    return (await this.#desktop.available()) ? this.#desktop.decrypt(bytes) : this.#plain.decrypt(bytes)
+  }
+}

@@ -72,7 +72,7 @@ test('declining a phone, closing a workspace and turning remote off need no conf
   assert.equal(calls.length, 3)
 })
 
-test('each widening action is refused when the desktop user cancels or no desktop is present', async () => {
+test('each widening action is refused when the desktop user cancels, and goes through when no desktop is present', async () => {
   const actions = [
     self => self.decideEnrollment('d1', true),
     self => self.setWorkspaceOpen('w1', true),
@@ -81,12 +81,14 @@ test('each widening action is refused when the desktop user cancels or no deskto
     self => self.resetIdentity(),
     self => self.clearEnrollBlock(),
   ]
-  for (const options of [{ answer: false }, { desktop: null }]) {
-    for (const action of actions) {
-      const { self, calls } = plugin(options)
-      await assert.rejects(action(self), { code: 'gateway/bad-request' })
-      assert.deepEqual(calls, [])
-    }
+  for (const action of actions) {
+    const cancelled = plugin({ answer: false })
+    await assert.rejects(action(cancelled.self), { code: 'gateway/bad-request' })
+    assert.deepEqual(cancelled.calls, [])
+    // 无头 Runtime 没有桌面外壳（confirm-unavailable）：直接放行，不再要 owner 口令（2026-12-21）。
+    const headless = plugin({ desktop: null })
+    await action(headless.self)
+    assert.equal(headless.calls.length, 1)
   }
 })
 

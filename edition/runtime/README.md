@@ -37,7 +37,7 @@ TOKENWORKS_PREFIX=/opt/tokenworks sh install.sh <包>                # 自定义
 | `tokenworks plugin <参数>` | 转发 `dsh plugin --profile tokenworks` |
 | `tokenworks service install\|uninstall\|status` | systemd user 单元 |
 | `tokenworks config import <文件>` | 离线导入签名配置 |
-| `tokenworks remote …` | 手机远程：私钥包装口令、owner 口令确认 |
+| `tokenworks remote …` | 手机远程：待确认清单（设备接入、审批），按序号确认或取消 |
 
 退出码：0 成功；1 失败；2 未运行（`status`、`url`、`logs`、`whoami` 未登录）；3 已运行（`start`）。
 
@@ -61,8 +61,9 @@ tokenworks login
 
 ## 手机远程
 
-- 私钥包装：`tokenworks remote init` 写一个 0600 的口令文件，`start --remote-passphrase-file <路径>`（或在配置里写 `remotePassphraseFile`）交给 Host。这等于把密钥交给同一系统用户的进程。
-- 扩大权限的 5 个动作（切换通道、信任设备、重置身份、解除注册限制、放开工作区）没有原生对话框，改用 owner 口令：`tokenworks remote pending` 列出待确认的动作，`tokenworks remote confirm <编号>` 带口令确认；口令用 `tokenworks remote passphrase set|rotate` 设置。
+- 2026-12-21 起不再有私钥包装口令和 owner 口令：在 WebUI 的「设置 → 远程控制」里直接打开手机远程、信任手机、放开工作区；电脑身份的包装密钥随 0600 的身份文件落盘。
+- 待确认的事项（手机接入、审批）用 `tokenworks remote pending` 列出，`tokenworks remote confirm <编号>` / `cancel <编号>` 处理。
+- 旧版用口令封装的身份读不出来，在「设置 → 远程控制」里点「重置远程身份」后重新信任手机。`start --remote-passphrase-file` 与配置里的 `remotePassphraseFile` 仍被接受，但不再使用。
 
 ## 目录
 
@@ -88,7 +89,7 @@ ${XDG_CONFIG_HOME:-~/.config}/tokenworks/runtime.json  # 用户配置
 
 - 一个 Runtime 属于一个系统用户；没有多用户、多租户。
 - 微信、CUA 自动电脑操作、桌宠、系统原生对话框与托盘不可用。
-- 能读状态文件（0600）的同一用户进程等同于持有启动 token；owner 口令挡住的是「只有网关凭据、没有口令」的人。
+- 能读状态文件（0600）的同一用户进程等同于持有启动 token；拿到 WebUI 的人可以直接启用手机远程并信任手机。
 - 无浏览器时，校园配置的确认由监督进程按健康检查完成（配置里 `confirmConfiguration: false` 可关掉，回到「只有渲染器确认才提交」）。
 
 ## 更新源与发行

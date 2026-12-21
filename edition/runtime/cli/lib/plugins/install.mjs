@@ -1,5 +1,5 @@
 // 插件安装与卸载（计划 §11.1）：解析 → 限额下载并核对 sha512 → 安全解包 → 静态检查 → 展示 →
-// owner 口令 → lockfile → 装进隔离的 profile 目录（pnpm --ignore-scripts）→ 重启 → 健康检查 → 失败回滚。
+// lockfile → 装进隔离的 profile 目录（pnpm --ignore-scripts）→ 重启 → 健康检查 → 失败回滚。
 // 每一步都走 deps 里的接缝，测试不碰网络也不碰真 Host。
 import { mkdir, readdir, realpath, rm, stat } from 'node:fs/promises'
 import path from 'node:path'
@@ -19,9 +19,6 @@ import { describeDeclared, describeDetected, inspectTree } from './static-check.
 
 const USAGE_INSTALL = '用法：tokenworks plugin install <名字>[@<精确版本>] [--yes] [--json]'
 const USAGE_REMOVE = '用法：tokenworks plugin remove <名字> [--yes] [--json]'
-
-/** owner 口令没通过时 Host 给的错误码：都记一条 denied，再把 Host 的原话带出去。 */
-const OWNER_DENIAL_CODES = new Set(['confirm-rejected', 'confirm-locked', 'confirm-unavailable'])
 
 const lastLine = text => String(text ?? '').trim().split('\n').filter(Boolean).at(-1) ?? ''
 
@@ -50,19 +47,6 @@ function showSummary(say, meta, report) {
   say(`文件：${report.fileCount} 个，${report.totalBytes} 字节`)
   for (const warning of report.warnings) say(`注意：${warning.message}`)
   for (const file of report.native.files) say(`native 模块：${file}`)
-}
-
-/** owner 口令核对；被拒就记一条 denied，再把 Host 的原话抛出去。 */
-async function confirmOwner(layout, deps, meta) {
-  const passphrase = await deps.readSecret('owner 口令：')
-  try {
-    await deps.verifyOwner(passphrase)
-  } catch (error) {
-    if (OWNER_DENIAL_CODES.has(error?.code)) {
-      await appendAudit(layout, auditRecord(deps, meta, 'denied', 'denied', { reason: error.code }))
-    }
-    throw error
-  }
 }
 
 /**
@@ -97,7 +81,7 @@ async function fileDrift(root, files) {
  * `tokenworks plugin install <名字>[@<精确版本>] [--yes] [--json]`
  * @param {object} layout
  * @param {string[]} args
- * @param {Record<string, Function>} deps 接缝：resolveMetadata / download / pnpm / readSecret / verifyOwner / confirm / restart / health / user / now
+ * @param {Record<string, Function>} deps 接缝：resolveMetadata / download / pnpm / confirm / restart / health / user / now
  * @returns {Promise<number>} 退出码
  */
 export async function installPlugin(layout, args, deps) {
@@ -138,9 +122,6 @@ export async function installPlugin(layout, args, deps) {
         throw failure('plugin-declined', '已取消安装。')
       }
     }
-
-    // 第 5 步：owner 口令；这一步之前不写 lockfile、不动 profile。
-    await confirmOwner(layout, deps, meta)
 
     // 第 6 步：lockfile。
     const previous = (await readLock(layout)).plugins[meta.name] ?? null
@@ -240,8 +221,6 @@ export async function removePlugin(layout, args, deps) {
   }
   const meta = { name, version: previous?.version ?? null, resolved: previous?.resolved ?? null, integrity: previous?.integrity ?? null }
   const audit = (action, outcome, extra) => appendAudit(layout, auditRecord(deps, meta, action, outcome, extra))
-
-  await confirmOwner(layout, deps, meta)
 
   const backup = await backupProfile(layout, name)
   const restore = async () => {

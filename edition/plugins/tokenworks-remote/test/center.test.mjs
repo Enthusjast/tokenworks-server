@@ -1,16 +1,12 @@
 // 统一确认中心（计划 §10.4）：待确认清单的排序和序号、按序号确认和取消、事件环和增量读取、状态快照。
+// 2026-12-21 起不再有 owner 口令确认：清单里只有手机接入和审批，都直接处理。
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
-import { mkdtemp, rm } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import path from 'node:path'
 import { ConfirmationCenter, answerApprovalOnComputer } from '../lib/center.js'
-import { OwnerConfirmation, ownerConfirmFilePath } from '../lib/owner-confirm.js'
 import { ApprovalBroker } from '../lib/dsh/approvals.js'
 import { SessionHub } from '../lib/dsh/sessions.js'
 
-const PASSPHRASE = 'correct horse battery'
 const call = args => JSON.stringify(args)
 const tick = (ms = 20) => new Promise(resolve => setTimeout(resolve, ms))
 
@@ -35,20 +31,16 @@ class FakeRemote extends EventEmitter {
 }
 
 async function center(t, { awaitingConfirmation = null, secretBox = { status: async () => ({ available: true }) } } = {}) {
-  const directory = await mkdtemp(path.join(tmpdir(), 'tw-center-'))
-  let instance
-  const ownerConfirmation = new OwnerConfirmation({ file: ownerConfirmFilePath(directory), ttlMs: 60_000, onChange: change => instance?.recordOwnerConfirmation(change) })
-  await ownerConfirmation.setPassphrase(PASSPHRASE)
   const log = []
   const hub = new SessionHub({ dsh: { async readLog() { return log.slice() } } })
   const changes = []
   const remote = new FakeRemote()
+  let instance
   const broker = new ApprovalBroker({
     hub, enabled: () => true, answerLate: async () => {}, sandboxMode: async () => 'workspace-write',
     onChange: change => { changes.push(change); instance?.recordBrokerChange(change) },
   })
-  instance = new ConfirmationCenter({ remote, broker, ownerConfirmation, channel: () => 'app', secretBox, configuration: async () => awaitingConfirmation })
-  t.after(async () => { ownerConfirmation.close(); await rm(directory, { recursive: true, force: true }) })
+  instance = new ConfirmationCenter({ remote, broker, channel: () => 'app', secretBox, configuration: async () => awaitingConfirmation })
 
   /** 发起一条审批，等它登记好。 */
   const ask = async (args, { callId = `call_${log.length}` } = {}) => {
@@ -60,117 +52,78 @@ async function center(t, { awaitingConfirmation = null, secretBox = { status: as
     for (let i = 0; i < 200 && changes.length === before; i += 1) await tick(5)
     return { record: changes.at(-1).record, outcome, desktop: value => desktop(value) }
   }
-  /** 发起一条 owner 确认，返回它的结算 promise；另挂一个处理器，免得没人接的拒绝变成未处理异常。 */
-  const request = (kind, data) => {
-    const settled = ownerConfirmation.request(kind, data)
-    settled.catch(() => {})
-    return settled
-  }
-  const entry = async kind => {
-    for (let i = 0; i < 200; i += 1) {
-      const found = ownerConfirmation.list().find(item => item.state === 'pending' && item.kind === kind)
-      if (found) return found
-      await tick(5)
-    }
-    throw new Error('the confirmation was never registered')
-  }
-  return { center: instance, remote, broker, ownerConfirmation, ask, request, entry }
+  return { center: instance, remote, broker, ask }
 }
 
 const escalation = { command: 'curl https://x', sandbox_permissions: 'danger-full-access', justification: 'net' }
+const laterEnrollment = remote => {
+  // 接入请求的创建时间故意晚一点，排序不靠同一毫秒里的 id 决胜。
+  const later = Date.now() + 1000
+  remote.enrollment = { deviceId: 'd9', name: 'Pixel', platform: 'android', code: '123456', startedAt: later, expiresAt: later + 120_000 }
+}
 
-test('pending()：接入请求、owner 确认、审批按创建时间排序，序号从 1 开始', async t => {
-  const { center: instance, remote, ask, request, entry } = await center(t)
+test('pending()：接入请求和审批按创建时间排序，序号从 1 开始', async t => {
+  const { center: instance, remote, ask } = await center(t)
   const approval = await ask(escalation)
   await tick(10)
-  request('trust-device', { name: '手机' })
-  const confirmation = await entry('trust-device')
-  const now = Date.now()
-  remote.enrollment = { deviceId: 'd9', name: 'Pixel', platform: 'android', code: '123456', startedAt: now + 1000, expiresAt: now + 120_000 }
+  laterEnrollment(remote)
 
   const { items, generatedAt } = instance.pending()
   assert.equal(typeof generatedAt, 'string')
-  assert.deepEqual(items.map(item => [item.index, item.type, item.id]), [[1, 'approval', approval.record.id], [2, 'owner-confirm', confirmation.id], [3, 'enrollment', 'd9']])
-  const [first, second, third] = items
+  assert.deepEqual(items.map(item => [item.index, item.type, item.id]), [[1, 'approval', approval.record.id], [2, 'enrollment', 'd9']])
+  const [first, second] = items
   assert.equal(first.kind, 'bash')
   assert.equal(first.title, approval.record.title)
   assert.equal(first.detail, approval.record.detail.text)
-  assert.equal(first.requiresPassphrase, true, 'a privileged approval needs the owner passphrase')
+  assert.equal(first.privileged, true, '越出沙箱的审批标成提权')
   assert.equal(first.expiresAt, null)
   assert.equal(first.state, 'pending')
   assert.equal(first.source, 's1')
   assert.equal(typeof first.createdAt, 'string')
-  assert.equal(second.kind, 'trust-device')
-  assert.equal(second.title, 'trust-device')
-  assert.equal(second.detail, '{"name":"手机"}')
-  assert.equal(second.requiresPassphrase, true)
-  assert.equal(second.expiresAt, confirmation.expiresAt)
-  assert.equal(third.kind, 'enrollment')
-  assert.equal(third.title, 'Pixel')
-  assert.match(third.detail, /android/)
-  assert.match(third.detail, /123456/)
-  assert.equal(third.requiresPassphrase, true)
-  assert.equal(third.expiresAt, new Date(remote.enrollment.expiresAt).toISOString())
+  assert.equal(second.kind, 'enrollment')
+  assert.equal(second.title, 'Pixel')
+  assert.match(second.detail, /android/)
+  assert.match(second.detail, /123456/)
+  assert.equal(second.expiresAt, new Date(remote.enrollment.expiresAt).toISOString())
 })
 
-test('pending()：普通审批不要口令；owner 确认的说明截到 2 KiB', async t => {
-  const { center: instance, ask, request } = await center(t)
+test('pending()：普通审批不标提权', async t => {
+  const { center: instance, ask } = await center(t)
   await ask({ command: 'ls -la' })
-  await tick(10)
-  request('open-workspace', { title: 'x'.repeat(4096) })
   await tick()
   const { items } = instance.pending()
-  assert.equal(items[0].requiresPassphrase, false)
-  assert.ok(Buffer.byteLength(items[1].detail) <= 2 * 1024)
+  assert.equal(items[0].privileged, false)
 })
 
-test('confirmPending()：三种类型各走各的路', async t => {
-  const { center: instance, remote, broker, ownerConfirmation, ask, request, entry } = await center(t)
+test('confirmPending()：审批和手机接入直接处理，不要口令', async t => {
+  const { center: instance, remote, broker, ask } = await center(t)
   const approval = await ask(escalation)
   await tick(10)
-  const confirmation = request('set-channel', { channel: 'app' })
-  const pendingEntry = await entry('set-channel')
-  // 接入请求的创建时间故意晚一点，排序不靠同一毫秒里的 id 决胜。
-  const later = Date.now() + 1000
-  remote.enrollment = { deviceId: 'd9', name: 'Pixel', platform: 'android', code: '123456', startedAt: later, expiresAt: later + 120_000 }
-  assert.deepEqual(instance.pending().items.map(item => item.type), ['approval', 'owner-confirm', 'enrollment'])
+  laterEnrollment(remote)
+  assert.deepEqual(instance.pending().items.map(item => item.type), ['approval', 'enrollment'])
 
-  // 审批：提权审批不带口令不行，带对了才放行，回答记成命令行。
-  await assert.rejects(instance.confirmPending(1), error => error.code === 'owner-passphrase-required')
-  await assert.rejects(instance.confirmPending(1, 'wrong passphrase'), { code: 'confirm-rejected' })
-  assert.deepEqual(await instance.confirmPending(1, PASSPHRASE), { ok: true, type: 'approval', id: approval.record.id, kind: 'bash', outcome: 'allowed' })
+  // 提权审批：直接放行，回答记成命令行。
+  assert.deepEqual(instance.confirmPending(1), { ok: true, type: 'approval', id: approval.record.id, kind: 'bash', outcome: 'allowed' })
   assert.equal(await approval.outcome, 'allowed-once')
   assert.deepEqual(approval.record.by, { kind: 'cli' })
   assert.equal(broker.pendingRecords().length, 0)
 
-  // owner 确认：序号跟着清单走（审批处理掉了，下一项成了第 1 项）。
-  assert.deepEqual(await instance.confirmPending(1, PASSPHRASE), { ok: true, type: 'owner-confirm', id: pendingEntry.id, kind: 'set-channel', outcome: 'confirmed' })
-  await confirmation
-
-  // 手机接入：口令校验过就直接放行，不再挂第二条确认。
-  assert.deepEqual(await instance.confirmPending(1, PASSPHRASE), { ok: true, type: 'enrollment', id: 'd9', kind: 'enrollment', outcome: 'allowed' })
+  // 手机接入：序号跟着清单走（审批处理掉了，接入成了第 1 项），直接信任。
+  assert.deepEqual(instance.confirmPending(1), { ok: true, type: 'enrollment', id: 'd9', kind: 'enrollment', outcome: 'allowed' })
   assert.deepEqual(remote.decisions, [['d9', true]])
-  assert.equal(ownerConfirmation.list().filter(item => item.state === 'pending').length, 0, 'no second confirmation was created')
   assert.deepEqual(instance.pending().items, [])
 })
 
-test('cancelPending()：确认取消、接入拒绝、审批拒绝，都不要口令', async t => {
-  const { center: instance, remote, broker, ownerConfirmation, ask, request, entry } = await center(t)
+test('cancelPending()：审批拒绝、接入拒绝', async t => {
+  const { center: instance, remote, broker, ask } = await center(t)
   const approval = await ask(escalation)
   await tick(10)
-  const confirmation = request('reset-identity')
-  const pendingEntry = await entry('reset-identity')
-  // 接入请求的创建时间故意晚一点，排序不靠同一毫秒里的 id 决胜。
-  const later = Date.now() + 1000
-  remote.enrollment = { deviceId: 'd9', name: 'Pixel', platform: 'android', code: '123456', startedAt: later, expiresAt: later + 120_000 }
-  assert.deepEqual(await instance.cancelPending(1), { ok: true, type: 'approval', id: approval.record.id, outcome: 'rejected' })
+  laterEnrollment(remote)
+  assert.deepEqual(instance.cancelPending(1), { ok: true, type: 'approval', id: approval.record.id, outcome: 'rejected' })
   assert.equal(await approval.outcome, 'rejected')
-  assert.deepEqual(await instance.cancelPending(1), { ok: true, type: 'owner-confirm', id: pendingEntry.id, outcome: 'cancelled' })
-  await assert.rejects(confirmation, { code: 'confirm-cancelled' })
-  assert.deepEqual(await instance.cancelPending(1), { ok: true, type: 'enrollment', id: 'd9', outcome: 'declined' })
+  assert.deepEqual(instance.cancelPending(1), { ok: true, type: 'enrollment', id: 'd9', outcome: 'declined' })
   assert.deepEqual(remote.decisions, [['d9', false]])
   assert.equal(broker.pendingRecords().length, 0)
-  assert.equal(ownerConfirmation.list().filter(item => item.state === 'pending').length, 0)
 })
 
 test('confirmPending() / cancelPending()：序号按当下的清单重新解析，过期的序号是 gateway/bad-request', async t => {
@@ -178,11 +131,11 @@ test('confirmPending() / cancelPending()：序号按当下的清单重新解析�
   const first = await ask({ command: 'ls' })
   await ask({ command: 'pwd' })
   // 第 1 项被答掉：清单变短，原来的第 2 项成了第 1 项。
-  await instance.cancelPending(1)
+  instance.cancelPending(1)
   assert.equal(await first.outcome, 'rejected')
-  await assert.rejects(instance.cancelPending(2), { code: 'gateway/bad-request' })
-  await assert.rejects(instance.confirmPending(0), { code: 'gateway/bad-request' })
-  await assert.rejects(instance.confirmPending(99, PASSPHRASE), { code: 'gateway/bad-request' })
+  assert.throws(() => instance.cancelPending(2), { code: 'gateway/bad-request' })
+  assert.throws(() => instance.confirmPending(0), { code: 'gateway/bad-request' })
+  assert.throws(() => instance.confirmPending(99), { code: 'gateway/bad-request' })
 })
 
 test('events()：序号单调，since 增量读取，环只留最近 512 条', async t => {
@@ -200,7 +153,7 @@ test('events()：序号单调，since 增量读取，环只留最近 512 条', a
   remote.enrollment = null
   remote.emit('devices')
   const approval = await ask({ command: 'ls -la' })
-  await instance.cancelPending(1)
+  instance.cancelPending(1)
 
   const second = await instance.events(first.seq)
   assert.equal(second.seq, 6)
@@ -229,38 +182,25 @@ test('events()：序号单调，since 增量读取，环只留最近 512 条', a
   assert.equal(fourth.events.at(-1).seq, fourth.seq)
 })
 
-test('events()：owner 确认和审批的变化都进事件环', async t => {
-  const { center: instance, ownerConfirmation, ask, request, entry } = await center(t)
-  await tick(10)
-  request('trust-device', { name: '手机' })
-  const pendingEntry = await entry('trust-device')
-  await assert.rejects(ownerConfirmation.confirm(pendingEntry.id, 'wrong passphrase'), { code: 'confirm-rejected' })
+test('events()：审批的变化进事件环', async t => {
+  const { center: instance, ask } = await center(t)
   const approval = await ask({ command: 'ls -la' })
   const { events } = await instance.events(0)
-  assert.deepEqual(events.map(event => event.type), ['owner-confirm.requested', 'owner-confirm.rejected', 'approval.added'])
-  assert.equal(events[0].id, pendingEntry.id)
-  assert.equal(events[0].kind, 'trust-device')
-  assert.equal(events[1].id, pendingEntry.id)
-  assert.equal(events[2].sessionId, 's1')
-  assert.equal(events[2].id, approval.record.id)
+  assert.deepEqual(events.map(event => event.type), ['approval.added'])
+  assert.equal(events[0].sessionId, 's1')
+  assert.equal(events[0].id, approval.record.id)
 })
 
-test('state()：远程、通道、密钥盒、owner 确认、接入请求和配置待确认', async t => {
-  const { center: instance, remote, ownerConfirmation } = await center(t, { awaitingConfirmation: true })
+test('state()：远程、通道、密钥盒、接入请求和配置待确认', async t => {
+  const { center: instance, remote } = await center(t, { awaitingConfirmation: true })
   remote.enrollment = { deviceId: 'd9', name: 'Pixel', platform: 'android', code: '123456', startedAt: 1, expiresAt: 2 }
   const state = await instance.state()
   assert.deepEqual(state.remote, { enabled: true, status: { state: 'online' } })
   assert.deepEqual(state.channel, { channel: 'app' })
   assert.deepEqual(state.secretStore, { available: true })
-  assert.deepEqual(state.ownerConfirm, { available: true })
+  assert.equal(state.ownerConfirm, undefined, '不再有 owner 确认')
   assert.equal(state.enrollment.deviceId, 'd9')
   assert.deepEqual(state.configuration, { awaitingConfirmation: true })
-
-  // owner 口令连错三次：lockedUntil 给出来。
-  for (let i = 0; i < 3; i += 1) await assert.rejects(ownerConfirmation.verify('wrong passphrase'), { code: 'confirm-rejected' })
-  const locked = await instance.state()
-  assert.equal(locked.ownerConfirm.available, true)
-  assert.equal(typeof locked.ownerConfirm.lockedUntil, 'string')
 })
 
 test('state()：密钥盒读不到、配置服务没有时如实给出原因', async t => {
@@ -272,12 +212,15 @@ test('state()：密钥盒读不到、配置服务没有时如实给出原因', a
   assert.equal(state.enrollment, null)
 })
 
-test('answerApprovalOnComputer()：拒绝不要口令；已结束或不存在的 id 是 gateway/bad-request', async t => {
-  const { broker, ownerConfirmation, ask } = await center(t)
+test('answerApprovalOnComputer()：提权审批也不要口令；已结束或不存在的 id 是 gateway/bad-request', async t => {
+  const { broker, ask } = await center(t)
   const plain = await ask({ command: 'ls -la' })
-  assert.deepEqual(await answerApprovalOnComputer({ broker, ownerConfirmation }, plain.record.id, 'allow-once'), { ok: true, id: plain.record.id, outcome: 'allowed' })
+  assert.deepEqual(answerApprovalOnComputer({ broker }, plain.record.id, 'allow-once'), { ok: true, id: plain.record.id, outcome: 'allowed' })
   assert.deepEqual(plain.record.by, { kind: 'cli' })
-  await assert.rejects(answerApprovalOnComputer({ broker, ownerConfirmation }, plain.record.id, 'reject'), { code: 'gateway/bad-request' })
-  await assert.rejects(answerApprovalOnComputer({ broker, ownerConfirmation }, 'ap_unknown', 'reject'), { code: 'gateway/bad-request' })
-  await assert.rejects(answerApprovalOnComputer({ broker, ownerConfirmation }, plain.record.id, 'allow-always'), { code: 'gateway/bad-request' })
+  const escalated = await ask(escalation)
+  assert.deepEqual(answerApprovalOnComputer({ broker }, escalated.record.id, 'allow-once'), { ok: true, id: escalated.record.id, outcome: 'allowed' })
+  assert.equal(await escalated.outcome, 'allowed-once')
+  assert.throws(() => answerApprovalOnComputer({ broker }, plain.record.id, 'reject'), { code: 'gateway/bad-request' })
+  assert.throws(() => answerApprovalOnComputer({ broker }, 'ap_unknown', 'reject'), { code: 'gateway/bad-request' })
+  assert.throws(() => answerApprovalOnComputer({ broker }, plain.record.id, 'allow-always'), { code: 'gateway/bad-request' })
 })

@@ -13,12 +13,12 @@ import { ensurePrivateDir } from '../private-dir.mjs'
 import { auditCommand } from '../plugins/audit.mjs'
 import { doctorPluginCommand, listPluginsCommand } from '../plugins/doctor.mjs'
 import { downloadTarball } from '../plugins/download.mjs'
-import { healthCheck, restartHost, verifyOwnerPassphrase } from '../plugins/host-control.mjs'
+import { healthCheck, restartHost } from '../plugins/host-control.mjs'
 import { installPlugin, removePlugin } from '../plugins/install.mjs'
 import { ensurePnpmShim, findPnpm, runPnpm } from '../plugins/pnpm.mjs'
 import { resolveFromRegistry } from '../plugins/registry.mjs'
 import { newPluginCommand, testPluginCommand, validatePluginCommand } from '../plugins/sdk.mjs'
-import { confirm, readSecret } from '../prompt.mjs'
+import { confirm } from '../prompt.mjs'
 import { requireInstalled } from '../session.mjs'
 
 export { ensurePnpmShim, findPnpm }
@@ -61,8 +61,6 @@ function seams(layout, injected = {}) {
     pnpm,
     resolveMetadata: injected.resolveImpl ?? (async request => resolveFromRegistry(request, { pnpm, cwd: await ensurePrivateDir(layout.stateHome) })),
     download: injected.downloadImpl ?? downloadTarball,
-    readSecret: injected.readSecretImpl ?? readSecret,
-    verifyOwner: injected.verifyOwnerImpl ?? (passphrase => verifyOwnerPassphrase(layout, passphrase)),
     confirm: injected.confirmImpl ?? confirm,
     restart: injected.restartImpl ?? restartHost,
     health: injected.healthImpl ?? healthCheck,
@@ -100,7 +98,7 @@ async function runManaged(layout, subcommand, args, injected) {
 
 /**
  * @param {string[]} args
- * @param {Record<string, Function>} [injected] 测试用：替换拉起 dsh / pnpm、registry、下载、owner 口令、重启与健康检查的方式
+ * @param {Record<string, Function>} [injected] 测试用：替换拉起 dsh / pnpm、registry、下载、重启与健康检查的方式
  */
 export async function plugin(args, injected = {}) {
   const layout = resolve()

@@ -1,4 +1,4 @@
-// tokenworks 命令的模块（edition/runtime/cli）：参数、配置、状态文件、涂改、安装布局与 owner 口令。
+// tokenworks 命令的模块（edition/runtime/cli）：参数、配置、状态文件、涂改、安装布局。
 // 升级事务与数据迁移的测试在 runtime-transaction.test.mjs。
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -14,8 +14,6 @@ import { identityFields, pidIdentity } from '../../edition/runtime/cli/lib/pid-i
 import { ensurePrivateDir } from '../../edition/runtime/cli/lib/private-dir.mjs'
 import { findLaunchURL, redact, tokenOf, withoutToken } from '../../edition/runtime/cli/lib/redact.mjs'
 import { clearState, readState, runningState, writeState } from '../../edition/runtime/cli/lib/state.mjs'
-import { writeOwnerPassphrase } from '../../edition/runtime/cli/lib/owner-passphrase.mjs'
-import { OwnerConfirmation } from '../../edition/plugins/tokenworks-remote/lib/owner-confirm.js'
 
 const temp = prefix => mkdtempSync(join(tmpdir(), prefix))
 
@@ -147,30 +145,4 @@ test('the installer script parses and the command prints usage for help and fail
   const bogus = spawnSync(process.execPath, [entry, 'bogus'], { encoding: 'utf8' })
   assert.equal(bogus.status, 1)
   assert.match(bogus.stderr, /不认识的命令/)
-})
-
-test('the owner passphrase written by the command is the digest the remote plugin verifies', async () => {
-  const root = temp('tokenworks-runtime-owner-')
-  try {
-    const dataHome = join(root, 'data')
-    await assert.rejects(writeOwnerPassphrase(dataHome, 'short'), { code: 'passphrase-too-short' })
-    const { file } = await writeOwnerPassphrase(dataHome, 'correct horse battery')
-    assert.equal(statSync(file).mode & 0o777, 0o600)
-    const confirmation = new OwnerConfirmation({ file })
-    assert.deepEqual(await confirmation.status(), { available: true, file })
-    const pending = confirmation.request('set-channel', { channel: 'app' })
-    pending.catch(() => {})
-    // request 先读摘要文件才登记，登记完才能拿到编号。
-    let entry
-    for (let attempt = 0; entry === undefined && attempt < 200; attempt++) {
-      entry = confirmation.list()[0]
-      if (entry === undefined) await new Promise(resolve => setTimeout(resolve, 5))
-    }
-    assert.ok(entry, '挂起的确认应能列出来')
-    await assert.rejects(confirmation.confirm(entry.id, 'wrong passphrase'), { code: 'confirm-rejected' })
-    assert.deepEqual(await confirmation.confirm(entry.id, 'correct horse battery'), { id: entry.id, kind: 'set-channel', state: 'confirmed' })
-    await pending
-    await assert.rejects(writeOwnerPassphrase(dataHome, 'another passphrase'), { code: 'confirm-already-configured' })
-    confirmation.close()
-  } finally { rmSync(root, { recursive: true, force: true }) }
 })

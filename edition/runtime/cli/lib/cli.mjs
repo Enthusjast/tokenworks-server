@@ -40,7 +40,7 @@ for (const name of COMMAND_NAMES) {
 
 const USAGE = `tokenworks — 词元工坊 Runtime（无头）
 
-  start [--foreground] [--safe] [--port N] [--host IP] [--remote-passphrase-file <路径>] [--allow-insecure-http]
+  start [--foreground] [--safe] [--port N] [--host IP] [--allow-insecure-http]
   stop [--timeout 30]
   restart [--safe]
   status [--json]
@@ -59,7 +59,7 @@ const USAGE = `tokenworks — 词元工坊 Runtime（无头）
   plugin ls|why|outdated|view|info|licenses|version-exemptions <参数>
   service install|uninstall|status
   config get [KEY] | set KEY VALUE | unset KEY | import <文件>
-  remote init|status|pending|confirm <序号>|cancel <序号>|passphrase set|rotate
+  remote status|pending|confirm <序号>|cancel <序号>
   approvals list|allow <id>|deny <id>
   api status [--json]
   api token create --name <名字> --scope <a,b> [--ttl <秒|1h|30m|7d>] [--workspace-root <目录>]… [--json]

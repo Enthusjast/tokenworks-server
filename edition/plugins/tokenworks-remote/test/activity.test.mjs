@@ -6,7 +6,6 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { AuditLog } from '../lib/records.js'
 import { CompanionHost } from '../lib/companion-host.js'
-import { CompanionError } from '../lib/util.js'
 
 test('activity lists each phone’s recent operations newest first, without other events, capped per phone', async t => {
   const directory = mkdtempSync(path.join(tmpdir(), 'tw-activity-'))
@@ -32,39 +31,36 @@ test('activity lists each phone’s recent operations newest first, without othe
   assert.deepEqual(await new AuditLog(undefined).activityByDevice(), {})
 })
 
-test('a phone trying to allow a privileged approval is recorded, refused, and an owner confirmation is registered (plan §10.5)', async () => {
-  const writes = [], escalations = []
+// 2026-12-21：手机允许提权审批不再要 owner 口令，直接放行并照常记审计。
+test('a phone allowing a privileged approval goes through and is recorded', async () => {
+  const writes = []
   const broker = {
     approvalFacts: () => ({ sessionId: 's1', toolName: 'bash', category: 'command', escalation: true }),
-    answerApproval: () => { throw new CompanionError('forbidden', 'needs the owner passphrase', { details: { reason: 'owner-passphrase-required', approvalId: 'ap_9' } }) },
+    answerApproval: () => ({ outcome: 'allowed' }),
   }
   const host = new CompanionHost({ dsh: {}, hub: { summaryListeners: new Set() }, broker, audit: { write: async (event, fields) => { writes.push([event, fields]) } }, ledger: {},
-    hostName: () => 'pc', productVersion: () => '0.2.206', openWorkspaces: () => [], onPrivilegedAllow: event => escalations.push(event) })
-  await assert.rejects(host.execute('approvals.answer', { id: 'ap_9', decision: 'allow-once' }, new Uint8Array(), { deviceId: 'd1' }),
-    error => error.code === 'forbidden' && error.details?.reason === 'owner-passphrase-required' && error.details?.approvalId === 'ap_9')
-  assert.deepEqual(escalations, [{ approvalId: 'ap_9', deviceId: 'd1' }])
-  assert.deepEqual(writes, [['phone-approval-refused', { deviceId: 'd1', approvalId: 'ap_9', sessionId: 's1', toolName: 'bash', category: 'command', escalation: true }]])
+    hostName: () => 'pc', productVersion: () => '0.2.206', openWorkspaces: () => [] })
+  assert.deepEqual((await host.execute('approvals.answer', { id: 'ap_9', decision: 'allow-once' }, new Uint8Array(), { deviceId: 'd1' })).result, { outcome: 'allowed' })
+  assert.deepEqual(writes, [['phone-approval', { deviceId: 'd1', approvalId: 'ap_9', outcome: 'allowed', sessionId: 's1', toolName: 'bash', category: 'command', escalation: true }]])
 })
 
-// 审计 M-2(a)：审计行带 toolName、category，越出沙箱的申请再加 escalation，事后分得出来；拒绝不登记确认。
-test('ordinary phone answers are audited as before; a reject never registers an owner confirmation', async () => {
-  const writes = [], escalations = []
+// 审计 M-2(a)：审计行带 toolName、category，越出沙箱的申请再加 escalation，事后分得出来。
+test('ordinary phone answers are audited as before', async () => {
+  const writes = []
   let facts = { sessionId: 's1', toolName: 'bash', category: 'command', escalation: true }
   let outcome = 'rejected'
   const broker = { approvalFacts: () => facts, answerApproval: () => ({ outcome }) }
   const host = new CompanionHost({ dsh: {}, hub: { summaryListeners: new Set() }, broker, audit: { write: async (event, fields) => { writes.push([event, fields]) } }, ledger: {},
-    hostName: () => 'pc', productVersion: () => '0.2.206', openWorkspaces: () => [], onPrivilegedAllow: event => escalations.push(event) })
+    hostName: () => 'pc', productVersion: () => '0.2.206', openWorkspaces: () => [] })
   const answer = (id, decision) => host.execute('approvals.answer', { id, decision }, new Uint8Array(), { deviceId: 'd1' })
 
   await answer('ap_2', 'reject')
   assert.deepEqual(writes.at(-1), ['phone-approval', { deviceId: 'd1', approvalId: 'ap_2', outcome: 'rejected', sessionId: 's1', toolName: 'bash', category: 'command', escalation: true }])
-  assert.deepEqual(escalations, [], 'rejecting needs no owner confirmation')
 
   outcome = 'allowed'
   facts = { sessionId: 's1', toolName: 'read', category: 'file', escalation: false }
   await answer('ap_3', 'allow-once')
   assert.deepEqual(writes.at(-1)[1], { deviceId: 'd1', approvalId: 'ap_3', outcome: 'allowed', sessionId: 's1', toolName: 'read', category: 'file' })
-  assert.deepEqual(escalations, [])
 })
 
 test('recent operations carry the tool name and the escalation mark', async t => {

@@ -12,9 +12,7 @@ import { Issuer } from './issuer.js'
 import { AuditLog, RequestLedger } from './records.js'
 import { ChannelControl, WechatSwitch } from './channel.js'
 import { RemoteService, validHostName } from './remote.js'
-import { DesktopSecretBox, EphemeralSecretBox, FallbackSecretBox } from './secret-box.js'
-import { PassphraseSecretBox, RuntimeSecretBox, passphraseFromEnvironment } from './passphrase-secret-box.js'
-import { OwnerConfirmation, ownerConfirmFilePath } from './owner-confirm.js'
+import { DesktopSecretBox, EphemeralSecretBox, FallbackSecretBox, PlainSecretBox, RuntimeSecretBox } from './secret-box.js'
 import { ConfirmationCenter, answerApprovalOnComputer } from './center.js'
 import { isPrivileged } from './dsh/approvals.js'
 import { confirmOnDesktop } from './desktop-confirm.js'
@@ -53,20 +51,9 @@ export default class TokenworksRemote extends TypertRemoteService {
     })
     // 开发联调时，有桌面服务就照样用系统凭据存储（真机验证要测到它）；只有无界面的 dsh 才退回进程内的临时密钥。
     const desktopBox = new DesktopSecretBox(() => ctx.get('desktopServices'))
-    // 无头 Runtime（§10.1 方案 A）：没有桌面外壳时用口令封装；桌面服务在就照旧用系统凭据存储。
-    // 直接给的口令只读一次（读走就从环境里删掉），之后用缓存；文件来源每次重读，口令文件换了不必重启。
-    const passphraseSource = passphraseFromEnvironment()
-    const passphraseBox = new PassphraseSecretBox(async () => passphraseSource.passphrase ?? passphraseFromEnvironment().passphrase, { unavailableReason: passphraseSource.reason })
-    const secretBox = development ? new FallbackSecretBox(desktopBox, new EphemeralSecretBox()) : new RuntimeSecretBox(desktopBox, passphraseBox)
+    // 无头 Runtime：没有桌面外壳时电脑身份的包装密钥随身份文件（0600）落盘，不再要口令封装（2026-12-21 负责人决定）。
+    const secretBox = development ? new FallbackSecretBox(desktopBox, new EphemeralSecretBox()) : new RuntimeSecretBox(desktopBox, new PlainSecretBox())
     this.secretBox = secretBox
-    // 扩大权限动作的 owner 口令确认（§10.2）：桌面上有原生对话框，Runtime 上只有口令。
-    // 成功和失败都写审计（§10.4），变化交给确认中心记成事件。
-    this.ownerConfirmation = new OwnerConfirmation({
-      file: ownerConfirmFilePath(dataDirectory), log,
-      audit: (event, fields) => this.audit.write(event, fields),
-      onChange: change => this.center?.recordOwnerConfirmation(change),
-    })
-    ctx.effect(() => () => this.ownerConfirmation.close(), 'tokenworks-remote: owner confirmations')
     this.confirmOnDesktop = request => confirmOnDesktop(ctx.get('desktopServices'), request, { development })
     this.notices = new DesktopNotices(ctx, log)
     let remote
@@ -82,8 +69,6 @@ export default class TokenworksRemote extends TypertRemoteService {
       // desktopOnly（companion-v1 §4.4）：会话实际生效的沙箱，以及审批、权限和插件配置所在的 DSH 数据目录。
       sandboxMode: sessionId => this.dsh.sandboxMode(sessionId),
       settingsRoots: () => [process.env.DSH_HOME || path.join(homedir(), '.dsh')],
-      // 桌面窗口答了「允许」的提权审批：先要 owner 口令（§10.5）。
-      requireOwnerApproval: (record, source) => this.requestApprovalEscalation(record, source),
       log,
     })
     this.companion = new CompanionHost({
@@ -93,8 +78,6 @@ export default class TokenworksRemote extends TypertRemoteService {
       productVersion,
       openWorkspaces: () => remote.state.value.openWorkspaces ?? [],
       onPhoneTurn: (sessionId, deviceId) => remote.phoneTurn(sessionId, deviceId),
-      // 手机想允许提权审批（§10.5）：登记一条 owner 确认；确认后替这台手机允许，记审计、弹电脑通知（审计 M-2(a)）。
-      onPrivilegedAllow: event => this.privilegedAllowFromDevice(event.approvalId, event.deviceId),
       log,
     })
     let channel
@@ -114,7 +97,7 @@ export default class TokenworksRemote extends TypertRemoteService {
     this.channel = channel
     // 统一确认中心（§10.4）：待确认清单 + 带序号的事件，CLI 和 WebUI 共用。
     this.center = new ConfirmationCenter({
-      remote, broker: this.broker, ownerConfirmation: this.ownerConfirmation,
+      remote, broker: this.broker,
       channel: () => this.channel.channel,
       secretBox: this.secretBox,
       // 配置待确认（tokenworks-desktop 的 tokenworksUpdates 服务）：没有这个服务就是 null。
@@ -191,8 +174,7 @@ export default class TokenworksRemote extends TypertRemoteService {
   async status() {
     const snapshot = this.remote.snapshot()
     const secretStore = this.remote.enabled ? { available: true } : await this.secretBox.status().catch(() => ({ available: false, reason: 'secret-store-unavailable' }))
-    const ownerConfirm = await this.ownerConfirmation.status().catch(() => ({ available: false, reason: 'confirm-file-unreadable' }))
-    return { ...snapshot, ...(await this.channel.snapshot()), secretStore, ownerConfirm, recent: await this.audit.recentByDevice(), activity: await phoneActivity(this) }
+    return { ...snapshot, ...(await this.channel.snapshot()), secretStore, recent: await this.audit.recentByDevice(), activity: await phoneActivity(this) }
   }
 
   /** 远程控制方式：app（USTC 手机 App）、wechat（微信）、off（关闭）。另一个通道随之停掉（§16）。 */
@@ -268,53 +250,22 @@ export default class TokenworksRemote extends TypertRemoteService {
     return { items }
   }
 
-  /** 确认没通过就以网关错误结束这次调用，界面显示原因。不在网关方法列表里，不对外暴露。 */
+  /**
+   * 桌面应用里照旧弹原生确认；无头 Runtime 没有桌面外壳（confirm-unavailable），直接放行
+   * （2026-12-21 负责人决定：WebUI 里直接启用手机远程、信任手机，不再要 owner 口令）。
+   * 确认被取消或弹不出来时以网关错误结束这次调用，界面显示原因。不在网关方法列表里，不对外暴露。
+   */
   async requireDesktopConfirmation(request) {
-    try { await this.confirmOnDesktop(request); return } catch (error) {
+    try { await this.confirmOnDesktop(request) } catch (error) {
       if (error?.code !== 'confirm-unavailable') {
         fail(error?.code === 'confirm-failed' ? 'gateway/internal' : 'gateway/bad-request', error?.message ?? 'confirmation failed')
       }
     }
-    // 无头 Runtime 没有原生对话框：改用 owner 口令（§10.2）。调用挂起，直到有人带口令确认、取消或超时。
-    try { await this.ownerConfirmation.request(request.kind, request) } catch (error) {
-      const unavailable = ['confirm-unavailable', 'confirm-file-unreadable', 'confirm-file-invalid', 'confirm-file-permissions'].includes(error?.code)
-      fail(unavailable ? 'gateway/internal' : 'gateway/bad-request', error?.message ?? 'confirmation failed')
-    }
   }
-
-  /** 无头 Runtime（§10.2）：列出等待 owner 口令确认的动作。 */
-  ownerConfirmations() { return this.ownerConfirmation.list() }
-  /** 带口令确认一个挂起的动作；口令不对拒绝，连续错 5 次这次确认作废。 */
-  confirmOwnerAction(id, passphrase) { return throughGateway(() => this.ownerConfirmation.confirm(id, passphrase)) }
-  cancelOwnerAction(id) { return this.ownerConfirmation.cancel(id) }
-  /** 换口令要带旧口令。首次设置不经 RPC（否则只有网关凭据的人也能设一个），由 `tokenworks remote passphrase set` 在本机写摘要文件。 */
-  rotateOwnerPassphrase(current, next) { return throughGateway(() => this.ownerConfirmation.rotatePassphrase(current, next)) }
-
-  /**
-   * 提权审批要 owner 口令（§10.5）：登记一条 approval-escalation 确认。同一条审批只挂一条（dedupeKey）。
-   * 确认成功 resolve；取消、过期、口令连错或根本登记不上（没有摘要文件、超过上限）reject。
-   */
-  requestApprovalEscalation(record, source) {
-    const data = { approvalId: record.id, toolName: record.toolName || 'tool', title: record.title ?? '', deviceId: source?.deviceId ?? null }
-    return this.ownerConfirmation.request('approval-escalation', data, { dedupeKey: record.id })
-  }
-
-  /**
-   * 手机想允许一条提权审批（§10.5）：登记 owner 确认。确认成功就替那台手机允许；审批已经结束则什么都不做。
-   * 手机那一次回答已经被拒绝（forbidden），这里的确认和代答不影响它。
-   */
-  privilegedAllowFromDevice(approvalId, deviceId) {
-    const record = this.broker.approvalRecord(approvalId)
-    if (!record) return
-    this.requestApprovalEscalation(record, { deviceId }).then(() => phoneApprovalAllowed(this, record, deviceId), () => {})
-  }
-
-  /** 不带条目的一次性 owner 口令核对（§11.1 插件安装等动作的 owner 确认）；与确认共用全局失败计数和退避。 */
-  async verifyOwnerPassphrase(passphrase) { return throughGateway(() => this.ownerConfirmation.verify(passphrase)) }
 
   /** 统一确认中心（§10.4）：现在等机主处理的事项，按创建时间排序，序号从 1 开始。 */
   pending() { return this.center.pending() }
-  async confirmPending(index, passphrase) { return throughGateway(() => this.center.confirmPending(index, passphrase)) }
+  async confirmPending(index) { return throughGateway(() => this.center.confirmPending(index)) }
   async cancelPending(index) { return throughGateway(() => this.center.cancelPending(index)) }
   /** 增量事件：since 省略时只给当前序号之后的事件（第一次调用拿到空列表和当前序号）。 */
   async events(since) { return this.center.events(since) }
@@ -327,9 +278,9 @@ export default class TokenworksRemote extends TypertRemoteService {
     return { items: [...waiting, ...resolved].map(approvalItem) }
   }
 
-  /** 命令行回答一条审批；提权审批的「允许」必须带 owner 口令（§10.5），拒绝不用。 */
-  async answerApproval(id, decision, passphrase) {
-    return throughGateway(() => answerApprovalOnComputer({ broker: this.broker, ownerConfirmation: this.ownerConfirmation }, id, decision, passphrase))
+  /** 命令行回答一条审批。 */
+  async answerApproval(id, decision) {
+    return throughGateway(() => answerApprovalOnComputer({ broker: this.broker }, id, decision))
   }
 
   /** §8.2：电脑上对单个工作区放开「手机发起的任务必须走审批」。默认都不放开。 */
@@ -348,8 +299,7 @@ export default class TokenworksRemote extends TypertRemoteService {
 }
 
 /** 调用方按 code 分支的稳定错误码；别的错误一律按 gateway/internal 报出去。 */
-const RPC_CODES = new Set(['gateway/bad-request', 'owner-passphrase-required', 'confirm-unavailable', 'confirm-rejected', 'confirm-locked',
-  'confirm-expired', 'confirm-cancelled', 'confirm-unknown', 'confirm-limit'])
+const RPC_CODES = new Set(['gateway/bad-request'])
 
 /**
  * 确认流程抛的是带 code 的普通错误，而网关只认 RemoteError：不换过去，调用方（CLI、WebUI）只能看到 gateway/internal。
@@ -371,19 +321,6 @@ function approvalItem(record) {
     escalation: record.escalation === true, privileged: isPrivileged(record), state: record.state,
     createdAt: new Date(record.createdAt).toISOString(), resolvedAt: record.resolvedAt ? new Date(record.resolvedAt).toISOString() : null, by: record.by ?? null,
   }
-}
-
-/**
- * owner 口令确认之后，替那台手机允许一条提权审批（§10.5）。桌面窗口正等着同一条确认时由桌面收场，这里不代答。
- * 审批已经结束（别的途径答了）就什么都不做。
- */
-async function phoneApprovalAllowed(service, record, deviceId) {
-  if (record.ownerSource === 'desktop' || record.state !== 'pending') return
-  try { service.broker.answerApproval(record.id, 'allow-once', deviceId, { ownerConfirmed: true }) } catch { return }
-  const device = service.remote.devices.get(deviceId)
-  service.notices.notify({ type: 'escalation-allowed', deviceId, approvalId: record.id, toolName: record.toolName || 'tool', name: device?.name ?? '手机', platform: device?.platform ?? '' })
-  await service.audit.write('phone-approval', { deviceId, approvalId: record.id, outcome: 'allowed', sessionId: record.sessionId,
-    toolName: record.toolName || 'tool', ...(record.category ? { category: record.category } : {}), ...(record.escalation ? { escalation: true } : {}) })
 }
 
 /** 每台手机最近的操作，带会话标题（设置页「最近操作」，remote-trust.md §4.4）。会话列表取不到时只给时间和事件。 */
@@ -412,8 +349,7 @@ async function readPhoneActivity(service) {
 }
 
 for (const method of ['offered', 'status', 'setChannel', 'decideEnrollment', 'removeDevice', 'removeAllDevices', 'resetIdentity', 'clearEnrollBlock', 'sameNameHosts', 'rename', 'workspaces', 'setWorkspaceOpen',
-  'ownerConfirmations', 'confirmOwnerAction', 'cancelOwnerAction', 'rotateOwnerPassphrase',
-  'pending', 'confirmPending', 'cancelPending', 'events', 'approvals', 'answerApproval', 'verifyOwnerPassphrase']) {
+  'pending', 'confirmPending', 'cancelPending', 'events', 'approvals', 'answerApproval']) {
   Remote(method)(TokenworksRemote.prototype[method], {
     kind: 'method', name: method, static: false, private: false,
     addInitializer(initializer) { initializers.push(initializer) },

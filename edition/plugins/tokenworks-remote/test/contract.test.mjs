@@ -350,16 +350,15 @@ test('answering a question is refused in sessions that skip approvals, like send
   assert.equal((await answer(3, await pending('s-ask'))).ok, true)
 })
 
-// 计划 §10.5：手机想允许提权审批（越出沙箱，或只能在电脑上允许的）时，这一次回答被拒绝，
-// 插件登记一条 owner 口令确认；确认之后才替这台手机允许。普通的沙箱内审批照旧。
-test('a phone may not allow a privileged approval: forbidden, and an owner confirmation is registered', async () => {
+// 2026-12-21：手机可以直接允许提权审批（越出沙箱，或只能在电脑上允许的），不再要 owner 口令；普通的沙箱内审批照旧。
+test('a phone may allow a privileged approval without an owner confirmation', async () => {
   const events = []
   const hub = new SessionHub({ dsh: { async readLog() { return events.slice() } } })
   const changes = []
   const broker = new ApprovalBroker({ hub, enabled: () => true, onChange: change => { changes.push(change); void host.brokerChanged(change) }, answerLate: async () => {}, sandboxMode: async () => 'workspace-write' })
-  const writes = [], escalations = []
+  const writes = []
   const host = new CompanionHost({ dsh: new FakeDsh({ stepMs: 1 }), hub, broker, audit: { write: async (event, fields) => { writes.push([event, fields]) } }, ledger: new RequestLedger(undefined),
-    hostName: () => '测试电脑', productVersion: () => '0.2.206', openWorkspaces: () => [], onPrivilegedAllow: event => escalations.push(event) })
+    hostName: () => '测试电脑', productVersion: () => '0.2.206', openWorkspaces: () => [] })
   const phone = { deviceId: 'device-1' }
   const ask = async args => {
     const callId = `call_${events.length}`
@@ -372,21 +371,15 @@ test('a phone may not allow a privileged approval: forbidden, and an owner confi
   const answer = (id, decision) => host.execute('approvals.answer', { id, decision }, new Uint8Array(), phone)
 
   const escalated = await ask({ command: 'curl https://x', sandbox_permissions: 'danger-full-access' })
-  await assert.rejects(answer(escalated.record.id, 'allow-once'),
-    error => error.code === 'forbidden' && error.details?.reason === 'owner-passphrase-required' && error.details?.approvalId === escalated.record.id)
-  assert.deepEqual(escalations, [{ approvalId: escalated.record.id, deviceId: 'device-1' }])
-  assert.equal(writes.at(-1)[0], 'phone-approval-refused')
-  assert.equal(escalated.record.state, 'pending', 'the approval is still waiting for the owner')
-
-  // owner 口令核对过之后由插件代答；手机自己答不了。
-  broker.answerApproval(escalated.record.id, 'allow-once', phone.deviceId, { ownerConfirmed: true })
+  assert.deepEqual((await answer(escalated.record.id, 'allow-once')).result, { outcome: 'allowed' })
   assert.equal(await escalated.outcome, 'allowed-once')
+  assert.equal(writes.at(-1)[0], 'phone-approval')
+  assert.equal(writes.at(-1)[1].escalation, true)
 
   // 普通的沙箱内审批照旧可以直接允许。
   const plain = await ask({ command: 'ls -la' })
   assert.deepEqual((await answer(plain.record.id, 'allow-once')).result, { outcome: 'allowed' })
   assert.equal(await plain.outcome, 'allowed-once')
-  assert.deepEqual(escalations.length, 1)
 })
 
 test('approvals carry desktopOnly on the wire', async () => {

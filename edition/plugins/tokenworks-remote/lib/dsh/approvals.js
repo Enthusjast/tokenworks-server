@@ -238,7 +238,7 @@ export class ApprovalBroker {
    *   sandboxMode：会话实际生效的沙箱（DshAdapter.sandboxMode），判断 desktopOnly 用；不提供时不按沙箱判断（只在测试里）。
    *   pathEnvironment：展开 ~、$HOME、%APPDATA% 用的本机值，不提供时取本机的（测试里注入）。
    */
-  constructor({ hub, enabled, onChange, answerLate, log, sandboxMode, settingsRoots, pathEnvironment, requireOwnerApproval }) {
+  constructor({ hub, enabled, onChange, answerLate, log, sandboxMode, settingsRoots, pathEnvironment }) {
     this.#hub = hub
     this.enabled = enabled
     this.onChange = onChange
@@ -247,8 +247,6 @@ export class ApprovalBroker {
     this.#sandboxMode = sandboxMode
     this.#settingsRoots = settingsRoots ?? (() => [])
     this.#pathEnvironment = pathEnvironment ?? (() => defaultPathEnvironment())
-    // 桌面窗口答了「允许」的提权审批：先要 owner 口令（计划 §10.5）。由插件注入；不提供时桌面照旧直接放行。
-    this.requireOwnerApproval = requireOwnerApproval
     hub.claimApproval = claim => this.#claim(claim)
   }
 
@@ -361,19 +359,6 @@ export class ApprovalBroker {
     if (winner.source === 'remote') by = winner.answerer ?? { kind: 'device', deviceId: winner.deviceId }
     else if (original?.aborted || outcome === 'cancelled') { by = { kind: 'system' }; outcome = 'cancelled' }
     else by = { kind: 'desktop' }
-    if (by.kind === 'desktop' && outcome === 'allowed-once' && isPrivileged(record) && this.requireOwnerApproval) {
-      // 提权审批：桌面窗口答了允许还不算，先要 owner 口令（计划 §10.5）。取消、过期、口令连错都按取消收场。
-      // 记下「这条确认是桌面窗口在等」：同一条确认被手机那一侧抢先登记过时，确认后由这里收场，不让手机那一侧再代答一次。
-      record.ownerSource = 'desktop'
-      try { await this.requireOwnerApproval(record, { kind: 'desktop' }) }
-      catch (error) {
-        this.#log?.('info', `owner confirmation for approval ${record.id} was not granted: ${error?.code ?? error?.message ?? error}`)
-        by = { kind: 'system' }
-        outcome = 'cancelled'
-      }
-    }
-    // 等 owner 口令的时候，别处（手机那一侧确认后的代答）可能已经定了。
-    if (record.state !== 'pending') return record.state === 'allowed' ? 'allowed-once' : record.state === 'rejected' ? 'rejected' : 'cancelled'
     this.#settle(record, outcome, by)
     return outcome
   }
@@ -392,9 +377,9 @@ export class ApprovalBroker {
    * @param {string} id 审批 id
    * @param {'allow-once' | 'reject'} decision
    * @param {string} [deviceId] 回答的手机；命令行回答时不传
-   * @param {{by?: {kind: string, deviceId?: string}, ownerConfirmed?: boolean}} [options] by 换成命令行；ownerConfirmed 表示 owner 口令已经核对过
+   * @param {{by?: {kind: string, deviceId?: string}} [options] by 换成命令行
    */
-  answerApproval(id, decision, deviceId, { by, ownerConfirmed = false } = {}) {
+  answerApproval(id, decision, deviceId, { by } = {}) {
     const record = this.#records.get(id)
     if (!record || record.state === 'preparing') throw new CompanionError('not-found', 'Approval not found')
     if (record.state !== 'pending') {
@@ -402,10 +387,6 @@ export class ApprovalBroker {
     }
     const answerer = by ?? { kind: 'device', deviceId }
     if (answerer.kind === 'device' && record.phoneDetached) throw new CompanionError('not-found', 'Approval not found')
-    if (decision === 'allow-once' && isPrivileged(record) && !ownerConfirmed) {
-      // 提权审批必须经过 owner 口令（计划 §10.5）。调用方（插件）随后登记一条 approval-escalation 确认，owner 确认后才代答。
-      throw new CompanionError('forbidden', 'This approval needs the owner passphrase', { details: { reason: 'owner-passphrase-required', approvalId: id } })
-    }
     if (answerer.kind === 'device' && decision === 'allow-once' && (!record.detail || record.detail.truncated)) {
       // 详情不完整时手机不能批准（验收 E 节）；手机端本来也会禁用按钮，这里再挡一次。
       throw new CompanionError('forbidden', 'Approval details are incomplete; allow it on the computer')

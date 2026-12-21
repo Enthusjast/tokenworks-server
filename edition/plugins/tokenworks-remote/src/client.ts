@@ -25,7 +25,7 @@ const copy = () => zh() ? {
     wechat: '启用后手机远程会关闭，手机 App 不能再连接这台电脑。已信任的手机保留，换回来后不用重新信任。',
   },
   confirmSwitch: '确认', cancel: '取消',
-  identityUnreadable: '读不出这台电脑的远程身份（系统钥匙串不可用或已更换，例如换了 Mac、重置过钥匙串）。钥匙串只是暂时锁着的话，解锁后会自动恢复；确定找不回来，再重置。',
+  identityUnreadable: '读不出这台电脑的远程身份（系统钥匙串不可用或已更换，例如换了 Mac、重置过钥匙串；无头 Runtime 上则是旧版用口令封装的身份已经不再支持）。确定找不回来，再重置。',
   resetIdentity: '重置远程身份', confirmReset: '确认重置',
   resetNote: '会给这台电脑换一个新的远程身份：已信任的手机都要重新信任，中继上的旧电脑会被移除。这一步不能撤销。',
   notices: {
@@ -56,13 +56,12 @@ const copy = () => zh() ? {
   openWorkspace: '允许跳过审批', noWorkspaces: '还没有工作区。',
   accountChanged: '换了学校账号，之前信任的手机已全部移除；手机需要在新账号下重新信任这台电脑。', auditFailed: '本地审计日志写不进去，请检查数据目录权限。',
   failed: '操作没有成功，请重试', platforms: { android: 'Android', ios: 'iPhone', harmony: '鸿蒙' },
-  // 待确认（统一确认中心，计划 §10.4）：手机接入、owner 口令确认和审批按序号处理。
-  pending: '待确认', pendingNote: '手机接入、owner 口令确认和审批都列在这里，按序号处理。',
+  // 待确认（统一确认中心，计划 §10.4）：手机接入和审批按序号处理。
+  pending: '待确认', pendingNote: '手机接入和审批都列在这里，按序号处理。',
   pendingNone: '现在没有待确认的事项。', pendingIndex: '序号',
-  pendingType: { enrollment: '手机接入', 'owner-confirm': 'owner 确认', approval: '审批' },
-  pendingPassphrase: 'owner 口令', pendingPassphraseNote: '口令只在点「确认」的那一刻用一次，不会保存。',
+  pendingType: { enrollment: '手机接入', approval: '审批' },
   pendingConfirm: '确认', pendingCancel: '取消', pendingExpires: '到期',
-  pendingNeedsPassphrase: '需要 owner 口令', pendingNoPassphrase: '不需要口令',
+  pendingPrivileged: '越出沙箱或只能在电脑上允许',
 } : {
   intro: 'TokenWorks Mobile signed in with the same school account can follow sessions on this computer, start tasks and answer approvals. Content is end-to-end encrypted; the school relay cannot read it.',
   app: 'USTC phone app', allow: 'Allow the USTC phone app to control this computer', allowNote: 'Phones you trusted can operate this computer while this is on; turning it off disconnects them at once and keeps them trusted. A phone losing its connection never stops a task here.',
@@ -77,7 +76,7 @@ const copy = () => zh() ? {
     wechat: 'Phone remote turns off and the phone app can no longer reach this computer. Trusted phones are kept; switching back needs no new trust.',
   },
   confirmSwitch: 'Confirm', cancel: 'Cancel',
-  identityUnreadable: 'This computer\'s remote identity cannot be read (the system keychain is unavailable or was replaced, for example after moving to a new Mac or resetting the keychain). If the keychain is only locked, this recovers once it is unlocked; reset only if it is gone for good.',
+  identityUnreadable: 'This computer\'s remote identity cannot be read (the system keychain is unavailable or was replaced, for example after moving to a new Mac or resetting the keychain; on the headless runtime, an identity sealed with a passphrase by an older version is no longer supported). Reset only if it is gone for good.',
   resetIdentity: 'Reset remote identity', confirmReset: 'Confirm reset',
   resetNote: 'Gives this computer a new remote identity: every trusted phone has to be trusted again, and the old computer is removed from the relay. This cannot be undone.',
   notices: {
@@ -108,12 +107,11 @@ const copy = () => zh() ? {
   openWorkspace: 'Allow skipping approvals', noWorkspaces: 'No workspaces yet.',
   accountChanged: 'A different school account signed in, so all trusted phones were removed; phones have to trust this computer again under the new account.', auditFailed: 'The local audit log cannot be written; check data folder permissions.',
   failed: 'That did not work, please try again', platforms: { android: 'Android', ios: 'iPhone', harmony: 'HarmonyOS' },
-  pending: 'Waiting for you', pendingNote: 'Phone connections, owner confirmations and approvals are listed here; answer them by number.',
+  pending: 'Waiting for you', pendingNote: 'Phone connections and approvals are listed here; answer them by number.',
   pendingNone: 'Nothing is waiting for you right now.', pendingIndex: 'No.',
-  pendingType: { enrollment: 'Phone connection', 'owner-confirm': 'Owner confirmation', approval: 'Approval' },
-  pendingPassphrase: 'Owner passphrase', pendingPassphraseNote: 'The passphrase is used once when you press Confirm and is never stored.',
+  pendingType: { enrollment: 'Phone connection', approval: 'Approval' },
   pendingConfirm: 'Confirm', pendingCancel: 'Cancel', pendingExpires: 'Expires',
-  pendingNeedsPassphrase: 'Needs the owner passphrase', pendingNoPassphrase: 'No passphrase needed',
+  pendingPrivileged: 'Outside the sandbox or computer-only',
 }
 
 type Text = ReturnType<typeof copy>
@@ -135,8 +133,8 @@ interface RemoteState {
 interface Workspace { id: string, title: string, path: string, open: boolean }
 /** 统一确认中心（pending()）的一项：序号从 1 开始，按创建时间排。 */
 interface PendingItem {
-  index: number, type: 'enrollment' | 'owner-confirm' | 'approval', id: string, kind: string, title: string, detail: string | null
-  state: string, createdAt: string, expiresAt: string | null, requiresPassphrase: boolean, source: string | null
+  index: number, type: 'enrollment' | 'approval', id: string, kind: string, title: string, detail: string | null
+  state: string, createdAt: string, expiresAt: string | null, privileged?: boolean, source: string | null
 }
 type Call<T = any> = Promise<RemoteResult<T>>
 interface RemoteService {
@@ -147,7 +145,7 @@ interface RemoteService {
   removeDevice(deviceId: string): Call<RemoteState>, removeAllDevices(): Call<RemoteState>
   setWorkspaceOpen(id: string, open: boolean): Call<{ items: Workspace[] }>
   pending(): Call<{ items: PendingItem[], generatedAt: string }>
-  confirmPending(index: number, passphrase?: string): Call<{ ok: boolean, type: string, id: string, outcome: string }>
+  confirmPending(index: number): Call<{ ok: boolean, type: string, id: string, outcome: string }>
   cancelPending(index: number): Call<{ ok: boolean, type: string, id: string, outcome: string }>
 }
 /** dsh-wechat 的设置页登记（lib/wechat-section.js）。 */
@@ -239,8 +237,6 @@ export function RemoteSettings({ remote, wechatSection, part = 'app' }: { remote
   const [sameName, setSameName] = useState<string[]>([])
   const [workspaces, setWorkspaces] = useState<Workspace[]>([])
   const [pendingItems, setPendingItems] = useState<PendingItem[]>([])
-  // owner 口令只存在这一格的输入里，交出去就清空，不进任何存储。
-  const [passphrase, setPassphrase] = useState('')
   const [now, setNow] = useState(Date.now())
   const mounted = useRef(true)
 
@@ -266,13 +262,12 @@ export function RemoteSettings({ remote, wechatSection, part = 'app' }: { remote
     return () => { mounted.current = false; clearInterval(timer) }
   }, [])
 
-  /** 按序号确认或取消一项；口令用完就清空，失败时把宿主给的原因显示出来。 */
+  /** 按序号确认或取消一项；失败时把宿主给的原因显示出来。 */
   const actPending = async (operation: () => Promise<unknown>) => {
     setBusy(true); setError('')
     try { await operation() }
     catch (failure) { if (mounted.current) setError(failure instanceof Error ? failure.message : text.failed) }
     finally {
-      setPassphrase('')
       if (mounted.current) setBusy(false)
       void refresh(); void refreshPending()
     }
@@ -344,14 +339,9 @@ export function RemoteSettings({ remote, wechatSection, part = 'app' }: { remote
       // 打开：微信开着就先确认；关掉：只关手机远程，不动微信（app 状态下微信本来就是停的）。
       h(Switch, { checked: phoneOn || pendingChannel === 'app', label: text.allow, disabled: busy, onChange: (next: boolean) => { if (next) ask('app'); else if (pendingChannel === 'app') setPendingChannel(''); else switchChannel('off') } })),
     confirmCard('app'),
-    // 待确认（统一确认中心，计划 §10.4）：手机接入、owner 口令确认和审批按序号列出来，口令只在这一刻用。
+    // 待确认（统一确认中心，计划 §10.4）：手机接入和审批按序号列出来，直接处理。
     h('div', { className: 'tw-remote-caption' }, text.pending),
     h('p', { className: 'tw-remote-note' }, text.pendingNote),
-    h('label', { className: 'tw-remote-label', htmlFor: 'tw-remote-owner-passphrase' }, text.pendingPassphrase),
-    h('div', { className: 'tw-remote-form' },
-      h(Input, { id: 'tw-remote-owner-passphrase', type: 'password', autoComplete: 'off', value: passphrase, 'aria-label': text.pendingPassphrase,
-        onChange: (event: { target: { value: string } }) => setPassphrase(event.target.value) })),
-    h('div', { className: 'tw-remote-note' }, text.pendingPassphraseNote),
     pendingItems.length === 0 && h('p', { className: 'tw-remote-muted' }, text.pendingNone),
     pendingItems.map(item => h('div', { key: `${item.type}:${item.id}`, className: 'tw-remote-card' },
       h('div', { className: 'tw-remote-card-head' },
@@ -360,10 +350,10 @@ export function RemoteSettings({ remote, wechatSection, part = 'app' }: { remote
           h('span', { className: 'tw-remote-ellipsis', title: item.title }, `${text.pendingType[item.type]} · ${item.title}`)),
         h('div', { className: 'tw-remote-actions' },
           h(Button, { type: 'button', variant: 'outline', size: 'sm', disabled: busy, onClick: () => { void actPending(() => unwrap(remote.cancelPending(item.index))) } }, text.pendingCancel),
-          h(Button, { type: 'button', variant: 'primary', size: 'sm', disabled: busy, onClick: () => { void actPending(() => unwrap(remote.confirmPending(item.index, passphrase || undefined))) } }, text.pendingConfirm))),
+          h(Button, { type: 'button', variant: 'primary', size: 'sm', disabled: busy, onClick: () => { void actPending(() => unwrap(remote.confirmPending(item.index))) } }, text.pendingConfirm))),
       item.detail && h('div', { className: 'tw-remote-note tw-remote-ellipsis', title: item.detail }, item.detail),
       h('div', { className: 'tw-remote-muted' },
-        `${text.pendingExpires} ${time(item.expiresAt)} · ${item.requiresPassphrase ? text.pendingNeedsPassphrase : text.pendingNoPassphrase}`))),
+        `${text.pendingExpires} ${time(item.expiresAt)}${item.privileged ? ` · ${text.pendingPrivileged}` : ''}`))),
     // 身份读不出来：只有用户点了才重置（§9.2），点之前写清后果。
     channel === 'app' && state.status?.reason === 'identity-unreadable' && (confirming === 'reset'
       ? h('div', { className: 'tw-remote-card', role: 'alertdialog', 'aria-label': text.resetIdentity },

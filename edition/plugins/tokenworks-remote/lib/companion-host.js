@@ -23,9 +23,7 @@ export class CompanionHost {
    *   broker: import('./dsh/approvals.js').ApprovalBroker, ledger: RequestLedger, audit: import('./records.js').AuditLog,
    *   hostName: () => string, productVersion: () => string, openWorkspaces: () => string[],
    *   onPhoneTurn?: (sessionId: string, deviceId: string) => void,
-   *   onPrivilegedAllow?: (event: { approvalId: string, deviceId: string }) => void,
    *   log?: Function}} options
-   *   onPrivilegedAllow：手机想允许一条提权审批（计划 §10.5）。插件据此登记一条 owner 口令确认；owner 确认后再替这台手机允许。
    */
   constructor(options) {
     Object.assign(this, options)
@@ -226,21 +224,7 @@ export class CompanionHost {
         const sessionId = facts?.sessionId
         // 审计行带上工具名、类别，越出沙箱的申请再加 escalation:true，事后分得出来（审计 M-2(a)）。只有标识，没有参数内容。
         const described = facts ? { toolName: facts.toolName, ...(facts.category ? { category: facts.category } : {}), ...(facts.escalation ? { escalation: true } : {}) } : {}
-        let result
-        try { result = this.broker.answerApproval(params.id, params.decision, deviceId) } catch (error) {
-          // 手机想批准提权审批（越出沙箱，或只能在电脑上允许的）：必须经 owner 口令（计划 §10.5）。
-          // 登记一条确认后照样拒绝这次回答；owner 确认后由插件替这台手机允许。
-          if (error?.details?.reason === 'owner-passphrase-required') {
-            try { this.onPrivilegedAllow?.({ approvalId: params.id, deviceId }) } catch (failure) {
-              this.log?.('warn', `could not register the owner confirmation: ${failure?.message ?? failure}`)
-            }
-          }
-          // 记一笔，设置页的「最近操作」里看得到（评审高 1、中 4）。
-          if (error?.details?.reason === 'owner-passphrase-required' || error?.details?.reason === 'desktop-only') {
-            await this.audit.write('phone-approval-refused', { deviceId, approvalId: params.id, ...(sessionId ? { sessionId } : {}), ...described })
-          }
-          throw error
-        }
+        const result = this.broker.answerApproval(params.id, params.decision, deviceId)
         await this.audit.write('phone-approval', { deviceId, approvalId: params.id, outcome: result.outcome, ...(sessionId ? { sessionId } : {}), ...described })
         return { result }
       }

@@ -7917,11 +7917,6 @@
       "description": "命令的输出：人类文本与 JSON 文档各走各的。"
     },
     {
-      "path": "edition/runtime/cli/lib/owner-passphrase.mjs",
-      "source": "词元工坊本仓新增文件",
-      "description": "owner 确认口令的首次设置：在本机写 scrypt 摘要文件（格式同 tokenworks-remote 的 owner-confirm.js），不经 Host RPC。"
-    },
-    {
       "path": "edition/runtime/cli/lib/paths.mjs",
       "source": "词元工坊本仓新增文件",
       "description": "安装布局与数据目录；profile 名 tokenworks，数据目录与桌面端分开。"

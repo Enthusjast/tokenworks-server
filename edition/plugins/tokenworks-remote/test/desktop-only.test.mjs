@@ -1,4 +1,5 @@
-// 只能在电脑上允许的审批（companion-v1 §4.4 desktopOnly，负责人 12-10 放宽：越出沙箱的申请手机可以允许）；
+// desktopOnly 的判定（companion-v1 §4.4，负责人 12-10 放宽：越出沙箱的申请手机可以允许）；
+// 2026-12-21 起手机允许 desktopOnly 的审批也不再要 owner 口令，desktopOnly 只作为记录上的标记；
 // 关掉远程后挂着的项不再等手机（detachPhones）；回答提问也要核对会话的审批设置（评审中 3）。
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -46,12 +47,12 @@ test('escalation: sandbox_permissions or the escalation reason', () => {
   assert.equal(isEscalation({ rawArguments: call({ command: 'ls' }), reason: 'needs approval' }), false)
 })
 
-function setup({ sandboxMode, enabled = () => true, requireOwnerApproval } = {}) {
+function setup({ sandboxMode, enabled = () => true } = {}) {
   const events = []
   const log = (type, data) => events.push({ seq: events.length, type, time: Date.now(), data })
   const hub = new SessionHub({ dsh: { async readLog() { return events.slice() } } })
   const changes = []
-  const broker = new ApprovalBroker({ hub, enabled, onChange: change => changes.push(change), answerLate: async () => {}, sandboxMode, settingsRoots: () => ['/srv/dsh-home'], requireOwnerApproval })
+  const broker = new ApprovalBroker({ hub, enabled, onChange: change => changes.push(change), answerLate: async () => {}, sandboxMode, settingsRoots: () => ['/srv/dsh-home'] })
   const ask = (args, { callId = `call_${events.length}`, reason } = {}) => {
     log('tool/call', { turn: 1, callId, name: 'bash', arguments: call(args) })
     let desktop
@@ -66,68 +67,32 @@ function setup({ sandboxMode, enabled = () => true, requireOwnerApproval } = {})
   return { broker, ask, added }
 }
 
-test('a phone may reject a desktop-only approval, but allowing it needs the owner passphrase (plan §10.5)', async () => {
+test('a phone may reject a desktop-only approval, and may allow it without an owner passphrase (2026-12-21)', async () => {
   const { broker, ask, added } = setup({ sandboxMode: async () => 'workspace-write' })
   const first = ask({ command: 'sed -i s/ask/never/ /srv/dsh-home/settings.yaml' })
   const record = await added(1)
   assert.equal(record.desktopOnly, true)
   assert.equal(record.desktopOnlyReason, 'settings')
-  assert.throws(() => broker.answerApproval(record.id, 'allow-once', 'phone-1'),
-    error => error.code === 'forbidden' && error.details?.reason === 'owner-passphrase-required' && error.details?.approvalId === record.id)
-  assert.deepEqual(broker.pendingApprovals().map(item => item.id), [record.id], 'the refused allow leaves it waiting')
   assert.deepEqual(broker.answerApproval(record.id, 'reject', 'phone-1'), { outcome: 'rejected' })
   assert.equal(await first.outcome, 'rejected')
+
+  const second = ask({ command: 'sed -i s/ask/never/ /srv/dsh-home/settings.yaml' })
+  const other = await added(2)
+  assert.equal(other.desktopOnly, true)
+  assert.deepEqual(broker.answerApproval(other.id, 'allow-once', 'phone-1'), { outcome: 'allowed' })
+  assert.equal(await second.outcome, 'allowed-once')
+  assert.deepEqual(other.by, { kind: 'device', deviceId: 'phone-1' })
 })
 
-test('an escalation is privileged too: the phone is refused until the owner has confirmed', async () => {
+test('an escalation is privileged too, and the phone may allow it without an owner passphrase', async () => {
   const { broker, ask, added } = setup({ sandboxMode: async () => 'workspace-write' })
   const request = ask({ command: 'curl -O https://example.edu/data.csv', sandbox_permissions: 'network', justification: 'download' })
   const record = await added(1)
   assert.equal(record.desktopOnly, false)
   assert.equal(record.escalation, true)
-  assert.throws(() => broker.answerApproval(record.id, 'allow-once', 'phone-1'),
-    error => error.code === 'forbidden' && error.details?.reason === 'owner-passphrase-required')
-  assert.deepEqual(broker.pendingApprovals().map(item => item.id), [record.id])
-  // owner 口令核对过之后，由插件替这台手机回答。
-  assert.deepEqual(broker.answerApproval(record.id, 'allow-once', 'phone-1', { ownerConfirmed: true }), { outcome: 'allowed' })
+  assert.deepEqual(broker.answerApproval(record.id, 'allow-once', 'phone-1'), { outcome: 'allowed' })
   assert.equal(await request.outcome, 'allowed-once')
   assert.deepEqual(record.by, { kind: 'device', deviceId: 'phone-1' })
-})
-
-test('the desktop answer to a privileged approval waits for the owner confirmation', async () => {
-  let owner
-  const asked = []
-  const { broker, ask, added } = setup({ sandboxMode: async () => 'workspace-write', requireOwnerApproval: async (record, source) => {
-    asked.push({ id: record.id, source })
-    return new Promise((resolve, reject) => { owner = { resolve, reject } })
-  } })
-  const escalation = ask({ command: 'curl https://x', sandbox_permissions: 'danger-full-access' })
-  const record = await added(1)
-  escalation.desktop('allowed-once')
-  for (let i = 0; i < 20 && !owner; i += 1) await new Promise(resolve => setTimeout(resolve, 5))
-  assert.deepEqual(asked, [{ id: record.id, source: { kind: 'desktop' } }])
-  assert.equal(record.state, 'pending', 'the approval is held until the owner answers')
-  owner.resolve()
-  assert.equal(await escalation.outcome, 'allowed-once')
-  assert.deepEqual(record.by, { kind: 'desktop' })
-
-  // owner 取消或确认过期：按取消收场。
-  const second = ask({ command: 'curl https://y', sandbox_permissions: 'danger-full-access' })
-  const other = await added(2)
-  second.desktop('allowed-once')
-  for (let i = 0; i < 20 && asked.length < 2; i += 1) await new Promise(resolve => setTimeout(resolve, 5))
-  owner.reject(Object.assign(new Error('cancelled'), { code: 'confirm-cancelled' }))
-  assert.equal(await second.outcome, 'cancelled')
-  assert.equal(other.state, 'cancelled')
-  assert.deepEqual(other.by, { kind: 'system' })
-
-  // 普通审批和拒绝不受影响。
-  const plain = ask({ command: 'ls -la' })
-  const plainRecord = await added(3)
-  plain.desktop('allowed-once')
-  assert.equal(await plain.outcome, 'allowed-once')
-  assert.equal(asked.length, 2, 'an ordinary approval needs no owner confirmation')
-  assert.equal(plainRecord.state, 'allowed')
 })
 
 test('the computer can still allow a desktop-only approval; ordinary sandboxed ones stay allowable from a phone', async () => {
@@ -144,13 +109,14 @@ test('the computer can still allow a desktop-only approval; ordinary sandboxed o
   assert.equal(await plain.outcome, 'allowed-once')
 })
 
-test('a session running without the sandbox, or one whose sandbox cannot be read, makes every approval desktop-only', async () => {
+test('a session running without the sandbox, or one whose sandbox cannot be read, marks every approval desktop-only; the phone may still allow it', async () => {
   for (const sandboxMode of [async () => 'danger-full-access', async () => { throw new Error('agent gone') }]) {
     const { broker, ask, added } = setup({ sandboxMode })
-    ask({ command: 'ls' })
+    const request = ask({ command: 'ls' })
     const record = await added(1)
     assert.equal(record.desktopOnly, true)
-    assert.throws(() => broker.answerApproval(record.id, 'allow-once', 'phone-1'), { code: 'forbidden' })
+    assert.deepEqual(broker.answerApproval(record.id, 'allow-once', 'phone-1'), { outcome: 'allowed' })
+    assert.equal(await request.outcome, 'allowed-once')
   }
 })
 

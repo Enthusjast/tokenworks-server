@@ -47,12 +47,10 @@ function fakeState() {
     seq: 0,
     events: [],
     watchLeft: Number(process.env.FAKE_HOST_WATCH_EVENTS ?? 0),
-    ownerPassphrase: 'owner-passphrase',
     login: { loginID: 'login-1', state: 'pending', expiresAt },
     items: [
-      { type: 'enrollment', id: 'dev-1', kind: 'enrollment', title: 'Pixel', detail: 'android，验证码 123456', createdAt: now, expiresAt, requiresPassphrase: true },
-      { type: 'owner-confirm', id: 'oc-1', kind: 'set-channel', title: 'set-channel', detail: '{"channel":"app"}', createdAt: now, expiresAt, requiresPassphrase: true },
-      { type: 'approval', id: 'ap-1', kind: 'bash', title: '运行命令', detail: 'ls -la', createdAt: now, expiresAt: null, requiresPassphrase: false },
+      { type: 'enrollment', id: 'dev-1', kind: 'enrollment', title: 'Pixel', detail: 'android，验证码 123456', createdAt: now, expiresAt },
+      { type: 'approval', id: 'ap-1', kind: 'bash', title: '运行命令', detail: 'ls -la', createdAt: now, expiresAt: null, privileged: false },
     ],
     approvals: [
       { id: 'ap-1', sessionId: 's1', sessionTitle: '', toolName: 'bash', category: 'command', title: '运行命令', detail: 'ls -la', truncated: false, desktopOnly: false, desktopOnlyReason: null, escalation: false, privileged: false, state: 'pending', createdAt: now, resolvedAt: null, by: null },
@@ -122,9 +120,8 @@ export function handle(request, response, mode) {
       return ok({ profileID: 'ustc', state: 'connected', userName: '张三', credentialReady: true })
     }
     if (call.method === 'tokenworksRemote/status') {
-      return ok({ enabled: false, channel: 'off', secretStore: { available: false, reason: '未配置' }, ownerConfirm: { available: false, reason: '未配置' }, devices: [] })
+      return ok({ enabled: false, channel: 'off', secretStore: { available: true, backend: 'plain-file' }, devices: [] })
     }
-    if (call.method === 'tokenworksRemote/ownerConfirmations') return ok([])
     const items = mode === 'remote' ? state.items : []
     if (call.method === 'tokenworksRemote/pending') {
       return ok({ items: items.map((item, index) => ({ index: index + 1, state: 'pending', source: null, ...item })), generatedAt: new Date().toISOString() })
@@ -133,20 +130,16 @@ export function handle(request, response, mode) {
       const confirming = call.method.endsWith('confirmPending')
       const item = items[args.index - 1]
       if (item === undefined) return denied('gateway/bad-request', 'unknown index')
-      if (confirming && args.passphrase !== state.ownerPassphrase) return denied('confirm-rejected', 'wrong owner passphrase')
       items.splice(args.index - 1, 1)
-      emit({ type: confirming ? 'owner-confirm.confirmed' : 'owner-confirm.cancelled', id: item.id, kind: item.kind })
-      return ok({ ok: true, type: item.type, id: item.id, kind: item.kind, outcome: confirming ? 'confirmed' : 'cancelled' })
+      const outcome = item.type === 'enrollment' ? (confirming ? 'allowed' : 'declined') : (confirming ? 'allowed' : 'rejected')
+      emit({ type: confirming ? `${item.type}.confirmed` : `${item.type}.cancelled`, id: item.id, kind: item.kind })
+      return ok({ ok: true, type: item.type, id: item.id, kind: item.kind, outcome })
     }
     if (call.method === 'tokenworksRemote/approvals') return ok({ items: mode === 'remote' ? state.approvals : [] })
     if (call.method === 'tokenworksRemote/answerApproval') {
       const record = (mode === 'remote' ? state.approvals : []).find(entry => entry.id === args.id)
       if (!record || record.state !== 'pending') return denied('gateway/bad-request', 'unknown or resolved approval')
       if (args.decision !== 'allow-once' && args.decision !== 'reject') return denied('gateway/bad-request', 'bad decision')
-      if (args.decision === 'allow-once' && record.privileged) {
-        if (args.passphrase === undefined) return denied('owner-passphrase-required', 'owner passphrase required')
-        if (args.passphrase !== state.ownerPassphrase) return denied('confirm-rejected', 'wrong owner passphrase')
-      }
       record.state = args.decision === 'allow-once' ? 'allowed' : 'rejected'
       record.resolvedAt = new Date().toISOString()
       record.by = { kind: 'cli' }
@@ -158,7 +151,7 @@ export function handle(request, response, mode) {
     if (call.method === 'tokenworksRemote/events') {
       if (state.watchLeft > 0) {
         state.watchLeft -= 1
-        emit({ type: 'owner-confirm.requested', id: `oc-${state.seq + 1}`, kind: 'trust-device' })
+        emit({ type: 'device.join-requested', id: `dev-${state.seq + 1}`, kind: 'enrollment' })
       }
       const since = Number.isInteger(args.since) ? args.since : state.seq
       return ok({
@@ -166,7 +159,7 @@ export function handle(request, response, mode) {
         events: state.events.filter(event => event.seq > since),
         state: {
           remote: { enabled: false, status: { state: 'off' } }, channel: { channel: 'off' },
-          secretStore: { available: false, reason: '未配置' }, ownerConfirm: { available: true, lockedUntil: null },
+          secretStore: { available: true, backend: 'plain-file' },
           enrollment: null, configuration: { awaitingConfirmation: false },
         },
         generatedAt: new Date().toISOString(),

@@ -10,7 +10,7 @@ export const COMMAND_NAMES = Object.freeze([
 ])
 const SUBCOMMANDS = Object.freeze({
   config: 'get set unset import',
-  remote: 'init status pending confirm cancel passphrase',
+  remote: 'status pending confirm cancel',
   plugin: 'list install remove doctor audit new validate test ls why outdated view info licenses version-exemptions',
   approvals: 'list allow deny',
   api: 'status token',
