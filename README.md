@@ -22,14 +22,34 @@ Linux x64，装最新正式版；`TOKENWORKS_VERSION` / `TOKENWORKS_CHANNEL` / `
 | `tools/` | 构建（`Build-Runtime.sh`、`build/`）、探针（`probes/`）、更新源（`release/`）、来源审计（`upstream/`）与单测（`test/`） |
 | `.github/workflows/`、`.github/actions/` | CI、构建与发布流水线，以及两边共用的构建动作 |
 
-## 本地
+## 本地开发
+
+源码模式使用 `desktop.lock.json` 锁定的 Node、pnpm 和 DSH 提交。在 Linux x64 上先切换到 `.nvmrc` 指定的 Node；若已有 `.local/toolchain`，入口可自动切换到其中的锁定版本。首次也可用 `bash tools/dev/toolchain.sh node tools/dev/web.mjs setup` 准备工具链和开发环境。
 
 ```sh
-# 单测（不需要构建）
-node --test tools/test/runtime-cli.test.mjs tools/test/runtime-update.test.mjs tools/test/runtime-gating.test.mjs tools/test/source-receipt.test.mjs
+pnpm setup:web                 # 未用上述脚本准备时，首次安装依赖、构建官方产物和校园插件
+pnpm dev:web --port 3081       # 启动源码 Host 和前端监听器；默认 127.0.0.1:3080
+```
+
+使用终端输出的带 token 链接访问，不要分享该链接。`dev:web` 首次也会自动准备环境，不需要先打安装包。它优先使用 `--upstream <目录>`、`TOKENWORKS_UPSTREAM`、上次准备记录、匹配锁定提交的 `.local/runtime-build.json` 或 `.local/dsh-p0`，否则在 `.local/dev-web` 下检出官方源码。请指定专用检出：首次会给干净检出应用校园补丁，执行锁文件安装并写入构建产物。不会重置已有修改。开发 Home 和校园包副本在 `.local/dev-web/`，不使用正式实例的数据。
+
+- `pnpm dev:web --skip-build --no-open`：已有产物时启动。DSH 的 TypeScript、tsdown、Vite 监听器默认以 `--poll=500` 工作。插件代码保存后由 Host 推送热更新，Web 外壳改动可能需要刷新。不要单独运行 `vite serve`，页面需要 Host 注入启动数据。
+- `pnpm dev:web --skip-build --no-serve` 和 `pnpm start:web --port 3081`：分两个终端运行监听和服务。改官方 Host 源码后只重启服务即可。校园插件中走共用 tsdown、esbuild 的客户端及对话卡片支持热重编；改校园宿主、清单、语言包或独立构建的插件后，停止两个进程，重新运行 `pnpm setup:web`。
+- `pnpm dev:web --upstream-only`：只开发官方 Web，不准备校园包。`pnpm dsh web --no-open`、`pnpm dsh --profile web --dump-config` 直接运行官方源码 CLI，使用单独的开发 Home。
+- `pnpm build:artifacts`：重建官方和校园产物；`pnpm build:web` 只运行官方 `apps/web` 的 Vite 构建。先停止监听器再构建。
+- `pnpm typecheck`、`pnpm lint`、`pnpm vitest run packages/client/store`：在选定的 DSH 工作区运行官方检查和测试。`pnpm lint packages/client/store` 可只检查指定目录。
+
+## 构建与测试
+
+```sh
+# 本仓单测（不需要构建）
+node --test tools/test/*.test.mjs
+
+# 脚本语法、来源登记与快照审计
+bash tools/dev/check-syntax.sh && node tools/upstream/check-sources.mjs . && bash tools/dev/audit.sh
 
 # 完整构建：组装、探针、单测、打包
-bash tools/Build-Runtime.sh <锁定的官方检出> <版本>
+bash tools/dev/toolchain.sh bash tools/Build-Runtime.sh <锁定的官方检出> <版本>
 ```
 
 `Build-Runtime.sh` 要求宿主是 Linux x64；Node 与 pnpm 的版本钉在 `desktop.lock.json`，官方检出必须停在锁文件里的提交。安装与日常使用见 `edition/runtime/README.md`。

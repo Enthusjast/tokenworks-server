@@ -14,7 +14,7 @@ import { call, openSession, probeIndex } from '../lib/host-client.mjs'
 import { createLogWriter } from '../lib/log-file.mjs'
 import { acquireInstanceLock } from '../lib/lock.mjs'
 import { identityFields, pidIdentity } from '../lib/pid-identity.mjs'
-import { PROFILE_NAME, requiredFiles, resolve } from '../lib/paths.mjs'
+import { mediaEnvironment, PROFILE_NAME, requiredFiles, resolve } from '../lib/paths.mjs'
 import { ensurePrivateDir } from '../lib/private-dir.mjs'
 import { RUN_MARKER, findByRunMarker, terminateTree } from '../lib/process-tree.mjs'
 import { runReadiness } from '../lib/readiness.mjs'
@@ -139,7 +139,7 @@ const env = {
   DSH_PRIMARY_RUNTIME: layout.primaryRuntime,
   DSH_OFFICE_PYTHON: path.join(layout.primaryRuntime, 'dependencies', 'python', 'bin', 'python3'),
   DSH_OFFICE_NODE: path.join(layout.primaryRuntime, 'dependencies', 'node', 'bin', 'node'),
-  DSH_MEDIA_BROWSER: layout.mediaBrowser,
+  ...mediaEnvironment(layout.runtimeTree, layout.mediaBrowser),
 }
 // 学校登录的回调地址跟着对外地址走（反代终止 TLS、非回环监听时，redirect_uri 必须是用户浏览器能到的那个 origin）。
 if (config.publicUrl !== null) env.TOKENWORKS_OIDC_PUBLIC_BASE_URL = new URL(config.publicUrl).origin

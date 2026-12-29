@@ -7,7 +7,7 @@
 //   node tools/dev/runtime-dev.mjs prepare | status | logs | stop | url [命令自己的参数…]
 //   node tools/dev/runtime-dev.mjs clean [--build]
 //
-// 基准树：一次完整构建（pnpm build）产出的版本目录，默认取 .local/runtime-build.json 里的 runtime 所在的版本目录，
+// 基准树：tools/Build-Runtime.sh 产出的版本目录，默认取 .local/runtime-build.json 里的 runtime 所在的版本目录，
 //         也可以用 --base 或 TOKENWORKS_DEV_BASE 指定。基准树只读。
 // 开发树：.local/dev —— 基准树的真实复制（约 2.7 GB、十几秒；不共享 inode，开发树里的任何就地写都改不到基准树），
 //         命令实现、监督进程、覆盖层和更新源指向仓库源码；数据、状态与配置都在 .local/dev 下，与本机已装的实例无关。
@@ -31,14 +31,13 @@ const IGNORED_DIRECTORIES = new Set(['node_modules', '.git', 'coverage', 'artifa
 const CLI_ENTRY = join(root, 'edition/runtime/cli/bin/tokenworks.mjs')
 const USAGE = `tokenworks-server 开发服务器
 
-  pnpm dev [--base <版本目录>] [--port N] [--host IP] [--upstream <官方检出>]
-           [--skip-prepare] [--no-watch] [--no-stage-plugins] [--poll[=毫秒]]
-  pnpm start                      同 pnpm dev --skip-prepare（沿用已有的开发树）
-  pnpm dev:prepare                只准备开发树
-  pnpm dev:status | dev:logs | dev:url | dev:stop [参数…]
-  pnpm dev:clean                  删掉开发树；加 --build 连同旧的构建快照与暂存目录
+  node tools/dev/runtime-dev.mjs serve [--base <版本目录>] [--port N] [--host IP] [--upstream <官方检出>]
+       [--skip-prepare] [--no-watch] [--no-stage-plugins] [--poll[=毫秒]]
+  node tools/dev/runtime-dev.mjs prepare
+  node tools/dev/runtime-dev.mjs status | logs | url | stop [参数…]
+  node tools/dev/runtime-dev.mjs clean [--build]
 
-基准树默认取 .local/runtime-build.json（pnpm build 写的）；没有就先 pnpm build。`
+基准树默认取 tools/Build-Runtime.sh 写入的 .local/runtime-build.json。`
 
 const log = message => console.log(`[dev] ${message}`)
 
@@ -232,14 +231,14 @@ export function classifyChanges({ paths, distribution }) {
     if (path.startsWith('edition/runtime/cli/')) { restart.add('edition/runtime/cli'); continue }
     if (path.startsWith('edition/shared/')) { restart.add('edition/shared'); continue }
     if (path === 'edition/distribution.json') {
-      notes.add('edition/distribution.json 变了：随包插件的配置与预设由完整校园构建生成（cordis.patch.yml），开发树不重摆；改用 pnpm build 重新出基准树再重启。')
+      notes.add('edition/distribution.json 变了：随包插件的配置与预设由完整校园构建生成（cordis.patch.yml），请用 tools/Build-Runtime.sh 重建基准树再重启。')
       continue
     }
     if (!path.startsWith('edition/plugins/')) continue
     const entry = entries.find(item => path === item.source || path.startsWith(`${item.source}/`))
     if (entry === undefined) continue
     if (stagingKind(entry) === null) {
-      notes.add(`插件 ${entry.id} 的构建在开发树里不支持（独立构建目录、上游依赖或校园包本身）：改用 pnpm build 重新出基准树再重启。`)
+      notes.add(`插件 ${entry.id} 的构建在开发树里不支持（独立构建目录、上游依赖或校园包本身）：请用 tools/Build-Runtime.sh 重建基准树再重启。`)
       continue
     }
     const file = path.slice(entry.source.length + 1)
@@ -398,7 +397,7 @@ async function serve(options) {
       if (child === started) child = null
       if (stopping) return
       log(`Runtime 退出（${signal ?? `退出码 ${code}`}）。${options.watch ? '等源码变更后自动重启。' : ''}`)
-      if (code === 3) log('提示：另一个操作占着开发实例（多半是上一次没退干净的 pnpm dev）；先运行 pnpm dev:stop。')
+      if (code === 3) log('提示：另一个操作占着开发实例；先运行 node tools/dev/runtime-dev.mjs stop。')
     })
     let announced = false
     clearInterval(stateTimer)
@@ -480,7 +479,7 @@ async function serve(options) {
 
 function runCli(options) {
   const paths = devPaths(root)
-  if (!existsSync(paths.current)) { log('还没有开发树：先运行 pnpm dev 或 pnpm dev:prepare。'); return 1 }
+  if (!existsSync(paths.current)) { log('还没有开发树：先运行 node tools/dev/runtime-dev.mjs prepare。'); return 1 }
   const node = existsSync(join(paths.version, 'runtime/node/bin/node')) ? join(paths.version, 'runtime/node/bin/node') : process.execPath
   const result = spawnSync(node, [CLI_ENTRY, options.command, ...options.rest], { env: devEnvironment(paths), stdio: 'inherit' })
   return result.status ?? 1

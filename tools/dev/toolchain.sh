@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 在锁定的 Node 与 pnpm（desktop.lock.json）下执行一条命令：pnpm build 用。
+# 在 desktop.lock.json 锁定的 Node 与 pnpm 下执行开发或构建命令。
 #
 #   bash tools/dev/toolchain.sh <命令> [参数…]
 #

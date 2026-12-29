@@ -1,6 +1,6 @@
 // 安装布局与数据目录（docs/planning/TOKENWORKS-RUNTIME.md §4）。
 // 一个 Runtime 属于一个系统用户：数据目录与桌面端（tokenworks-desktop-harness）分开。
-import { realpathSync } from 'node:fs'
+import { existsSync, realpathSync } from 'node:fs'
 import { homedir } from 'node:os'
 import path from 'node:path'
 
@@ -67,6 +67,16 @@ export function resolve(env = process.env) {
     apiRunsDir: path.join(stateHome, 'api', 'runs'),
     apiAuditFile: path.join(stateHome, 'api', 'audit.jsonl'),
     apiWorkspacesDir: path.join(dataHome, 'api-workspaces'),
+  }
+}
+
+/** 媒体插件要求同时指定依赖根和浏览器。media 自带 Chromium，不能要求另装 browser。 */
+export function mediaEnvironment(runtimeTree, standaloneBrowser) {
+  const root = path.join(runtimeTree, 'node_modules/@eduwork/dsh-artifact-services')
+  const chrome = path.join(root, 'media/browser/chrome-linux64/chrome')
+  return {
+    DSH_MEDIA_NODE_ENV: root,
+    DSH_MEDIA_BROWSER: standaloneBrowser && !existsSync(chrome) ? standaloneBrowser : chrome,
   }
 }
 

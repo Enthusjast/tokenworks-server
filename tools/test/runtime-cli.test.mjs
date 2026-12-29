@@ -9,13 +9,32 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { DEFAULT_CONFIG, concreteHost, readConfig } from '../../edition/runtime/cli/lib/config.mjs'
 import { parseOptions, seconds } from '../../edition/runtime/cli/lib/options.mjs'
-import { PROFILE_NAME, resolve } from '../../edition/runtime/cli/lib/paths.mjs'
+import { mediaEnvironment, PROFILE_NAME, resolve } from '../../edition/runtime/cli/lib/paths.mjs'
 import { identityFields, pidIdentity } from '../../edition/runtime/cli/lib/pid-identity.mjs'
 import { ensurePrivateDir } from '../../edition/runtime/cli/lib/private-dir.mjs'
 import { findLaunchURL, redact, tokenOf, withoutToken } from '../../edition/runtime/cli/lib/redact.mjs'
 import { clearState, readState, runningState, writeState } from '../../edition/runtime/cli/lib/state.mjs'
 
 const temp = prefix => mkdtempSync(join(tmpdir(), prefix))
+
+test('media 自带的 Chromium 与 Remotion 使用同一根目录；只装 browser 时仍可浏览网页', t => {
+  const tree = temp('tokenworks-media-')
+  t.after(() => rmSync(tree, { recursive: true, force: true }))
+  const root = join(tree, 'node_modules/@eduwork/dsh-artifact-services')
+  const browser = join(tree, 'standalone-chrome')
+  writeFileSync(browser, '')
+  assert.equal(mediaEnvironment(tree, browser).DSH_MEDIA_BROWSER, browser)
+
+  const dir = join(root, 'media/browser/chrome-linux64')
+  mkdirSync(dir, { recursive: true })
+  const chrome = join(dir, 'chrome')
+  writeFileSync(chrome, '')
+  for (const standalone of [browser, undefined]) {
+    const env = mediaEnvironment(tree, standalone)
+    assert.equal(env.DSH_MEDIA_NODE_ENV, root)
+    assert.equal(env.DSH_MEDIA_BROWSER, chrome)
+  }
+})
 
 test('option parsing keeps forwarded arguments intact and rejects unknown flags', () => {
   const parsed = parseOptions(['--port', '3080', '--foreground', '-n', '20', 'tail'], { booleans: ['foreground'], strings: ['port', 'lines'], shorts: { n: 'lines' } })

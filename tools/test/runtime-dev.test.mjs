@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict'
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import test from 'node:test'
 import { bundledPlugins, readDistribution } from '../build/plugin-registry.mjs'
 import { resolveBase } from '../dev/base.mjs'
+import { webOptions } from '../dev/web.mjs'
+import { campusInstallAnchor, publishClient } from '../dev/web-campus.mjs'
 import { classifyChanges, cloneTree, createWatcher, devEnvironment, devPaths, parseArgs, prepareLayout, readyMessage, watchRoots } from '../dev/runtime-dev.mjs'
 import { ownedPaths, restagePlugin, stagingKind } from '../dev/stage-plugins.mjs'
 
@@ -38,6 +41,60 @@ function fakeBase(directory) {
   write(join(directory, 'share/build.json'), '{"version":"0.0.0"}\n')
   return directory
 }
+
+test('源码 Host 从官方清单发现可选插件，并优先解析编译后的校园包，兼容已有开发目录', t => {
+  const project = mkdtempSync(join(tmpdir(), 'tw-web-plugins-'))
+  t.after(() => rmSync(project, { recursive: true, force: true }))
+  const upstream = join(project, 'upstream')
+  const cli = join(upstream, 'apps/cli')
+  const optional = '@deepseek-ai/dsh-experimental-auto-review'
+  const campus = '@ustc/tokenworks-desktop'
+  write(join(cli, 'package.json'), JSON.stringify({ name: '@deepseek-ai/dsh', version: '1.0.0', dependencies: { [optional]: 'workspace:*' } }))
+  const review = join(project, 'node_modules', optional, 'package.json')
+  write(review, JSON.stringify({ name: optional }))
+  write(join(project, 'node_modules', campus, 'package.json'), '{}')
+  write(join(project, 'campus/package.json'), JSON.stringify({ dependencies: { '@deepseek-ai/dsh': '*', [campus]: '*' } }))
+  const bundled = join(project, 'campus/node_modules', campus, 'package.json')
+  write(bundled, JSON.stringify({ name: campus, version: '0.3.4', dsh: { bundle: { patch: './cordis.patch.yml' } } }))
+
+  const anchor = campusInstallAnchor(project, upstream)
+  const fromInstall = createRequire(anchor)
+  const { dependencies } = JSON.parse(readFileSync(anchor, 'utf8'))
+  assert.equal(dependencies[optional], 'workspace:*')
+  assert.equal(dependencies[campus], '0.3.4')
+  assert.equal(fromInstall.resolve(`${optional}/package.json`), review)
+  assert.equal(fromInstall.resolve(`${campus}/package.json`), bundled)
+  assert.equal(campusInstallAnchor(project, upstream), anchor)
+})
+
+test('源码开发的上游路径与 Host 参数分离，构建和 Vitest 保留第一个选项', () => {
+  const web = webOptions('dev', ['--skip-build', '--upstream=/work/dsh', '--no-open', '--port', '3081', '--poll=750'])
+  assert.equal(web.upstream, '/work/dsh')
+  assert.equal(web.pollMs, 750)
+  assert.equal(web.skipBuild, true)
+  assert.deepEqual(web.args, ['--port', '3081'])
+  assert.deepEqual(webOptions('build:web', ['--sourcemap', '--upstream', '/other']).args, ['--sourcemap'])
+  assert.deepEqual(webOptions('vitest', ['run', 'packages/client/store', '-t', 'watch']).args, ['run', 'packages/client/store', '-t', 'watch'])
+  assert.throws(() => webOptions('dev', ['--no-serve', '--port', '3081']), /--no-serve/)
+  assert.throws(() => webOptions('dev', ['--poll=0']), /--poll/)
+  assert.throws(() => webOptions('start', ['--host=0.0.0.0']), /回环/)
+  assert.throws(() => webOptions('dev', ['--upstream', '--skip-build']), /目录/)
+})
+
+test('客户端编译失败不发布半成品，修好后可继续热替换', async t => {
+  const lib = mkdtempSync(join(tmpdir(), 'tw-web-bundle-'))
+  t.after(() => rmSync(lib, { recursive: true, force: true }))
+  const bundle = join(lib, 'client.js')
+  writeFileSync(bundle, 'before')
+  await assert.rejects(publishClient(lib, stage => {
+    writeFileSync(join(stage, 'client.js'), 'partial')
+    throw Error('build failed')
+  }), /build failed/)
+  assert.equal(readFileSync(bundle, 'utf8'), 'before')
+  await publishClient(lib, stage => writeFileSync(join(stage, 'client.js'), 'after'))
+  assert.equal(readFileSync(bundle, 'utf8'), 'after')
+  assert.deepEqual(readdirSync(lib), ['client.js'])
+})
 
 test('parseArgs：默认起开发服务器，命令与开关各归各位', () => {
   assert.deepEqual(parseArgs([]), {

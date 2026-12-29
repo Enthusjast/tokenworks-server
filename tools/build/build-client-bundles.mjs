@@ -32,7 +32,7 @@ for (const name of ['esbuild', 'zod', '@deepseek-ai/dsh-typert-protocol']) {
   }
 }
 
-async function bundle(plugin) {
+export async function bundle(plugin) {
   const directory = join(root, 'edition/plugins', plugin)
   const { name } = JSON.parse(readFileSync(join(directory, 'package.json'), 'utf8'))
   const result = await esbuild.build({

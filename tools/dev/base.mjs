@@ -1,5 +1,5 @@
 // 基准版本目录的解析：开发服务器（tools/dev/runtime-dev.mjs）与插件核对（tools/dev/stage-plugins.mjs --check）共用。
-// 基准树是一次完整构建（pnpm build）产出的版本目录，只读。
+// 基准树是 tools/Build-Runtime.sh 产出的版本目录，只读。
 import { existsSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -17,5 +17,5 @@ export function resolveBase({ repo = repoRoot, base, env = process.env } = {}) {
       if (typeof runtime === 'string' && runtime.length > 0) return resolve(runtime, '..', '..')
     } catch { /* 记录坏了就按没有处理。 */ }
   }
-  throw Error('找不到基准版本目录：先运行 pnpm build，或用 --base <版本目录> / TOKENWORKS_DEV_BASE 指定')
+  throw Error('找不到基准版本目录：先用 tools/Build-Runtime.sh 构建，或用 --base <版本目录> / TOKENWORKS_DEV_BASE 指定')
 }

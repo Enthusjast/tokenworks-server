@@ -8594,7 +8594,7 @@
     {
       "path": "package.json",
       "source": "词元工坊本仓新增文件",
-      "description": "根目录的 pnpm 脚本入口：dev（开发服务器与热更新）、start、build、package、probe:*、test、check、clean、release:*，命令本体在 tools/ 下。"
+      "description": "根目录的 pnpm 脚本只提供 Web 源码开发、DSH CLI、开发构建和上游检查入口。"
     },
     {
       "path": "tools/Build-Runtime.sh",
@@ -8689,7 +8689,22 @@
     {
       "path": "tools/dev/toolchain.sh",
       "source": "词元工坊本仓新增文件",
-      "description": "在 desktop.lock.json 锁定的 Node 与 pnpm 下执行一条命令（pnpm build 用）。"
+      "description": "在 desktop.lock.json 锁定的 Node 与 pnpm 下执行开发或构建命令。"
+    },
+    {
+      "path": "tools/dev/web-campus.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "在独立开发目录生成校园包，监听并原子更新校园客户端产物。"
+    },
+    {
+      "path": "tools/dev/web-host.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "从锁定的 DSH 源码启动带校园插件和 Runtime 登录覆盖层的 Web Host。"
+    },
+    {
+      "path": "tools/dev/web.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "准备并调度源码 Web 开发环境，复用 DSH 的构建、监听、测试和检查命令。"
     },
     {
       "path": "tools/probes/probe-runtime-cli.mjs",
