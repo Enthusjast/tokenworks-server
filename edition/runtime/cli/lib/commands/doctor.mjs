@@ -16,7 +16,7 @@ import { findOrphans, orphanPorts } from '../process-tree.mjs'
 import { portFree } from '../process.mjs'
 import { tokenOf } from '../redact.mjs'
 import { accountStatus } from '../session.mjs'
-import { componentState } from './component.mjs'
+import { componentState, readComponents } from './component.mjs'
 import { runProxyChecks } from './proxy.mjs'
 import { readState, runningState } from '../state.mjs'
 import { SWITCHED_PHASES, readUpdateJournal } from '../update-journal.mjs'
@@ -103,14 +103,18 @@ export async function doctor(args) {
 
   const info = await versions(layout)
   check('install', 'version-info', '版本信息', info.version !== 'unknown', `Runtime ${info.version}，DSH ${info.dshVersion}，Node ${info.node}`)
-  // 按需组件（§12.3）：默认安装的组件缺了要提示；装了一半的要报。
+  // 只有清单明确拆出的组件才允许缺省；未拆包的旧版本仍须提供原来的运行文件。
+  const absent = new Set()
   if (layout.versionRoot !== null) {
-    const components = await readJson(path.join(layout.versionRoot, 'share', 'components.json'))
-    for (const entry of Array.isArray(components?.components) ? components.components : []) {
+    const components = await readComponents(layout.versionRoot)
+    for (const entry of components?.components ?? []) {
       const state = await componentState(layout.versionRoot, entry)
       if (state.files === state.expected) check('install', `component-${entry.id}`, `组件 ${entry.title}`, true, `${entry.id} 已安装`)
       else if (state.files > 0) check('install', `component-${entry.id}`, `组件 ${entry.title}`, false, `${entry.id} 只装了 ${state.files}/${state.expected} 个文件；tokenworks component install ${entry.id} 重装`)
-      else check('install', `component-${entry.id}`, `组件 ${entry.title}`, true, `${entry.id} 没有安装${entry.default ? '（默认安装的组件，装脚本会补装）' : ''}；tokenworks component install ${entry.id}`, 'warn')
+      else {
+        absent.add(entry.id)
+        check('install', `component-${entry.id}`, `组件 ${entry.title}`, true, `${entry.id} 没有安装；tokenworks component install ${entry.id}`, 'warn')
+      }
     }
   }
   if (info.nodeExpected !== undefined && info.node !== 'unknown') {
@@ -198,10 +202,12 @@ export async function doctor(args) {
     }
   }
 
-  const python = path.join(layout.primaryRuntime ?? '', 'dependencies', 'python', 'bin', 'python3')
-  const officeNode = path.join(layout.primaryRuntime ?? '', 'dependencies', 'node', 'bin', 'node')
-  check('runtime', 'office-python', 'Office Python', await exists(python), python)
-  check('runtime', 'office-node', 'Office Node', await exists(officeNode), officeNode)
+  if (!absent.has('office') && layout.primaryRuntime !== null) {
+    const python = path.join(layout.primaryRuntime, 'dependencies', 'python', 'bin', 'python3')
+    const officeNode = path.join(layout.primaryRuntime, 'dependencies', 'node', 'bin', 'node')
+    check('runtime', 'office-python', 'Office Python', await exists(python), python)
+    check('runtime', 'office-node', 'Office Node', await exists(officeNode), officeNode)
+  }
 
   if (layout.mediaBrowser !== null && await exists(layout.mediaBrowser)) {
     const ldd = spawnSync('ldd', [layout.mediaBrowser], { encoding: 'utf8' })
@@ -210,11 +216,14 @@ export async function doctor(args) {
       check('runtime', 'media-browser', '媒体浏览器', missing.length === 0, missing.length === 0 ? layout.mediaBrowser
         : `缺系统库：${missing.map(name => `${name}${PACKAGE_HINTS[name] ? `（Debian/Ubuntu：${PACKAGE_HINTS[name]}）` : ''}`).join('、')}`)
     } else check('runtime', 'media-browser', '媒体浏览器', true, `${layout.mediaBrowser}（没有 ldd，跳过系统库检查）`, 'warn')
-  } else check('runtime', 'media-browser', '媒体浏览器', false, `${layout.mediaBrowser} 不存在；浏览器搜索与网页抓取不可用`)
+  } else if (!absent.has('browser') && layout.mediaBrowser !== null) {
+    check('runtime', 'media-browser', '媒体浏览器', false, `${layout.mediaBrowser} 不存在；浏览器搜索与网页抓取不可用`)
+  }
 
   const fonts = spawnSync('fc-list', [':lang=zh'], { encoding: 'utf8' })
   if (fonts.error !== undefined) check('runtime', 'fonts', '中文字体', true, '没有 fc-list，无法检查；Office 预览可能缺字', 'warn')
-  else check('runtime', 'fonts', '中文字体', fonts.stdout.trim().length > 0, fonts.stdout.trim().length > 0 ? '已安装' : '没有中文字体；Office 预览与媒体渲染可能缺字', 'warn')
+  else if (fonts.stdout.trim().length > 0) check('runtime', 'fonts', '中文字体', true, '已安装')
+  else check('runtime', 'fonts', '中文字体', true, '没有中文字体；Office 预览与媒体渲染可能缺字', 'warn')
 
   // 升级事务：journal 停在中途或回退失败时，这里说明怎么恢复。
   const journal = await readUpdateJournal(layout)

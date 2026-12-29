@@ -102,6 +102,10 @@ try {
   assert.equal(parsed.baseURL, state.baseURL)
   assert.equal(status.stdout.includes(token), false, 'status must not print the token')
 
+  // 0.3.3 更新器在 restart 和 status 后还要求新版 doctor 退出 0。必须对只装核心包的运行实例验收。
+  const runningDoctor = await cli(['doctor'])
+  assert.equal(runningDoctor.code, 0, `running doctor failed:\n${runningDoctor.stdout}\n${runningDoctor.stderr}`)
+
   const plain = await cli(['url'])
   assert.equal(plain.stdout.trim(), state.baseURL)
   assert.equal(plain.stdout.includes(token), false, 'url must not print the token by default')

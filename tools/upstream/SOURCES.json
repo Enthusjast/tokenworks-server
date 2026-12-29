@@ -6817,6 +6817,11 @@
       "description": "自研代码许可与独立授权内容范围。"
     },
     {
+      "path": "docs/releases/unreleased/runtime-optional-component-checks.fix.md",
+      "source": "词元工坊本仓新增文件",
+      "description": "发布说明：修复旧版升级时因未安装按需组件而误回退。"
+    },
+    {
       "path": "edition/plugins/dsh-activity-insights/src/client/model.js",
       "source": "TokenWorks 官方桌面迁移中的本仓新增文件",
       "description": "接入官方会话投影及 RPC；本地统计缓存只保留汇总字段，学校身份不落入缓存。"

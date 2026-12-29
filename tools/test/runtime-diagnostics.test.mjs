@@ -16,7 +16,7 @@ import { parseMachineOptions } from '../../edition/runtime/cli/lib/options.mjs'
 import { setOutput } from '../../edition/runtime/cli/lib/output.mjs'
 import { tarGzip } from '../../edition/runtime/cli/lib/commands/support.mjs'
 import { confirm, setInputPolicy } from '../../edition/runtime/cli/lib/prompt.mjs'
-import { cli, freePort, installation, waitGone } from './fixtures/runtime-installation.mjs'
+import { cli, freePort, installation, waitGone, write } from './fixtures/runtime-installation.mjs'
 
 const temp = prefix => mkdtempSync(join(tmpdir(), prefix))
 const PROMPT = fileURLToPath(new URL('../../edition/runtime/cli/lib/prompt.mjs', import.meta.url))
@@ -167,6 +167,52 @@ test('doctor --json groups every check under install, runtime, network, identity
     assert.equal(cli(fixture, ['doctor']).status, 1)
     assert.equal(cli(fixture, ['stop']).status, 0)
   } finally { fixture.cleanup() }
+})
+
+test('旧更新器的 restart → status → doctor 接受纯核心包，但拒绝残缺组件和缺失的核心文件', async t => {
+  const fixture = installation()
+  t.after(() => fixture.cleanup())
+  const office = 'runtime/primary-runtime/dependencies'
+  const python = `${office}/python/bin/python3`
+  const node = `${office}/node/bin/node`
+  const chrome = 'media-browser/chrome-linux64/chrome'
+  const component = (id, paths) => ({
+    id, title: id, default: false, archive: `${id}.tar.zst`, bytes: 1, sha256: 'a'.repeat(64),
+    files: paths.map(path => ({ path, bytes: 1, sha256: 'b'.repeat(64) })),
+  })
+  write(join(fixture.version, 'share/components.json'), JSON.stringify({ schemaVersion: 1, components: [
+    component('office', [python, node]), component('browser', [chrome, 'media-browser/ABOUT']), component('media', ['media/ffmpeg']),
+  ] }))
+  const bin = join(fixture.root, 'bin')
+  write(join(bin, 'fc-list'), '#!/bin/sh\nexit 0\n', 0o755)
+  const env = { PATH: `${bin}:${process.env.PATH}` }
+  const port = await freePort()
+  for (const args of [['restart', '--port', String(port)], ['status'], ['doctor']]) {
+    const result = cli(fixture, args, { env })
+    assert.equal(result.status, 0, result.stdout + result.stderr)
+  }
+  const report = () => JSON.parse(cli(fixture, ['doctor', '--json'], { env }).stdout)
+  const core = report()
+  assert.equal(core.healthy, true)
+  assert.equal(core.summary.failed, 0)
+  for (const id of ['component-office', 'component-browser', 'component-media', 'fonts']) {
+    assert.equal(core.checks.find(item => item.id === id)?.level, 'warn', id)
+  }
+  write(join(fixture.version, python), 'x')
+  write(join(fixture.version, 'media-browser/ABOUT'), 'x')
+  const partial = report()
+  assert.equal(partial.healthy, false)
+  for (const id of ['component-office', 'component-browser', 'office-node', 'media-browser']) {
+    assert.equal(partial.checks.find(item => item.id === id)?.level, 'fail', id)
+  }
+  write(join(fixture.version, node), 'x')
+  rmSync(join(fixture.version, 'media-browser'), { recursive: true })
+  const installed = report()
+  assert.equal(installed.healthy, true)
+  assert.equal(installed.checks.find(item => item.id === 'office-node').level, 'ok')
+  rmSync(fixture.layout.runtimePatch)
+  assert.equal(report().checks.find(item => item.id === 'runtime-patch').level, 'fail')
+  assert.equal(cli(fixture, ['stop']).status, 0)
 })
 
 test('token rotate restarts the Host, so the old launch URL stops working', async () => {
