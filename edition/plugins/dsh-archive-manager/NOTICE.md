@@ -1,11 +1,11 @@
 # dsh-archive-manager notice
 
 The desktop release ships the community plugin `@michengai/dsh-archive-manager`
-version `1.8.0` unmodified. It is distributed under the Apache License 2.0.
+version `1.10.3` unmodified. It is distributed under the Apache License 2.0.
 
 - Source: <https://github.com/MichengAI/dsh-archive-manager>
-- Locked tag: `v1.8.0`, commit `31a76a23f8674eba1620522f31307804ca6fbb8c`
-- Package: <https://www.npmjs.com/package/@michengai/dsh-archive-manager/v/1.8.0>
+- Locked tag: `v1.10.3`, commit `b0ba1aecca67a1c0e1177eadd17c83e81fb1a462`
+- Package: <https://www.npmjs.com/package/@michengai/dsh-archive-manager/v/1.10.3>
 - Copyright 2026 MichengAI
 
 The plugin archives, restores, favourites and permanently deletes sessions,
@@ -321,3 +321,82 @@ Runtime patches for 1.8.0:
 - Check in the test package: delete a few dozen idle archived sessions at once
   (some with subagents): no warnings in the host log, the sidebar stays usable,
   a new session still appears; delete one live session; move a session.
+
+## Re-review (2026-12-23, 1.8.2 -> 1.10.3)
+
+1.10.3 replaces 1.8.2 as part of the 1223 supply-chain update. Covers 1.9.0,
+1.9.1, 1.10.0, 1.10.1, 1.10.2 and 1.10.3, diffed file by file against the
+vendored 1.8.2. Three checks:
+
+**1. Code security**
+
+- No updater: nothing contacts the npm registry, starts pnpm or runs
+  `plugin add`. `registry.npmjs.org` appears only in the README files. The
+  `updater: false` row config in `edition/distribution.json` still has nothing
+  to switch off and stays as a guard.
+- No runtime dependency, no install script (`build`, `test`, `verify` and the
+  release scripts run on the author's side). Engines `>=0.2.2-rc.1 <0.4.0-0`
+  and Node `^22.19.0 || >=24.0.0`, both satisfied by the 0.3.0-rc.4 base
+  (Node 24.24.0). Peers widened to cordis `>=4.0.1 <5.0.0` and the DSH
+  `>=0.2.2-rc.1 <0.4.0-0` family; all supplied by the Runtime.
+- `lib/plugin-settings.js` no longer touches the filesystem or `process.env`:
+  the standalone `$DSH_HOME/archive-manager/settings.json` and its atomic
+  replace/backup code are gone, and settings now go through the DSH native
+  settings form (`ui-workspace-archive-manager` namespace). File writes in that
+  module drop from 10 to 0.
+- `lib/index.js` drops the two settings HTTP routes
+  (`sidebar-entry`, `sidebar-favorite-star`); only `open-in-explorer` remains,
+  still behind `isTrustedLocalRequest` and `readJsonBody`, which
+  `archive-local-security-v1` keeps hardening.
+- `lib/workspace.js` adds workspace archiving on the DSH storage domain
+  (`archive_manager_workspaces`); the new
+  `lib/workspace-archive-contract.js` validates input (workspace id <= 1024
+  chars, at most 1e5 entries, non-negative finite timestamps, duplicates
+  dropped). No new child process, network call, `eval` or credential access;
+  the only external URLs remain the two settings-page project buttons that
+  `archive-settings-links-hidden-v1` hides.
+- 1.10.2 (#149) consolidates DOM observers in the client bundle; 1.10.3 (#150)
+  stops subagent and side sessions of an active parent workspace from being
+  listed as deleted-workspace residue or removed by default cleanup after a
+  folder move, while independent forked, rewound and orphaned subagent
+  conversations are still detected.
+
+**2. UI/UX**: the settings page still uses the official primitives (the
+project buttons are `Button` with `variant="outline"`). `archive-settings-header-v2`
+keeps flattening the header card and hiding the big title;
+`archive-settings-links-hidden-v1` still hides the two project buttons, with
+its anchor rebound because 1.10.3 rebuilt the bundle (JSX runtime binding is
+now `t`, was `s`). Not screenshotted.
+
+**3. Campus simplification**: no new configuration item. Note for users:
+1.10.0 does not import the old `archive-manager/settings.json`, so the entry
+location and sidebar star preferences fall back to their defaults
+(`settings` / `all`) after this upgrade.
+
+Provenance and integrity: npm publish and SLSA provenance attestations for
+`@michengai/dsh-archive-manager@1.10.3` both carry the tarball's sha512, and
+the downloaded tarball matches (`sha512-HVsp2Yp9/fapGgKFfQUD6QttCGNc3vQNnswUBBG4MoPJEfSDj197bGXsLoQsfdLz5NN1WHSFnrFqQNuSYIfJOA==`,
+npm shasum `a8b5d104…`, tarball SHA-256 `54dfb2bc…4996a`). The SLSA predicate
+points at `https://github.com/MichengAI/dsh-archive-manager` commit
+`b0ba1aecca67a1c0e1177eadd17c83e81fb1a462`, which is also tag `v1.10.3`.
+
+Runtime patches for 1.10.3 (redone with `vendored-patches.mjs workdir` /
+`export`, all six applied without conflict and re-pinned to the new file
+hashes; `node tools/build/check-runtime-patch-inputs.mjs` passes):
+
+- `archive-settings-links-hidden-v1`: anchor rebound to the new bundle.
+- `archive-settings-header-v2`: same three replacements, new hashes.
+- `archive-local-security-v1`: still needed; upstream has not fixed the
+  loopback prefix check or the unbounded body reader.
+- `archive-official-lifecycle-v3`: applied on the new `lib/session-move.js`
+  (byte-identical to 1.8.2) and `lib/workspace.js`; the deletion teardown
+  through `agentLoop.disposeAgent` and the fail-closed subagent cascade are
+  kept.
+- `archive-lifecycle-cleanup-v1` and `archive-organizer-favorites-cache-v1`:
+  target files unchanged upstream, hashes unchanged.
+
+Not run here: `tools/probes/probe-archive-runtime.mjs` and real-app acceptance
+need a campus build with the official Runtime. Check in the test package:
+archive, restore, favourite, delete (including sessions with subagents), move
+an opened idle session, workspace archiving and restoring, and that the
+settings page shows no card frame and no project or feedback buttons.

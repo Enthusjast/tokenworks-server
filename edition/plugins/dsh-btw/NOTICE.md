@@ -339,3 +339,27 @@ files changed, none added or removed.
   subject sha512 matches the npm integrity and the downloaded tarball.
 - Taken under the 2026-12-13 rule: stable upstream releases are adopted once
   the audit passes, without the former two-week wait.
+
+## Re-review (2026-12-26, 1.4.7 -> 1.6.1, DSH 0.3.0-rc.5)
+
+Taken on the maintainer's decision, the day it was published.
+
+- New: up to 20 earlier side exchanges per session are added to the prompt and
+  restored in the page (memory only, bounded, with expiry), and a side question
+  asked during a running turn starts from a full fork of that turn.
+- 1.5 replaced the direct reply with a preview the user confirms. The school
+  build keeps replies locked: `btw-tools-locked-v1` still drops the reply from
+  the guard and the prompt, and now also stops `installFeedbackBridge`, so both
+  child paths take upstream's own deny branch. The confirmation card is never
+  shown. The maintainer
+  decided on 2026-12-26 to keep it locked in 0.3.4.
+- Three fetch routes (job, history, pending reply), all same-origin and
+  registered through `connection.fetch.register`. No other network access,
+  child process, environment read or file write.
+- `btw-lifecycle-hygiene-v1` no longer touches `lib/index.js`: upstream now
+  drops late results and clears state on dispose. The client part stays.
+- 1.6.1 stops queued main-session input from leaking into a side question.
+- Provenance: attestations match the tarball; commit `07203831`, tag `v1.6.1`.
+- Checked: patch, guard and job unit tests. Not run: the host probe, the real
+  app. Check there: a follow-up question, reload, clearing memory, a question
+  during a running tool call, and that "send this back" sends nothing.

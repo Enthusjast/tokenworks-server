@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { OutboundGuard, applyOutboundGuard, bringsExternalContent, decideFetchPermission, outboundGuardFor, outboundTarget, readsExternalContent, sessionBroughtExternalContent, OUTBOUND_REASON } from '../lib/outbound-guard.js'
 import { decideBrowserPermission } from '../lib/permission.js'
+import { guardFor } from '../lib/private-guard.js'
 
 test('nothing is asked before the session has read external content', () => {
   const guard = new OutboundGuard()
@@ -195,4 +196,66 @@ test('the call being judged and calls without a result do not count as read cont
   assert.equal((await pre(done, 'https://x.example/?q=1', 'w1')).kind, 'ask')
   assert.equal(sessionBroughtExternalContent(done.session, 'w1'), true)
   assert.equal(sessionBroughtExternalContent(first.session, 'c1'), false)
+})
+
+test('auto review delegates ordinary actions without granting hosts or private origins', async () => {
+  let name = 'auto'
+  const p = pipeline(() => name)
+  p.ctx.permissionPresets.resolve = preset => ({ sandbox: preset === 'auto' ? 'danger-full-access' : 'workspace-write', approval: 'ask' })
+  p.result('mail_read', { isError: false, value: { body: 'fixture' } })
+  const url = 'https://8.8.8.8/another'
+  for (const [tool, args] of [
+    ['web_fetch', { url }], ['literature_fulltext', { query: url }],
+    ['browser', { action: 'navigate', url }], ['browser', { action: 'click' }],
+    ['browser', { action: 'type' }], ['browser', { action: 'screenshot' }],
+    ['browser', { action: 'visible' }], ['browser', { action: 'close_tab' }],
+  ]) {
+    const exec = { agent: p.agent, name: tool, arguments: args }
+    const decide = tool === 'browser' ? decideBrowserPermission : decideFetchPermission
+    for (const kind of ['allow', 'deny', 'cancel', 'ask']) {
+      const downstream = { kind }
+      assert.equal(await decide(p.ctx, exec, () => downstream), downstream)
+    }
+    p.run(tool, args)
+  }
+  const guard = guardFor(p.agent)
+  assert.equal(guard.isUnrestricted(), false)
+  const local = 'http://127.0.0.1:5099/'
+  assert.equal(await guard.blocks(local), true)
+  assert.equal((await p.pre('browser', { action: 'navigate', url: local })).kind, 'ask')
+  assert.equal(guard.isApproved(local), false)
+  name = 'workspace-write'
+  assert.equal((await p.pre('web_fetch', { url })).kind, 'ask')
+  assert.equal((await p.pre('browser', { action: 'click' })).kind, 'ask')
+})
+
+test('full access requires both effective knobs, review requires an active Auto preset', async () => {
+  let name = 'alias'
+  const p = pipeline(() => name)
+  p.result('mail_read', { isError: false, value: {} })
+  const check = async (resolve, expected) => {
+    p.ctx.permissionPresets.resolve = resolve
+    assert.equal((await p.pre('web_fetch', { url: 'https://8.8.8.8/new' })).kind, expected)
+    assert.equal((await p.pre('browser', { action: 'click' })).kind, expected)
+  }
+  await check(() => ({ sandbox: 'danger-full-access', approval: 'never' }), 'allow')
+  await check(() => ({ sandbox: 'danger-full-access', approval: 'ask' }), 'ask')
+  await check(() => ({ sandbox: 'workspace-write', approval: 'never' }), 'ask')
+  name = 'danger-full-access'
+  await check(() => ({ sandbox: 'workspace-write', approval: 'ask' }), 'ask')
+  name = 'auto'
+  await check(() => { throw Error('Auto unavailable') }, 'ask')
+  await check(undefined, 'ask')
+  name = 'custom'
+  await check(() => { throw Error('unknown preset') }, 'ask')
+})
+
+test('entering auto review while a navigation is resolving does not approve an unreviewed call', async () => {
+  let active = false
+  const p = pipeline(() => active ? 'auto' : 'workspace-write')
+  p.ctx.permissionPresets.resolve = preset => ({ sandbox: preset === 'auto' ? 'danger-full-access' : 'workspace-write', approval: 'ask' })
+  p.result('mail_read', { isError: false, value: {} })
+  const decision = p.pre('browser', { action: 'navigate', url: 'https://8.8.8.8/new' })
+  active = true
+  assert.equal((await decision).kind, 'ask')
 })

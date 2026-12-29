@@ -1,7 +1,7 @@
 # dsh-rewind notice
 
 The desktop release ships the community plugin `dsh-rewind-plugin` version
-`0.28.0` with the school build-time adaptations below. It is distributed under the MIT License.
+`0.28.0` with the school build-time adaptations below, including a backported security fix (2026-12-26). It is distributed under the MIT License.
 
 Official desktop adaptation (reworked 2026-11-12 for 0.22.1, ported 2026-11-20 to 0.23.0 and 2026-12-12 to 0.28.0 as `rewind-official-runtime-v4`): the published files remain the locked inputs. The build copies each current file into the session's `pre-restore/<time>/` directory before a restore replaces or deletes it (a failed copy refuses that file; the ten newest sets are kept), and writes the conversation marker only after every file is back, so a file failure leaves the selected message available for retry. It also keeps the 2026-11-26 restore and prune hardening (exact parent check, byte comparison instead of the mtime shortcut, pruning that protects every live session under the session lock). The cleanup-off fix is retired: 0.28.0 no longer has the server writer that dropped it, and a build guard fails if it returns. The earlier attachment, path-separator, journal and RPC-registration adaptations are retired because 0.22.1 no longer has that code. This copy is private and bundled with TokenWorks; it is not a separate npm release.
 
@@ -199,3 +199,25 @@ against the rc.1 source (`bb6cdc38`):
   test package: the button now in the official action row, `/rewind` picker
   and dialog with files, pending-message retract, image refill, the settings
   card, a 0.23.0 snapshot restored after the upgrade.
+
+## Security re-review (2026-12-26, DSH 0.3.0-rc.5)
+
+GHSA-25cq-78h3-3hjh (medium, published 2026-12-24) affects every version up to
+0.29.0, including the bundled 0.28.0. The plugin copied a file into the
+checkpoint store before the host sandbox had decided on the write, so a denied
+write outside the workspace still left a copy, and a later rewind could rewrite
+or delete that file.
+
+- Fixed here by `rewind-authorized-capture-v1`, a backport of upstream commit
+  `26683879`: the pre-touch state stays in memory and is stored only for paths
+  the same call reports through `fs/observed`. In rc.5 the official `write`,
+  `edit` and `apply_patch` tools emit that event only after a successful
+  mutation (`packages/fs/tool-fs/src/mutation-result.ts`, `patch/execute.ts`).
+- 0.29.1 was not taken. Since 0.29.0 the store is a prebuilt native binary for
+  five platforms, whose source is not in the npm package. It needs its own
+  review, signing and packaging work.
+- Known limit: checkpoints written by earlier versions are not cleaned. A path
+  recorded there by a denied write stays restorable until that session's
+  snapshots are pruned (30 days of inactivity by default).
+- Checked: the regression test fails without the patch and passes with it;
+  restore tests on the rc.5 packages. Not run: the host probe and the real app.

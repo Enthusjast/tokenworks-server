@@ -743,16 +743,55 @@ export class DshOps {
         }
     }
     /**
-     * Whether the Host owns per-Session model selection — the `sessionController`
-     * Remote the GUI model picker rides on. DSH 0.2.2 fixes each step's
-     * provider/model/reasoning effort BEFORE the `agent/request` waterfall and
-     * throws when a listener returns a different one, so the legacy in-memory
-     * override must be neither written nor applied on such a host: the durable
-     * `model/selection` is the only route source.
+     * Whether the deployment composes the `sessionController` Remote that owns
+     * per-Session model selection (the GUI model picker's `selectModel`).
+     *
+     * This says the durable selection can be written through the controller. It
+     * does NOT say the loop fixes the step selection before `agent/request`:
+     * DSH 0.3 still fixes it on deployments that compose no controller. Use
+     * {@link agentOwnsModelSelection} for the request-time gate.
      */
     hostOwnsModelSelection() {
         const controller = this.get("sessionController");
         return typeof controller?.selectModel === "function";
+    }
+    /**
+     * Whether this Agent records and fixes its own step model selection
+     * (DSH 0.2.2+): `agent.model.select` appends the durable `model/selection`
+     * the loop reads at step preparation. Once that is present the loop
+     * captures provider/model/reasoningEffort BEFORE the `agent/request`
+     * waterfall and throws when a listener returns anything else — even on a
+     * deployment that composes no `sessionController` (where
+     * {@link hostOwnsModelSelection} is false). This, not the controller, is
+     * the reliable gate for request-time rewrites.
+     */
+    agentOwnsModelSelection(agent) {
+        return (typeof agent?.model?.select === "function");
+    }
+    /**
+     * Record a Session's model selection through the Agent's own accessor
+     * (`agent.model.select`) — the same durable `model/selection` event the
+     * sessionController Remote would otherwise append. Used when the deployment
+     * composes no sessionController but the loop still fixes the step from
+     * that record (DSH 0.2.2+).
+     */
+    selectAgentModel(agent, selection) {
+        const model = agent?.model;
+        if (typeof model?.select !== "function")
+            return { kind: "unsupported" };
+        try {
+            model.select({
+                provider: selection.provider,
+                model: selection.model,
+                ...(selection.reasoningEffort !== undefined
+                    ? { reasoningEffort: selection.reasoningEffort }
+                    : {}),
+            });
+            return { kind: "recorded" };
+        }
+        catch (err) {
+            return { kind: "error", message: err instanceof Error ? err.message : String(err) };
+        }
     }
     /**
      * Route one model/effort switch through the Host session controller — the
@@ -959,6 +998,127 @@ export class DshOps {
     /** The deployment default permission preset for new sessions (settings-first). */
     permissionDefault() {
         return this.permissionPresets()?.defaultPreset;
+    }
+    // ─── Agent Teams（智能体团队协作） ───
+    /**
+     * The `ctx.agentTeams` domain service (`@deepseek-ai/dsh-agent-team`), or
+     * `undefined` when this profile does not compose it (or mounts a build
+     * without `isEnabled` / `setEnabled`).
+     */
+    agentTeams() {
+        const service = this.get("agentTeams");
+        if (!service || typeof service.isEnabled !== "function" || typeof service.setEnabled !== "function") {
+            return undefined;
+        }
+        return service;
+    }
+    /**
+     * Resolve the live root Agent of the caller's subagent tree. Team mode is
+     * shared by the whole tree and `setEnabled` throws `TEAM_LEAD_REQUIRED`
+     * unless given that exact root object.
+     */
+    teamRootAgent(agent) {
+        const subagents = this.get("subagents");
+        if (subagents && typeof subagents.rootOf === "function") {
+            try {
+                const root = subagents.rootOf(agent);
+                if (root)
+                    return root;
+            }
+            catch {
+                // Fall back to the bound agent; setEnabled surfaces lead-required.
+            }
+        }
+        return agent;
+    }
+    /** Read the current Team switch and (best-effort) shared-task counts. */
+    teamState(agent) {
+        const root = this.teamRootAgent(agent);
+        let taskTotal;
+        let taskOpen;
+        let failure;
+        let viewEnabled;
+        try {
+            const projections = this.sessionProjections();
+            const session = root.session;
+            if (projections && session) {
+                const snap = projections.getProjections?.(session, ["agentTeam"])
+                    ?? projections.snapshot(session, ["agentTeam"]);
+                const view = snap?.values?.["agentTeam"];
+                if (view && typeof view === "object") {
+                    const v = view;
+                    if (typeof v.enabled === "boolean")
+                        viewEnabled = v.enabled;
+                    if (Array.isArray(v.tasks)) {
+                        taskTotal = v.tasks.length;
+                        taskOpen = v.tasks.filter((t) => !t || typeof t !== "object" || t.status !== "completed").length;
+                    }
+                    if (typeof v.failure === "string" && v.failure.trim())
+                        failure = v.failure;
+                }
+            }
+        }
+        catch {
+            // Task counts are decorative; `isEnabled` below is authoritative.
+        }
+        let enabled = viewEnabled ?? false;
+        const service = this.agentTeams();
+        if (service) {
+            try {
+                enabled = service.isEnabled(root) === true;
+            }
+            catch {
+                // Keep the projection view (or false) when live read fails.
+            }
+        }
+        return {
+            enabled,
+            ...(typeof root.id === "string" ? { rootSessionId: root.id } : {}),
+            ...(taskTotal !== undefined ? { taskTotal } : {}),
+            ...(taskOpen !== undefined ? { taskOpen } : {}),
+            ...(failure !== undefined ? { failure } : {}),
+        };
+    }
+    /**
+     * Switch Team mode on the root Session through `ctx.agentTeams.setEnabled`
+     * — the exact call the GUI model-menu switch makes. The host appends the
+     * durable `team/mode` event and flushes it, so the choice survives resume
+     * and shows up in the GUI immediately. Existing children and tasks are
+     * deliberately left untouched (host semantics).
+     */
+    async setTeamMode(agent, enabled) {
+        const service = this.agentTeams();
+        if (!service)
+            return { kind: "unsupported" };
+        const root = this.teamRootAgent(agent);
+        let before;
+        try {
+            before = service.isEnabled(root);
+        }
+        catch {
+            before = undefined;
+        }
+        try {
+            await service.setEnabled(root, enabled);
+            let after = enabled;
+            try {
+                after = service.isEnabled(root) === true;
+            }
+            catch {
+                // `setEnabled` resolved (flushed); trust the requested target.
+            }
+            return {
+                kind: "ok",
+                changed: before === undefined ? true : before !== after,
+                state: this.teamState(root),
+            };
+        }
+        catch (err) {
+            if (err?.code === "TEAM_LEAD_REQUIRED") {
+                return { kind: "lead-required" };
+            }
+            return { kind: "error", message: err instanceof Error ? err.message : String(err) };
+        }
     }
     // ─── Commands ───
     /**

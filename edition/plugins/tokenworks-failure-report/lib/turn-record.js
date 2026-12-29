@@ -122,6 +122,18 @@ const MODEL = /^[A-Za-z0-9_.:/@+-]{1,128}$/
 const encoder = new TextEncoder()
 const size = value => encoder.encode(JSON.stringify(value)).length
 
+// 只裁剪已投影的普通 JSON 数组。保留第一项和末尾，每少一项也少一个逗号。
+// 先按 UTF-8 字节计数，最后一次移除，避免每删一项都重新编码整份记录。
+function trimMiddle(items, bytes, limit, keepTail) {
+  let next = 1
+  while (bytes > limit && next < items.length - keepTail) {
+    bytes -= size(items[next]) + 1
+    next++
+  }
+  if (next > 1) items.splice(1, next - 1)
+  return bytes
+}
+
 /**
  * @param {{ events: object[], sessionId: string, turn: number, version: string, os: string, arch: string }} input
  * @returns {{ body: object, bytes: number, eventCount: number } | null} 这一轮不是可提交的失败时为 null。
@@ -144,13 +156,14 @@ export function buildFailureRecord({ events, sessionId, turn, version, os, arch,
     const state = { cut: false }
     const projected = slice.map(event => project(event, limit, state))
     body = { ...envelope, truncated: state.cut, events: projected }
-    if (size(body) <= MAX_BYTES) return { body, bytes: size(body), eventCount: slice.length }
+    const bytes = size(body)
+    if (bytes <= MAX_BYTES) return { body, bytes, eventCount: slice.length }
   }
   // 文本已缩到最短仍超：只留开头和结尾。
-  const kept = slice.length > KEEP_HEAD + KEEP_TAIL ? [...slice.slice(0, KEEP_HEAD), ...slice.slice(-KEEP_TAIL)] : slice
-  body = { ...envelope, truncated: true, events: kept.map(event => project(event, TEXT_LIMITS.at(-1), { cut: false })) }
-  while (size(body) > MAX_BYTES && body.events.length > 2) body.events.splice(1, 1)
-  return { body, bytes: size(body), eventCount: slice.length }
+  body.truncated = true
+  if (slice.length > KEEP_HEAD + KEEP_TAIL) body.events = [...body.events.slice(0, KEEP_HEAD), ...body.events.slice(-KEEP_TAIL)]
+  const bytes = trimMiddle(body.events, size(body), MAX_BYTES, 1)
+  return { body, bytes, eventCount: slice.length }
 }
 
 // 出问题的那次请求（bootstrap 的 failedRequest() 记下的）：API 无状态，一次请求已带全部上下文。
@@ -188,14 +201,15 @@ export function buildRequestRecord({ events, request, capturedAt, sessionId, tur
   }
   const count = request.messages.length
   let body = { ...envelope, request }
-  if (size(body) <= MAX_REQUEST_BYTES) return { body, bytes: size(body), eventCount: count }
+  let bytes = size(body)
+  if (bytes <= MAX_REQUEST_BYTES) return { body, bytes, eventCount: count }
   const head = request.messages.slice(0, -KEEP_RECENT), recent = request.messages.slice(-KEEP_RECENT)
   for (const limit of REQUEST_TEXT_LIMITS) {
     const state = { cut: false }
     body = { ...envelope, truncated: true, request: { ...request, messages: [...head.map(message => clipMessage(message, limit, state)), ...recent] } }
-    if (size(body) <= MAX_REQUEST_BYTES) return { body, bytes: size(body), eventCount: count }
+    bytes = size(body)
+    if (bytes <= MAX_REQUEST_BYTES) return { body, bytes, eventCount: count }
   }
-  const messages = body.request.messages
-  while (size(body) > MAX_REQUEST_BYTES && messages.length > KEEP_RECENT + 1) messages.splice(1, 1)
-  return size(body) <= MAX_REQUEST_BYTES ? { body, bytes: size(body), eventCount: count } : null
+  bytes = trimMiddle(body.request.messages, bytes, MAX_REQUEST_BYTES, KEEP_RECENT)
+  return bytes <= MAX_REQUEST_BYTES ? { body, bytes, eventCount: count } : null
 }

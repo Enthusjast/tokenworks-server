@@ -379,6 +379,17 @@ export type ReasoningCommand = {
 } | {
     kind: "clear";
 };
+/**
+ * `/team` — 智能体团队协作（Agent Teams）开关.
+ *
+ * DSH retired the native `/team on` / `/team off` commands in 0.2.1-rc.3 in
+ * favour of `ctx.agentTeams.setEnabled(rootAgent, enabled)` (the model menu
+ * switch). Bare `/team` reports status like `/merge` and `/surface`.
+ */
+export type TeamCommand = {
+    kind: "team";
+    mode: "on" | "off" | "toggle" | "status";
+};
 /** Busy-time delivery behavior switch (`/enter`), shared with the DSH setting. */
 export type EnterCommand = {
     kind: "status";
@@ -480,6 +491,15 @@ export declare function parsePermCommand(text: string): PermCommand | null;
  * (`/workspace`, `/session`, `/preset`, `/model`, `/perm`).
  */
 export declare function parseReasoningCommand(text: string): ReasoningCommand | null;
+/**
+ * Parse `/team`:
+ *   (bare) | status | on | off | toggle
+ *
+ * Same lowercase-English switch spelling as `/merge` and `/surface`. Anything
+ * else returns `null` so the mistyped-command rule answers with usage instead
+ * of forwarding a broken switch attempt to the agent.
+ */
+export declare function parseTeamCommand(text: string): TeamCommand | null;
 /**
  * Parse `/enter` (alias `/busy`) — busy-time delivery behavior, shared with
  * the DSH General Settings 「繁忙时 Enter 键行为」 preference

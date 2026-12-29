@@ -1,6 +1,6 @@
 {
   "name": "@eduwork/dsh-knowledge-studio",
-  "version": "0.6.3",
+  "version": "0.6.11",
   "eduworkNotificationProtocol": 1,
   "dshKnowledgeStudio": {
     "capabilities": [
@@ -16,7 +16,6 @@
     "./remote": "./lib/typert.remote-client.js",
     "./typert": "./lib/typert.host.js",
     "./parser": "./lib/parser.js",
-    "./store": "./lib/store.js",
     "./tokenizer": "./lib/tokenizer.js",
     "./artifacts": "./lib/artifacts.js",
     "./media-timeline": "./lib/media-timeline.js",
@@ -80,13 +79,6 @@
     "test:host:ui": "node scripts/host-ui-smoke.mjs",
     "test:host:mindmap": "node scripts/mindmap-host-ui-smoke.mjs",
     "test:host:office": "node scripts/office-host-ui-smoke.mjs"
-  },
-  "optionalDependencies": {
-    "@ladybugdb/core-darwin-arm64": "0.20.1",
-    "@ladybugdb/core-darwin-x64": "0.20.1",
-    "@ladybugdb/core-linux-arm64": "0.20.1",
-    "@ladybugdb/core-linux-x64": "0.20.1",
-    "@ladybugdb/core-win32-x64": "0.20.1"
   },
   "peerDependencies": {
     "@deepseek-ai/cordis": ">=4.0.5 <=4.2.1",
@@ -165,7 +157,7 @@
     }
   },
   "devDependencies": {
-    "@deepseek-ai/dsh": "0.3.0-rc.3",
+    "@deepseek-ai/dsh": "0.3.0-rc.5",
     "@playwright/test": "^1.63.0",
     "@types/node": "^26.0.0",
     "@types/react": "^18.3.28",
@@ -178,10 +170,10 @@
     "zod": "4.6.6",
     "jszip": "3.10.1",
     "esbuild": "0.28.1",
-    "@deepseek-ai/dsh-util-workspace-path": "0.3.0-rc.3",
+    "@deepseek-ai/dsh-util-workspace-path": "0.3.0-rc.5",
     "@deepseek-ai/cordis": "4.2.1",
     "@deepseek-ai/schemastery": "3.20.1",
-    "semver": "7.7.4"
+    "semver": "7.8.6"
   },
   "engines": {
     "node": ">=24.18.0"
@@ -192,8 +184,7 @@
     "dsh-plugin",
     "workspace",
     "studio",
-    "knowledge-base",
-    "ladybugdb"
+    "document-generation"
   ],
   "license": "MulanPSL-2.0 AND MIT",
   "dependencies": {
@@ -202,7 +193,7 @@
     "remark-gfm": "4.0.1",
     "remark-parse": "11.0.0",
     "unified": "11.0.5",
-    "@eduwork/dsh-artifact-services": "0.3.2"
+    "@eduwork/dsh-artifact-services": "0.3.6"
   },
   "workspaces": [
     "packages/artifact-services"
@@ -212,7 +203,8 @@
     "fast-uri": "3.1.9",
     "cross-spawn": "7.1.1",
     "ws": "8.23.2",
-    "terser": "5.51.3"
+    "terser": "5.51.3",
+    "semver": "7.8.6"
   },
   "repository": {
     "type": "git",

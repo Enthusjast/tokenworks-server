@@ -8,7 +8,7 @@
     "strict": true,
     "noEmit": true,
     "skipLibCheck": true,
-    "allowJs": false,
+    "allowJs": true,
     "types": ["node", "react"]
   },
   "include": ["src/client/**/*.ts", "src/client/**/*.tsx", "tsdown.config.ts"]

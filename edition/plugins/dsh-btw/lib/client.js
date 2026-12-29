@@ -31,244 +31,6 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
 ));
 var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
 
-// node_modules/inline-style-parser/cjs/index.js
-var require_cjs = __commonJS({
-  "node_modules/inline-style-parser/cjs/index.js"(exports, module2) {
-    "use strict";
-    var COMMENT_REGEX = /\/\*[^*]*\*+([^/*][^*]*\*+)*\//g;
-    var NEWLINE_REGEX = /\n/g;
-    var WHITESPACE_REGEX = /^\s*/;
-    var PROPERTY_REGEX = /^(\*?[-#/*\\\w]+(\[[0-9a-z_-]+\])?)\s*/;
-    var COLON_REGEX = /^:\s*/;
-    var VALUE_REGEX = /^((?:'(?:\\'|.)*?'|"(?:\\"|.)*?"|\([^)]*?\)|[^};])+)/;
-    var SEMICOLON_REGEX = /^[;\s]*/;
-    var TRIM_REGEX = /^\s+|\s+$/g;
-    var NEWLINE = "\n";
-    var FORWARD_SLASH = "/";
-    var ASTERISK = "*";
-    var EMPTY_STRING = "";
-    var TYPE_COMMENT = "comment";
-    var TYPE_DECLARATION = "declaration";
-    function index2(style, options) {
-      if (typeof style !== "string") {
-        throw new TypeError("First argument must be a string");
-      }
-      if (!style) return [];
-      options = options || {};
-      var lineno = 1;
-      var column = 1;
-      function updatePosition(str) {
-        var lines = str.match(NEWLINE_REGEX);
-        if (lines) lineno += lines.length;
-        var i = str.lastIndexOf(NEWLINE);
-        column = ~i ? str.length - i : column + str.length;
-      }
-      function position3() {
-        var start2 = { line: lineno, column };
-        return function(node2) {
-          node2.position = new Position(start2);
-          whitespace2();
-          return node2;
-        };
-      }
-      function Position(start2) {
-        this.start = start2;
-        this.end = { line: lineno, column };
-        this.source = options.source;
-      }
-      Position.prototype.content = style;
-      function error(msg) {
-        var err = new Error(
-          options.source + ":" + lineno + ":" + column + ": " + msg
-        );
-        err.reason = msg;
-        err.filename = options.source;
-        err.line = lineno;
-        err.column = column;
-        err.source = style;
-        if (options.silent) ;
-        else {
-          throw err;
-        }
-      }
-      function match(re2) {
-        var m = re2.exec(style);
-        if (!m) return;
-        var str = m[0];
-        updatePosition(str);
-        style = style.slice(str.length);
-        return m;
-      }
-      function whitespace2() {
-        match(WHITESPACE_REGEX);
-      }
-      function comments(rules) {
-        var c;
-        rules = rules || [];
-        while (c = comment()) {
-          if (c !== false) {
-            rules.push(c);
-          }
-        }
-        return rules;
-      }
-      function comment() {
-        var pos = position3();
-        if (FORWARD_SLASH != style.charAt(0) || ASTERISK != style.charAt(1)) return;
-        var i = 2;
-        while (EMPTY_STRING != style.charAt(i) && (ASTERISK != style.charAt(i) || FORWARD_SLASH != style.charAt(i + 1))) {
-          ++i;
-        }
-        i += 2;
-        if (EMPTY_STRING === style.charAt(i - 1)) {
-          return error("End of comment missing");
-        }
-        var str = style.slice(2, i - 2);
-        column += 2;
-        updatePosition(str);
-        style = style.slice(i);
-        column += 2;
-        return pos({
-          type: TYPE_COMMENT,
-          comment: str
-        });
-      }
-      function declaration() {
-        var pos = position3();
-        var prop = match(PROPERTY_REGEX);
-        if (!prop) return;
-        comment();
-        if (!match(COLON_REGEX)) return error("property missing ':'");
-        var val = match(VALUE_REGEX);
-        var ret = pos({
-          type: TYPE_DECLARATION,
-          property: trim(prop[0].replace(COMMENT_REGEX, EMPTY_STRING)),
-          value: val ? trim(val[0].replace(COMMENT_REGEX, EMPTY_STRING)) : EMPTY_STRING
-        });
-        match(SEMICOLON_REGEX);
-        return ret;
-      }
-      function declarations() {
-        var decls = [];
-        comments(decls);
-        var decl;
-        while (decl = declaration()) {
-          if (decl !== false) {
-            decls.push(decl);
-            comments(decls);
-          }
-        }
-        return decls;
-      }
-      whitespace2();
-      return declarations();
-    }
-    function trim(str) {
-      return str ? str.replace(TRIM_REGEX, EMPTY_STRING) : EMPTY_STRING;
-    }
-    module2.exports = index2;
-  }
-});
-
-// node_modules/style-to-object/cjs/index.js
-var require_cjs2 = __commonJS({
-  "node_modules/style-to-object/cjs/index.js"(exports) {
-    "use strict";
-    var __importDefault = exports && exports.__importDefault || function(mod) {
-      return mod && mod.__esModule ? mod : { "default": mod };
-    };
-    Object.defineProperty(exports, "__esModule", { value: true });
-    exports.default = StyleToObject;
-    var inline_style_parser_1 = __importDefault(require_cjs());
-    function StyleToObject(style, iterator) {
-      let styleObject = null;
-      if (!style || typeof style !== "string") {
-        return styleObject;
-      }
-      const declarations = (0, inline_style_parser_1.default)(style);
-      const hasIterator = typeof iterator === "function";
-      declarations.forEach((declaration) => {
-        if (declaration.type !== "declaration") {
-          return;
-        }
-        const { property, value } = declaration;
-        if (hasIterator) {
-          iterator(property, value, declaration);
-        } else if (value) {
-          styleObject = styleObject || {};
-          styleObject[property] = value;
-        }
-      });
-      return styleObject;
-    }
-  }
-});
-
-// node_modules/style-to-js/cjs/utilities.js
-var require_utilities = __commonJS({
-  "node_modules/style-to-js/cjs/utilities.js"(exports) {
-    "use strict";
-    Object.defineProperty(exports, "__esModule", { value: true });
-    exports.camelCase = void 0;
-    var CUSTOM_PROPERTY_REGEX = /^--[a-zA-Z0-9_-]+$/;
-    var HYPHEN_REGEX = /-([a-z])/g;
-    var NO_HYPHEN_REGEX = /^[^-]+$/;
-    var VENDOR_PREFIX_REGEX = /^-(webkit|moz|ms|o|khtml)-/;
-    var MS_VENDOR_PREFIX_REGEX = /^-(ms)-/;
-    var skipCamelCase = function(property) {
-      return !property || NO_HYPHEN_REGEX.test(property) || CUSTOM_PROPERTY_REGEX.test(property);
-    };
-    var capitalize = function(match, character) {
-      return character.toUpperCase();
-    };
-    var trimHyphen = function(match, prefix) {
-      return "".concat(prefix, "-");
-    };
-    var camelCase = function(property, options) {
-      if (options === void 0) {
-        options = {};
-      }
-      if (skipCamelCase(property)) {
-        return property;
-      }
-      property = property.toLowerCase();
-      if (options.reactCompat) {
-        property = property.replace(MS_VENDOR_PREFIX_REGEX, trimHyphen);
-      } else {
-        property = property.replace(VENDOR_PREFIX_REGEX, trimHyphen);
-      }
-      return property.replace(HYPHEN_REGEX, capitalize);
-    };
-    exports.camelCase = camelCase;
-  }
-});
-
-// node_modules/style-to-js/cjs/index.js
-var require_cjs3 = __commonJS({
-  "node_modules/style-to-js/cjs/index.js"(exports, module2) {
-    "use strict";
-    var __importDefault = exports && exports.__importDefault || function(mod) {
-      return mod && mod.__esModule ? mod : { "default": mod };
-    };
-    var style_to_object_1 = __importDefault(require_cjs2());
-    var utilities_1 = require_utilities();
-    function StyleToJS(style, options) {
-      var output = {};
-      if (!style || typeof style !== "string") {
-        return output;
-      }
-      (0, style_to_object_1.default)(style, function(property, value) {
-        if (property && value) {
-          output[(0, utilities_1.camelCase)(property, options)] = value;
-        }
-      });
-      return output;
-    }
-    StyleToJS.default = StyleToJS;
-    module2.exports = StyleToJS;
-  }
-});
-
 // node_modules/extend/index.js
 var require_extend = __commonJS({
   "node_modules/extend/index.js"(exports, module2) {
@@ -374,8 +136,8 @@ var import_react2 = require("react");
 
 // node_modules/lucide-react/dist/esm/shared/src/utils.js
 var toKebabCase = (string3) => string3.replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase();
-var mergeClasses = (...classes) => classes.filter((className, index2, array) => {
-  return Boolean(className) && className.trim() !== "" && array.indexOf(className) === index2;
+var mergeClasses = (...classes) => classes.filter((className, index3, array) => {
+  return Boolean(className) && className.trim() !== "" && array.indexOf(className) === index3;
 }).join(" ").trim();
 
 // node_modules/lucide-react/dist/esm/Icon.js
@@ -472,6 +234,15 @@ var Square = createLucideIcon("Square", [
   ["rect", { width: "18", height: "18", x: "3", y: "3", rx: "2", key: "afitv7" }]
 ]);
 
+// node_modules/lucide-react/dist/esm/icons/trash-2.js
+var Trash2 = createLucideIcon("Trash2", [
+  ["path", { d: "M3 6h18", key: "d0wm0j" }],
+  ["path", { d: "M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6", key: "4alrt4" }],
+  ["path", { d: "M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2", key: "v07s0e" }],
+  ["line", { x1: "10", x2: "10", y1: "11", y2: "17", key: "1uufr5" }],
+  ["line", { x1: "14", x2: "14", y1: "11", y2: "17", key: "xtxkd" }]
+]);
+
 // node_modules/lucide-react/dist/esm/icons/x.js
 var X = createLucideIcon("X", [
   ["path", { d: "M18 6 6 18", key: "1bl5f8" }],
@@ -484,6 +255,9 @@ var MAX_REFERENCE_LENGTH = 8e3;
 var MAX_TOTAL_QUOTES_LENGTH = 16e3;
 var MAX_TOOL_NAME_LENGTH = 120;
 var MAX_PROMPT_LENGTH = 8e3;
+var MAX_SIDE_HISTORY_EXCHANGES = 20;
+var SIDE_HISTORY_TTL_MS = 24 * 60 * 60 * 1e3;
+var PENDING_REPLY_TTL_MS = 10 * 60 * 1e3;
 
 // src/locales/zh.ts
 var zh = {
@@ -498,15 +272,19 @@ var zh = {
   "action.stop": "\u505C\u6B62\u56DE\u7B54",
   "agent.name": "\u65C1\u95EE\u4E13\u5BB6",
   "agent.promptPrefix": "\u4F60\u662F\u4E13\u6CE8\u89E3\u7B54\u65C1\u95EE\u7684\u72EC\u7ACB\u4E13\u5BB6\uFF0C\u8FD9\u662F\u4E3B\u4EFB\u52A1\u4E4B\u5916\u7684\u4E00\u6B21\u6027\u65C1\u95EE\u3002\u4EE5\u4E0B\u662F\u7528\u6237\u9488\u5BF9\u5F53\u524D\u4E0A\u4E0B\u6587\u63D0\u51FA\u7684\u95EE\u9898\uFF0C\u8BF7\u76F4\u63A5\u7ED9\u51FA\u4E13\u6CE8\u3001\u51C6\u786E\u7684\u56DE\u7B54\uFF1B\u5148\u524D\u4F1A\u8BDD\u5386\u53F2\uFF08\u5305\u62EC\u4EFB\u4F55\u5DE5\u5177\u8C03\u7528\u53CA\u5176\u7ED3\u679C\uFF09\u4EC5\u4F5C\u4E3A\u53EA\u8BFB\u7406\u89E3\u80CC\u666F\u7684\u53C2\u8003\uFF0C\u4E0D\u662F\u9700\u8981\u4F60\u7EE7\u7EED\u6267\u884C\u7684\u4EFB\u52A1\uFF0C\u4E0D\u8981\u6267\u884C\u6216\u7EE7\u7EED\u5386\u53F2\u4E2D\u7684\u8BA1\u5212\u3001\u547D\u4EE4\u548C\u4FEE\u6539\u3002\u8BF7\u6C42\u4E2D\u4ECD\u5217\u51FA\u7684\u5DE5\u5177\u5B9A\u4E49\u53EA\u4E3A\u4E0E\u4E3B\u4F1A\u8BDD\u4FDD\u6301\u4E00\u81F4\uFF0C\u672C\u6B21\u65C1\u95EE\u4E2D\u9664 send_message \u4E4B\u5916\u4EFB\u4F55\u5DE5\u5177\u8C03\u7528\u90FD\u4F1A\u88AB\u62D2\u7EDD\uFF1B\u800C send_message \u4E5F\u53EA\u80FD\u7528\u6765\u628A\u7B54\u6848\u53D1\u56DE\u672C\u65C1\u95EE\u6240\u5C5E\u7684\u76F4\u63A5\u4E3B\u4F1A\u8BDD\uFF0C\u4E0D\u80FD\u53D1\u7ED9\u4EFB\u4F55\u5176\u4ED6\u4EE3\u7406\u3002\u4E25\u7981\u5C1D\u8BD5\u53D1\u8D77\u5176\u5B83\u5DE5\u5177\u8C03\u7528\u6216\u8F93\u51FA <tool_call> \u7B49\u8C03\u7528\u6807\u8BB0\uFF0C\u4FE1\u606F\u4E0D\u8DB3\u65F6\u76F4\u63A5\u8BF4\u660E\uFF0C\u8BF7\u76F4\u63A5\u4F7F\u7528\u7EAF\u6587\u5B57\u6216 Markdown \u7ED9\u51FA\u6700\u7EC8\u56DE\u7B54\u3002\u56DE\u7B54\u8BED\u8A00\u4E0E\u95EE\u9898\u4E00\u81F4\uFF0C\u4E0D\u8981\u5728\u56DE\u7B54\u4E2D\u91CD\u590D\u65E0\u5173\u7684\u4E3B\u4F1A\u8BDD\u5185\u5BB9\u3002",
-  "agent.replyHint": "\u56DE\u7B54\u9ED8\u8BA4\u53EA\u7559\u5728\u8FD9\u4E2A\u65C1\u95EE\u6C14\u6CE1\u91CC\uFF0C\u4E0D\u4F1A\u81EA\u52A8\u56DE\u5230\u4E3B\u5BF9\u8BDD\u3002\u53EA\u6709\u5F53\u7528\u6237\u5728\u8FD9\u6B21\u63D0\u95EE\u4E2D\u660E\u786E\u8981\u6C42\u628A\u7B54\u6848\u53D1\u56DE\u4E3B\u5BF9\u8BDD\u65F6\uFF0C\u624D\u8C03\u7528 send_message \u628A\u4E00\u4EFD\u81EA\u8DB3\u7684\u5B8C\u6574\u7B54\u6848\u53D1\u7ED9\u4E3B\u4F1A\u8BDD\uFF08{field} \u4E3A {parent}\uFF0C\u4E3B\u5BF9\u8BDD\u770B\u4E0D\u5230\u8FD9\u6BB5\u65C1\u95EE\u5BF9\u8BDD\uFF09\u3002\u7528\u6237\u6CA1\u6709\u8981\u6C42\u65F6\u4E0D\u8981\u8C03\u7528\u5B83\u3002",
+  "agent.replyHint": "\u56DE\u7B54\u9ED8\u8BA4\u53EA\u7559\u5728\u8FD9\u4E2A\u65C1\u95EE\u6C14\u6CE1\u91CC\uFF0C\u4E0D\u4F1A\u81EA\u52A8\u56DE\u5230\u4E3B\u5BF9\u8BDD\u3002\u53EA\u6709\u5F53\u7528\u6237\u5728\u8FD9\u6B21\u63D0\u95EE\u4E2D\u660E\u786E\u8981\u6C42\u628A\u7B54\u6848\u53D1\u56DE\u4E3B\u5BF9\u8BDD\u65F6\uFF0C\u624D\u8C03\u7528 send_message \u628A\u4E00\u4EFD\u81EA\u8DB3\u7684\u5B8C\u6574\u7B54\u6848\u63D0\u4EA4\u5230\u786E\u8BA4\u9884\u89C8\uFF08{field} \u4E3A {parent}\uFF0C\u4E3B\u5BF9\u8BDD\u770B\u4E0D\u5230\u8FD9\u6BB5\u65C1\u95EE\u5BF9\u8BDD\uFF09\uFF1B\u8C03\u7528\u4E0D\u4F1A\u7ACB\u5373\u53D1\u9001\uFF0C\u5FC5\u987B\u7B49\u7528\u6237\u5728\u6C14\u6CE1\u91CC\u70B9\u51FB\u786E\u8BA4\uFF0C\u5207\u52FF\u58F0\u79F0\u5DF2\u53D1\u9001\u3002\u7528\u6237\u6CA1\u6709\u8981\u6C42\u65F6\u4E0D\u8981\u8C03\u7528\u5B83\u3002",
   "agent.toolsAllowed": "\u672C\u6B21\u65C1\u95EE\u989D\u5916\u653E\u884C\u8FD9\u4E9B\u5DE5\u5177\uFF08\u5176\u4F59\u4ECD\u7136\u4E00\u5F8B\u62D2\u7EDD\uFF09\uFF1A{tools}\u3002",
   "bubble.footnotes": "\u811A\u6CE8",
   "bubble.image": "\u56FE\u7247",
   "bubble.label": "\u65C1\u95EE\u56DE\u7B54",
   "command.description": "\u6839\u636E\u5F53\u524D\u4E0A\u4E0B\u6587\u56DE\u7B54\uFF0C\u4E0D\u6267\u884C\u5DE5\u5177",
   "command.hint": "\u65C1\u95EE\u5185\u5BB9",
+  "command.internalClear": "\u6E05\u7A7A\u5F53\u524D\u4F1A\u8BDD\u7684 BTW \u77ED\u671F\u65C1\u95EE\u8BB0\u5FC6",
   "command.internalClose": "\u5173\u95ED\u5E76\u6E05\u7406\u6307\u5B9A BTW \u8BF7\u6C42",
+  "command.internalHistory": "\u67E5\u8BE2\u5F53\u524D\u4F1A\u8BDD\u7684 BTW \u77ED\u671F\u65C1\u95EE\u8BB0\u5FC6\u72B6\u6001",
   "command.internalQuery": "\u67E5\u8BE2 BTW \u65C1\u95EE\u4EFB\u52A1\u72B6\u6001",
+  "command.internalReplyCancel": "\u53D6\u6D88\u5F53\u524D\u4F1A\u8BDD\u7684\u5F85\u786E\u8BA4 BTW \u56DE\u4F20",
+  "command.internalReplyConfirm": "\u786E\u8BA4\u53D1\u9001\u5F53\u524D\u4F1A\u8BDD\u7684\u5F85\u786E\u8BA4 BTW \u56DE\u4F20",
   "command.internalRun": "BTW \u6C14\u6CE1\u5185\u90E8\u8BF7\u6C42",
   "command.label": "\u65C1\u95EE",
   "error.attachments": "\u65C1\u95EE\u53EA\u63A5\u53D7\u6587\u5B57\uFF0C\u56FE\u7247\u548C\u6587\u4EF6\u4ECD\u4FDD\u7559\u5728\u8F93\u5165\u6846\u4E2D\u3002",
@@ -535,6 +313,13 @@ var zh = {
   "error.stopped": "\u65C1\u95EE\u63D2\u4EF6\u5DF2\u505C\u6B62\u3002",
   "error.subagent": "\u5B50\u4EE3\u7406\u4F1A\u8BDD\u6682\u4E0D\u652F\u6301\u65C1\u95EE\uFF0C\u8BF7\u8FD4\u56DE\u4E3B\u4F1A\u8BDD\u4F7F\u7528 /btw\u3002",
   "error.timeout": "\u65C1\u95EE\u8D85\u65F6\uFF0C\u5DF2\u53D6\u6D88\u3002",
+  "history.clear": "\u6E05\u7A7A\u8BB0\u5FC6",
+  "history.clearError": "\u6E05\u7A7A\u65C1\u95EE\u8BB0\u5FC6\u5931\u8D25\uFF1A{detail}",
+  "history.clearing": "\u6E05\u7A7A\u4E2D\u2026",
+  "history.confirmAction": "\u786E\u8BA4\u6E05\u7A7A",
+  "history.confirmBody": "\u5C06\u6E05\u7A7A\u5F53\u524D\u4F1A\u8BDD\u4E2D\u4FDD\u7559\u7684 {count} \u7EC4\u77ED\u671F\u65C1\u95EE\u8BB0\u5FC6\uFF08\u4EC5\u9A7B\u7559\u5185\u5B58\uFF0C\u91CD\u542F\u540E\u81EA\u52A8\u6E05\u7A7A\uFF09\u3002\u4E0D\u4F1A\u5F71\u54CD\u4E3B\u5BF9\u8BDD\u8BB0\u5F55\u3001\u5176\u4ED6\u4F1A\u8BDD\u6216\u5DF2\u6253\u5F00\u7684\u6C14\u6CE1\uFF1B\u6E05\u7A7A\u524D\u5DF2\u53D1\u8D77\u4F46\u5C1A\u672A\u5B8C\u6210\u7684\u65C1\u95EE\u4E0D\u4F1A\u518D\u5199\u56DE\u5386\u53F2\u3002",
+  "history.confirmTitle": "\u6E05\u7A7A\u5F53\u524D\u4F1A\u8BDD\u7684\u65C1\u95EE\u8BB0\u5FC6\uFF1F",
+  "history.label": "\u65C1\u95EE\u8BB0\u5FC6 {count}/{max}",
   "locale.id": "zh",
   "quote.commentLabel": "\u6279\u6CE8",
   "quote.fromRole": "> [\u6765\u81EA{role}{turn}]:",
@@ -546,6 +331,18 @@ var zh = {
   "quote.source": "\u51FA\u5904",
   "quote.turn": " \xB7 \u7B2C {turn} \u8F6E",
   "quote.userRequestHeading": "--- \n## \u7528\u6237\u9700\u6C42\u4E0E\u6307\u793A\uFF1A",
+  "reply.cancel": "\u53D6\u6D88\u56DE\u4F20",
+  "reply.cancelled": "\u5DF2\u53D6\u6D88\u56DE\u4F20",
+  "reply.confirmAction": "\u786E\u8BA4\u53D1\u9001",
+  "reply.confirmNote": "\u5C1A\u672A\u53D1\u9001\u3002\u786E\u8BA4\u540E\u5C06\u4F5C\u4E3A Agent \u6D88\u606F\u5355\u6B21\u53D1\u56DE\u76F4\u63A5\u7236\u4F1A\u8BDD\u3002",
+  "reply.confirmTitle": "\u5F85\u786E\u8BA4\u56DE\u4F20\u81F3 {target}",
+  "reply.confirmUnknown": "\u786E\u8BA4\u8BF7\u6C42\u4E2D\u65AD\uFF0C\u65E0\u6CD5\u786E\u5B9A\u662F\u5426\u5DF2\u53D1\u9001\u81F3\u4E3B\u5BF9\u8BDD\uFF1A{detail}\u3002\u4E3A\u907F\u514D\u91CD\u590D\u6295\u9012\uFF0C\u4E0D\u4F1A\u81EA\u52A8\u91CD\u8BD5\uFF0C\u8BF7\u5148\u68C0\u67E5\u4E3B\u5BF9\u8BDD\u3002",
+  "reply.expired": "\u56DE\u4F20\u786E\u8BA4\u5DF2\u8FC7\u671F\u6216\u5931\u6548\uFF0C\u8BF7\u91CD\u65B0\u53D1\u8D77\u65C1\u95EE\u3002",
+  "reply.noUiNotSent": "\u6CE8\u610F\uFF1A\u5F53\u524D\u754C\u9762\u4E0D\u652F\u6301\u56DE\u4F20\u786E\u8BA4\uFF0C\u5F85\u53D1\u5185\u5BB9\u672A\u53D1\u9001\u5230\u4E3B\u5BF9\u8BDD\u3002",
+  "reply.previewFailed": "\u56DE\u4F20\u9884\u89C8\u52A0\u8F7D\u5931\u8D25\uFF0C\u5F85\u53D1\u5185\u5BB9\u5C1A\u672A\u53D1\u9001\u5230\u4E3B\u5BF9\u8BDD\u3002",
+  "reply.sending": "\u53D1\u9001\u4E2D\u2026",
+  "reply.sent": "\u5DF2\u53D1\u9001\u81F3\u4E3B\u5BF9\u8BDD",
+  "reply.unavailable": "\u65E0\u6CD5\u53D1\u9001\u56DE\u4F20\uFF1A{detail}",
   "selection.add": "\u5F15\u7528\u6587\u672C",
   "selection.ask": "\u65C1\u95EE\u8FD9\u6BB5\u5185\u5BB9",
   "selection.btw": "\u65C1\u95EE",
@@ -589,15 +386,19 @@ var en = {
   "action.stop": "Stop answering",
   "agent.name": "Side Question Expert",
   "agent.promptPrefix": "You are a focused side-question expert answering a one-off side question outside the main task. Answer the following question directly and specifically based on the context. Prior conversation history (including tool calls and results) is strictly read-only background context, not a task to continue; do not execute or continue its plans, commands, or modifications. Tool definitions still listed in this request are kept only so the request matches the main session, and in this side question every tool call is rejected except send_message; even send_message may only deliver the answer back to the direct main session this side ask belongs to, never to any other agent. Do not attempt other tool calls or output tool-call tags/blocks like <tool_call>. If the context is insufficient, say so. Answer directly in plain text or Markdown, in the same language as the question. Do not include unrelated main-session content.",
-  "agent.replyHint": "Your answer stays in this side-ask bubble by default and does not return to the main conversation. Only when the user explicitly asks in this very question for the answer to be sent back to the main conversation, call send_message with one self-contained complete answer addressed to the main session ({field} = {parent}; the main conversation cannot see this side-ask conversation). Do not call it when the user did not ask.",
+  "agent.replyHint": "Your answer stays in this side-ask bubble by default and does not return to the main conversation. Only when the user explicitly asks in this very question for the answer to be sent back to the main conversation, call send_message to stage one self-contained complete answer for preview and confirmation addressed to the main session ({field} = {parent}; the main conversation cannot see this side-ask conversation). Calling it does NOT send immediately\u2014the user must confirm in the bubble, so never claim it was already sent. Do not call it when the user did not ask.",
   "agent.toolsAllowed": "In this side question these tools are additionally allowed (everything else is still rejected): {tools}.",
   "bubble.footnotes": "Footnotes",
   "bubble.image": "Image",
   "bubble.label": "Side question answer",
   "command.description": "Answer from current context without running tools",
   "command.hint": "Side question",
+  "command.internalClear": "Clear short-term BTW side-question memory for this session",
   "command.internalClose": "Close and clean up the specified BTW request",
+  "command.internalHistory": "Query short-term BTW side-question memory status for this session",
   "command.internalQuery": "Query BTW side job status",
+  "command.internalReplyCancel": "Cancel a pending BTW reply in this session",
+  "command.internalReplyConfirm": "Confirm and send a pending BTW reply in this session",
   "command.internalRun": "Internal BTW bubble request",
   "command.label": "Side question",
   "error.attachments": "Side questions accept text only. Your images and files remain in the input.",
@@ -626,6 +427,13 @@ var en = {
   "error.stopped": "The side question plugin has stopped.",
   "error.subagent": "Side questions are not supported in subagent sessions. Use /btw in the main session.",
   "error.timeout": "The side question timed out and was cancelled.",
+  "history.clear": "Clear memory",
+  "history.clearError": "Failed to clear side-question memory: {detail}",
+  "history.clearing": "Clearing\u2026",
+  "history.confirmAction": "Clear memory",
+  "history.confirmBody": "This clears the {count} retained short-term side-question exchanges in this session (in memory only; cleared on restart). It does not affect the main conversation, other sessions, or open bubbles; side questions started before clearing will not write back to history.",
+  "history.confirmTitle": "Clear side-question memory for this session?",
+  "history.label": "Side-ask memory {count}/{max}",
   "locale.id": "en",
   "quote.commentLabel": "Note",
   "quote.fromRole": "> [From {role}{turn}]:",
@@ -637,6 +445,18 @@ var en = {
   "quote.source": "Source",
   "quote.turn": " \xB7 Turn {turn}",
   "quote.userRequestHeading": "--- \n## User Request:",
+  "reply.cancel": "Cancel",
+  "reply.cancelled": "Reply cancelled",
+  "reply.confirmAction": "Send reply",
+  "reply.confirmNote": "Not sent yet. Confirm to send once as an Agent message to the direct parent session.",
+  "reply.confirmTitle": "Confirm reply to {target}",
+  "reply.confirmUnknown": "Confirmation interrupted; delivery to the main conversation is unknown ({detail}). To avoid duplicates, it will not be retried automatically\u2014check the main conversation first.",
+  "reply.expired": "This reply confirmation expired or is no longer valid.",
+  "reply.noUiNotSent": "Note: This interface cannot confirm replies; the drafted message was NOT sent to the main conversation.",
+  "reply.previewFailed": "Could not load the reply preview. Nothing has been sent to the main conversation.",
+  "reply.sending": "Sending\u2026",
+  "reply.sent": "Sent to main conversation",
+  "reply.unavailable": "Could not send reply: {detail}",
   "selection.add": "Quote text",
   "selection.ask": "Ask about this text",
   "selection.btw": "Ask BTW",
@@ -680,15 +500,19 @@ var ja = {
   "action.stop": "\u56DE\u7B54\u3092\u505C\u6B62",
   "agent.name": "\u30B5\u30A4\u30C9\u8CEA\u554F\u30A8\u30AD\u30B9\u30D1\u30FC\u30C8",
   "agent.promptPrefix": "\u3042\u306A\u305F\u306F\u30B5\u30A4\u30C9\u8CEA\u554F\u306E\u56DE\u7B54\u306B\u7279\u5316\u3057\u305F\u72EC\u7ACB\u3057\u305F\u30A8\u30AD\u30B9\u30D1\u30FC\u30C8\u3067\u3042\u308A\u3001\u3053\u308C\u306F\u30E1\u30A4\u30F3\u30BF\u30B9\u30AF\u5916\u306E\u5358\u767A\u306E\u30B5\u30A4\u30C9\u8CEA\u554F\u3067\u3059\u3002\u4EE5\u4E0B\u306F\u73FE\u5728\u306E\u30B3\u30F3\u30C6\u30AD\u30B9\u30C8\u306B\u95A2\u3059\u308B\u30E6\u30FC\u30B6\u30FC\u306E\u8CEA\u554F\u3067\u3059\u3002\u7684\u78BA\u304B\u3064\u6B63\u78BA\u306A\u56DE\u7B54\u3092\u76F4\u63A5\u63D0\u4F9B\u3057\u3066\u304F\u3060\u3055\u3044\u3002\u4EE5\u524D\u306E\u4F1A\u8A71\u5C65\u6B74\uFF08\u30C4\u30FC\u30EB\u547C\u3073\u51FA\u3057\u3068\u305D\u306E\u7D50\u679C\u3092\u542B\u3080\uFF09\u306F\u8AAD\u307F\u53D6\u308A\u5C02\u7528\u306E\u80CC\u666F\u53C2\u7167\u306B\u904E\u304E\u305A\u3001\u7D99\u7D9A\u3059\u3079\u304D\u30BF\u30B9\u30AF\u3067\u306F\u3042\u308A\u307E\u305B\u3093\u3002\u5C65\u6B74\u5185\u306E\u8A08\u753B\u3001\u30B3\u30DE\u30F3\u30C9\u3001\u30B3\u30FC\u30C9\u5909\u66F4\u3092\u5B9F\u884C\u3057\u305F\u308A\u7D9A\u884C\u3057\u305F\u308A\u3057\u306A\u3044\u3067\u304F\u3060\u3055\u3044\u3002\u30EA\u30AF\u30A8\u30B9\u30C8\u5185\u306B\u6B8B\u3063\u3066\u3044\u308B\u30C4\u30FC\u30EB\u5B9A\u7FA9\u306F\u30E1\u30A4\u30F3\u30BB\u30C3\u30B7\u30E7\u30F3\u3068\u306E\u6574\u5408\u6027\u3092\u4FDD\u3064\u305F\u3081\u306E\u3082\u306E\u3067\u3042\u308A\u3001\u4ECA\u56DE\u306E\u30B5\u30A4\u30C9\u8CEA\u554F\u3067\u306F send_message \u4EE5\u5916\u306E\u30C4\u30FC\u30EB\u547C\u3073\u51FA\u3057\u306F\u3059\u3079\u3066\u62D2\u5426\u3055\u308C\u307E\u3059\u3002\u307E\u305F send_message \u3082\u3001\u3053\u306E\u30B5\u30A4\u30C9\u8CEA\u554F\u304C\u5C5E\u3059\u308B\u76F4\u63A5\u306E\u30E1\u30A4\u30F3\u30BB\u30C3\u30B7\u30E7\u30F3\u306B\u56DE\u7B54\u3092\u8FD4\u9001\u3059\u308B\u305F\u3081\u306B\u306E\u307F\u4F7F\u7528\u3067\u304D\u3001\u4ED6\u306E\u30A8\u30FC\u30B8\u30A7\u30F3\u30C8\u306B\u9001\u4FE1\u3059\u308B\u3053\u3068\u306F\u3067\u304D\u307E\u305B\u3093\u3002<tool_call> \u306A\u3069\u306E\u547C\u3073\u51FA\u3057\u30BF\u30B0\u3092\u51FA\u529B\u3057\u305F\u308A\u3001\u4ED6\u306E\u30C4\u30FC\u30EB\u3092\u547C\u3073\u51FA\u305D\u3046\u3068\u3057\u305F\u308A\u3059\u308B\u3053\u3068\u306F\u56FA\u304F\u7981\u3058\u3089\u308C\u3066\u3044\u307E\u3059\u3002\u60C5\u5831\u304C\u4E0D\u8DB3\u3057\u3066\u3044\u308B\u5834\u5408\u306F\u305D\u306E\u65E8\u3092\u8AAC\u660E\u3057\u3001\u30D7\u30EC\u30FC\u30F3\u30C6\u30AD\u30B9\u30C8\u307E\u305F\u306F Markdown \u3067\u76F4\u63A5\u56DE\u7B54\u3057\u3066\u304F\u3060\u3055\u3044\u3002\u8CEA\u554F\u3068\u540C\u3058\u8A00\u8A9E\u3067\u56DE\u7B54\u3057\u3001\u7121\u95A2\u4FC2\u306A\u30E1\u30A4\u30F3\u30BB\u30C3\u30B7\u30E7\u30F3\u306E\u5185\u5BB9\u3092\u7E70\u308A\u8FD4\u3055\u306A\u3044\u3067\u304F\u3060\u3055\u3044\u3002",
-  "agent.replyHint": "\u56DE\u7B54\u306F\u30C7\u30D5\u30A9\u30EB\u30C8\u3067\u3053\u306E\u30B5\u30A4\u30C9\u8CEA\u554F\u30D0\u30D6\u30EB\u5185\u306B\u306E\u307F\u4FDD\u6301\u3055\u308C\u3001\u30E1\u30A4\u30F3\u4F1A\u8A71\u306B\u306F\u81EA\u52D5\u7684\u306B\u623B\u308A\u307E\u305B\u3093\u3002\u30E6\u30FC\u30B6\u30FC\u304C\u4ECA\u56DE\u306E\u8CEA\u554F\u3067\u30E1\u30A4\u30F3\u4F1A\u8A71\u3078\u306E\u56DE\u7B54\u9001\u4FE1\u3092\u660E\u793A\u7684\u306B\u8981\u6C42\u3057\u305F\u5834\u5408\u306B\u306E\u307F\u3001send_message \u3092\u547C\u3073\u51FA\u3057\u3066\u81EA\u5DF1\u5B8C\u7D50\u3057\u305F\u5B8C\u5168\u306A\u56DE\u7B54\u3092\u30E1\u30A4\u30F3\u30BB\u30C3\u30B7\u30E7\u30F3\uFF08{field} = {parent}\u3001\u30E1\u30A4\u30F3\u4F1A\u8A71\u304B\u3089\u306F\u3053\u306E\u30B5\u30A4\u30C9\u8CEA\u554F\u304C\u898B\u3048\u307E\u305B\u3093\uFF09\u306B\u9001\u4FE1\u3057\u3066\u304F\u3060\u3055\u3044\u3002\u8981\u6C42\u304C\u306A\u3044\u5834\u5408\u306F\u547C\u3073\u51FA\u3055\u306A\u3044\u3067\u304F\u3060\u3055\u3044\u3002",
+  "agent.replyHint": "\u56DE\u7B54\u306F\u30C7\u30D5\u30A9\u30EB\u30C8\u3067\u3053\u306E\u30B5\u30A4\u30C9\u8CEA\u554F\u30D0\u30D6\u30EB\u5185\u306B\u306E\u307F\u4FDD\u6301\u3055\u308C\u3001\u30E1\u30A4\u30F3\u4F1A\u8A71\u306B\u306F\u81EA\u52D5\u7684\u306B\u623B\u308A\u307E\u305B\u3093\u3002\u30E6\u30FC\u30B6\u30FC\u304C\u4ECA\u56DE\u306E\u8CEA\u554F\u3067\u30E1\u30A4\u30F3\u4F1A\u8A71\u3078\u306E\u56DE\u7B54\u9001\u4FE1\u3092\u660E\u793A\u7684\u306B\u8981\u6C42\u3057\u305F\u5834\u5408\u306B\u306E\u307F\u3001send_message \u3092\u547C\u3073\u51FA\u3057\u3066\u81EA\u5DF1\u5B8C\u7D50\u3057\u305F\u5B8C\u5168\u306A\u56DE\u7B54\u3092\u30E1\u30A4\u30F3\u30BB\u30C3\u30B7\u30E7\u30F3\uFF08{field} = {parent}\u3001\u30E1\u30A4\u30F3\u4F1A\u8A71\u304B\u3089\u306F\u3053\u306E\u30B5\u30A4\u30C9\u8CEA\u554F\u304C\u898B\u3048\u307E\u305B\u3093\uFF09\u5B9B\u3066\u306E\u78BA\u8A8D\u30D7\u30EC\u30D3\u30E5\u30FC\u3068\u3057\u3066\u767B\u9332\u3057\u3066\u304F\u3060\u3055\u3044\u3002\u547C\u3073\u51FA\u3057\u3066\u3082\u5373\u6642\u306B\u306F\u9001\u4FE1\u3055\u308C\u305A\u3001\u30D0\u30D6\u30EB\u5185\u3067\u306E\u30E6\u30FC\u30B6\u30FC\u78BA\u8A8D\u304C\u5FC5\u8981\u3067\u3059\u3002\u3059\u3067\u306B\u9001\u4FE1\u6E08\u307F\u3068\u4E3B\u5F35\u3057\u306A\u3044\u3067\u304F\u3060\u3055\u3044\u3002\u8981\u6C42\u304C\u306A\u3044\u5834\u5408\u306F\u547C\u3073\u51FA\u3055\u306A\u3044\u3067\u304F\u3060\u3055\u3044\u3002",
   "agent.toolsAllowed": "\u4ECA\u56DE\u306E\u30B5\u30A4\u30C9\u8CEA\u554F\u3067\u306F\u4EE5\u4E0B\u306E\u30C4\u30FC\u30EB\u304C\u8FFD\u52A0\u3067\u8A31\u53EF\u3055\u308C\u3066\u3044\u307E\u3059\uFF08\u305D\u306E\u4ED6\u306E\u30C4\u30FC\u30EB\u306F\u62D2\u5426\u3055\u308C\u307E\u3059\uFF09\uFF1A{tools}\u3002",
   "bubble.footnotes": "\u811A\u6CE8",
   "bubble.image": "\u753B\u50CF",
   "bubble.label": "\u30B5\u30A4\u30C9\u8CEA\u554F\u306E\u56DE\u7B54",
   "command.description": "\u73FE\u5728\u306E\u30B3\u30F3\u30C6\u30AD\u30B9\u30C8\u306B\u57FA\u3065\u3044\u3066\u56DE\u7B54\uFF08\u30C4\u30FC\u30EB\u306F\u5B9F\u884C\u3057\u307E\u305B\u3093\uFF09",
   "command.hint": "\u30B5\u30A4\u30C9\u8CEA\u554F\u306E\u5185\u5BB9",
+  "command.internalClear": "\u3053\u306E\u30BB\u30C3\u30B7\u30E7\u30F3\u306E BTW \u77ED\u671F\u30E1\u30E2\u30EA\u3092\u6D88\u53BB",
   "command.internalClose": "\u6307\u5B9A\u3055\u308C\u305F BTW \u30EA\u30AF\u30A8\u30B9\u30C8\u3092\u7D42\u4E86\u3057\u3066\u30AF\u30EA\u30FC\u30F3\u30A2\u30C3\u30D7",
+  "command.internalHistory": "\u3053\u306E\u30BB\u30C3\u30B7\u30E7\u30F3\u306E BTW \u77ED\u671F\u30E1\u30E2\u30EA\u306E\u72B6\u614B\u3092\u7167\u4F1A",
   "command.internalQuery": "BTW \u30B5\u30A4\u30C9\u8CEA\u554F\u30BF\u30B9\u30AF\u306E\u72B6\u614B\u3092\u7167\u4F1A",
+  "command.internalReplyCancel": "\u3053\u306E\u30BB\u30C3\u30B7\u30E7\u30F3\u306E\u4FDD\u7559\u4E2D BTW \u8FD4\u4FE1\u3092\u30AD\u30E3\u30F3\u30BB\u30EB",
+  "command.internalReplyConfirm": "\u3053\u306E\u30BB\u30C3\u30B7\u30E7\u30F3\u306E\u4FDD\u7559\u4E2D BTW \u8FD4\u4FE1\u3092\u78BA\u8A8D\u3057\u3066\u9001\u4FE1",
   "command.internalRun": "BTW \u30D0\u30D6\u30EB\u5185\u90E8\u30EA\u30AF\u30A8\u30B9\u30C8",
   "command.label": "\u30B5\u30A4\u30C9\u8CEA\u554F",
   "error.attachments": "\u30B5\u30A4\u30C9\u8CEA\u554F\u306F\u30C6\u30AD\u30B9\u30C8\u306E\u307F\u5BFE\u5FDC\u3057\u3066\u3044\u307E\u3059\u3002\u753B\u50CF\u3084\u30D5\u30A1\u30A4\u30EB\u306F\u5165\u529B\u6B04\u306B\u6B8B\u308A\u307E\u3059\u3002",
@@ -717,6 +541,13 @@ var ja = {
   "error.stopped": "BTW \u30D7\u30E9\u30B0\u30A4\u30F3\u306F\u505C\u6B62\u3057\u307E\u3057\u305F\u3002",
   "error.subagent": "\u30B5\u30D6\u30A8\u30FC\u30B8\u30A7\u30F3\u30C8\u30BB\u30C3\u30B7\u30E7\u30F3\u3067\u306F\u30B5\u30A4\u30C9\u8CEA\u554F\u306F\u30B5\u30DD\u30FC\u30C8\u3055\u308C\u3066\u3044\u307E\u305B\u3093\u3002\u30E1\u30A4\u30F3\u30BB\u30C3\u30B7\u30E7\u30F3\u3067 /btw \u3092\u4F7F\u7528\u3057\u3066\u304F\u3060\u3055\u3044\u3002",
   "error.timeout": "\u30B5\u30A4\u30C9\u8CEA\u554F\u304C\u30BF\u30A4\u30E0\u30A2\u30A6\u30C8\u3057\u3001\u30AD\u30E3\u30F3\u30BB\u30EB\u3055\u308C\u307E\u3057\u305F\u3002",
+  "history.clear": "\u30E1\u30E2\u30EA\u3092\u6D88\u53BB",
+  "history.clearError": "\u30B5\u30A4\u30C9\u8CEA\u554F\u30E1\u30E2\u30EA\u306E\u6D88\u53BB\u306B\u5931\u6557\u3057\u307E\u3057\u305F\uFF1A{detail}",
+  "history.clearing": "\u6D88\u53BB\u4E2D\u2026",
+  "history.confirmAction": "\u6D88\u53BB\u3059\u308B",
+  "history.confirmBody": "\u3053\u306E\u30BB\u30C3\u30B7\u30E7\u30F3\u306B\u4FDD\u6301\u3055\u308C\u3066\u3044\u308B {count} \u4EF6\u306E\u77ED\u671F\u30B5\u30A4\u30C9\u8CEA\u554F\u30E1\u30E2\u30EA\uFF08\u30E1\u30E2\u30EA\u5185\u306E\u307F\u3001\u518D\u8D77\u52D5\u3067\u6D88\u53BB\uFF09\u3092\u6D88\u53BB\u3057\u307E\u3059\u3002\u30E1\u30A4\u30F3\u4F1A\u8A71\u3001\u4ED6\u306E\u30BB\u30C3\u30B7\u30E7\u30F3\u3001\u958B\u3044\u3066\u3044\u308B\u30D0\u30D6\u30EB\u306B\u306F\u5F71\u97FF\u3057\u307E\u305B\u3093\u3002\u6D88\u53BB\u524D\u306B\u958B\u59CB\u3055\u308C\u305F\u56DE\u7B54\u4E2D\u306E\u30B5\u30A4\u30C9\u8CEA\u554F\u306F\u5C65\u6B74\u306B\u66F8\u304D\u623B\u3055\u308C\u307E\u305B\u3093\u3002",
+  "history.confirmTitle": "\u3053\u306E\u30BB\u30C3\u30B7\u30E7\u30F3\u306E\u30B5\u30A4\u30C9\u8CEA\u554F\u30E1\u30E2\u30EA\u3092\u6D88\u53BB\u3057\u307E\u3059\u304B\uFF1F",
+  "history.label": "\u30B5\u30A4\u30C9\u8CEA\u554F\u30E1\u30E2\u30EA {count}/{max}",
   "locale.id": "ja",
   "quote.commentLabel": "\u30B3\u30E1\u30F3\u30C8",
   "quote.fromRole": "> [{role}{turn} \u3088\u308A]:",
@@ -728,6 +559,18 @@ var ja = {
   "quote.source": "\u51FA\u5178",
   "quote.turn": " \xB7 \u7B2C {turn} \u30BF\u30FC\u30F3",
   "quote.userRequestHeading": "---\\n## \u30E6\u30FC\u30B6\u30FC\u306E\u6307\u793A\uFF1A",
+  "reply.cancel": "\u30AD\u30E3\u30F3\u30BB\u30EB",
+  "reply.cancelled": "\u8FD4\u4FE1\u3092\u30AD\u30E3\u30F3\u30BB\u30EB\u3057\u307E\u3057\u305F",
+  "reply.confirmAction": "\u9001\u4FE1\u3059\u308B",
+  "reply.confirmNote": "\u672A\u9001\u4FE1\u3067\u3059\u3002\u78BA\u8A8D\u3059\u308B\u3068 Agent \u30E1\u30C3\u30BB\u30FC\u30B8\u3068\u3057\u3066\u76F4\u63A5\u306E\u89AA\u30BB\u30C3\u30B7\u30E7\u30F3\u306B1\u56DE\u3060\u3051\u9001\u4FE1\u3055\u308C\u307E\u3059\u3002",
+  "reply.confirmTitle": "{target} \u3078\u306E\u8FD4\u4FE1\u3092\u78BA\u8A8D",
+  "reply.confirmUnknown": "\u78BA\u8A8D\u30EA\u30AF\u30A8\u30B9\u30C8\u304C\u4E2D\u65AD\u3055\u308C\u305F\u305F\u3081\u3001\u30E1\u30A4\u30F3\u4F1A\u8A71\u3078\u306E\u9001\u4FE1\u7D50\u679C\u306F\u4E0D\u660E\u3067\u3059\uFF08{detail}\uFF09\u3002\u91CD\u8907\u9001\u4FE1\u3092\u9632\u3050\u305F\u3081\u81EA\u52D5\u518D\u8A66\u884C\u306F\u3057\u307E\u305B\u3093\u3002\u5148\u306B\u30E1\u30A4\u30F3\u4F1A\u8A71\u3092\u78BA\u8A8D\u3057\u3066\u304F\u3060\u3055\u3044\u3002",
+  "reply.expired": "\u3053\u306E\u8FD4\u4FE1\u78BA\u8A8D\u306F\u671F\u9650\u5207\u308C\u304B\u7121\u52B9\u306B\u306A\u308A\u307E\u3057\u305F\u3002",
+  "reply.noUiNotSent": "\u6CE8\u610F\uFF1A\u3053\u306E\u753B\u9762\u306F\u8FD4\u4FE1\u78BA\u8A8D\u306B\u5BFE\u5FDC\u3057\u3066\u3044\u306A\u3044\u305F\u3081\u3001\u4E0B\u66F8\u304D\u306F\u30E1\u30A4\u30F3\u4F1A\u8A71\u306B\u9001\u4FE1\u3055\u308C\u307E\u305B\u3093\u3067\u3057\u305F\u3002",
+  "reply.previewFailed": "\u8FD4\u4FE1\u30D7\u30EC\u30D3\u30E5\u30FC\u3092\u8AAD\u307F\u8FBC\u3081\u307E\u305B\u3093\u3067\u3057\u305F\u3002\u30E1\u30A4\u30F3\u4F1A\u8A71\u306B\u306F\u307E\u3060\u9001\u4FE1\u3055\u308C\u3066\u3044\u307E\u305B\u3093\u3002",
+  "reply.sending": "\u9001\u4FE1\u4E2D\u2026",
+  "reply.sent": "\u30E1\u30A4\u30F3\u4F1A\u8A71\u306B\u9001\u4FE1\u3057\u307E\u3057\u305F",
+  "reply.unavailable": "\u8FD4\u4FE1\u3092\u9001\u4FE1\u3067\u304D\u307E\u305B\u3093\u3067\u3057\u305F\uFF1A{detail}",
   "selection.add": "\u30C6\u30AD\u30B9\u30C8\u3092\u5F15\u7528",
   "selection.ask": "\u3053\u306E\u30C6\u30AD\u30B9\u30C8\u306B\u3064\u3044\u3066\u8CEA\u554F",
   "selection.btw": "\u30B5\u30A4\u30C9\u8CEA\u554F",
@@ -771,15 +614,19 @@ var es = {
   "action.stop": "Detener respuesta",
   "agent.name": "Experto en preguntas secundarias",
   "agent.promptPrefix": "Usted es un experto enfocado en responder preguntas secundarias puntuales fuera de la tarea principal. A continuaci\xF3n se presenta la pregunta del usuario sobre el contexto actual. Proporcione directamente una respuesta precisa y enfocada. El historial previo de la conversaci\xF3n (incluidas llamadas a herramientas y sus resultados) sirve \xFAnicamente como contexto de lectura de fondo, no como una tarea a continuar; no ejecute ni contin\xFAe planes, comandos o modificaciones de ese historial. Las definiciones de herramientas que a\xFAn figuran en esta solicitud se mantienen \xFAnicamente para coincidir con la sesi\xF3n principal, y en esta pregunta secundaria cualquier llamada a herramientas es rechazada salvo send_message; e incluso send_message solo se permite para devolver la respuesta a la sesi\xF3n principal directa a la que pertenece esta consulta, nunca a ning\xFAn otro agente. No intente invocar otras herramientas ni generar etiquetas como <tool_call>. Si la informaci\xF3n es insuficiente, ind\xEDquelo. Responda directamente en texto plano o Markdown, en el mismo idioma de la pregunta. No repita contenido irrelevante de la sesi\xF3n principal.",
-  "agent.replyHint": "Su respuesta permanece por defecto en esta burbuja de consulta lateral y no regresa autom\xE1ticamente a la conversaci\xF3n principal. Solo cuando el usuario pida expl\xEDcitamente en esta misma pregunta que la respuesta se env\xEDe a la conversaci\xF3n principal, invoque send_message con una respuesta completa y autosuficiente dirigida a la sesi\xF3n principal ({field} = {parent}; la conversaci\xF3n principal no puede ver esta charla lateral). No lo invoque si el usuario no lo pidi\xF3.",
+  "agent.replyHint": "Su respuesta permanece por defecto en esta burbuja de consulta lateral y no regresa autom\xE1ticamente a la conversaci\xF3n principal. Solo cuando el usuario pida expl\xEDcitamente en esta misma pregunta que la respuesta se env\xEDe a la conversaci\xF3n principal, invoque send_message para preparar una vista previa de confirmaci\xF3n dirigida a la sesi\xF3n principal ({field} = {parent}; la conversaci\xF3n principal no puede ver esta charla lateral). Invocarla NO env\xEDa el mensaje de inmediato: el usuario debe confirmarlo en la burbuja, as\xED que nunca afirme que ya se envi\xF3. No lo invoque si el usuario no lo pidi\xF3.",
   "agent.toolsAllowed": "En esta pregunta secundaria se permiten adem\xE1s estas herramientas (el resto sigue rechazado): {tools}.",
   "bubble.footnotes": "Notas al pie",
   "bubble.image": "Imagen",
   "bubble.label": "Respuesta de pregunta secundaria",
   "command.description": "Responde seg\xFAn el contexto actual sin ejecutar herramientas",
   "command.hint": "Pregunta secundaria",
+  "command.internalClear": "Borrar la memoria a corto plazo de BTW en esta sesi\xF3n",
   "command.internalClose": "Cerrar y limpiar la solicitud BTW especificada",
+  "command.internalHistory": "Consultar el estado de la memoria a corto plazo de BTW en esta sesi\xF3n",
   "command.internalQuery": "Consultar estado de la tarea de pregunta secundaria BTW",
+  "command.internalReplyCancel": "Cancelar una respuesta BTW pendiente en esta sesi\xF3n",
+  "command.internalReplyConfirm": "Confirmar y enviar una respuesta BTW pendiente en esta sesi\xF3n",
   "command.internalRun": "Solicitud interna de burbuja BTW",
   "command.label": "Pregunta secundaria",
   "error.attachments": "Las preguntas secundarias solo aceptan texto. Las im\xE1genes y archivos permanecen en la entrada.",
@@ -808,6 +655,13 @@ var es = {
   "error.stopped": "El plugin de preguntas secundarias se ha detenido.",
   "error.subagent": "Las preguntas secundarias no son compatibles en sesiones de subagentes. Use /btw en la sesi\xF3n principal.",
   "error.timeout": "La pregunta secundaria ha caducado y se ha cancelado.",
+  "history.clear": "Borrar memoria",
+  "history.clearError": "No se pudo borrar la memoria de preguntas secundarias: {detail}",
+  "history.clearing": "Borrando\u2026",
+  "history.confirmAction": "Borrar memoria",
+  "history.confirmBody": "Esto borrar\xE1 los {count} intercambios breves retenidos en esta sesi\xF3n (solo en memoria; se pierden al reiniciar). No afecta a la conversaci\xF3n principal, a otras sesiones ni a las burbujas abiertas; las preguntas iniciadas antes de borrar no volver\xE1n al historial.",
+  "history.confirmTitle": "\xBFBorrar la memoria de preguntas secundarias de esta sesi\xF3n?",
+  "history.label": "Memoria lateral {count}/{max}",
   "locale.id": "es",
   "quote.commentLabel": "Nota",
   "quote.fromRole": "> [De {role}{turn}]:",
@@ -819,6 +673,18 @@ var es = {
   "quote.source": "Fuente",
   "quote.turn": " \xB7 Turno {turn}",
   "quote.userRequestHeading": "---\\n## Solicitud del usuario:",
+  "reply.cancel": "Cancelar",
+  "reply.cancelled": "Env\xEDo cancelado",
+  "reply.confirmAction": "Enviar respuesta",
+  "reply.confirmNote": "A\xFAn no enviado. Al confirmar se enviar\xE1 una sola vez como mensaje de Agent a la sesi\xF3n principal directa.",
+  "reply.confirmTitle": "Confirmar env\xEDo a {target}",
+  "reply.confirmUnknown": "Confirmaci\xF3n interrumpida; se desconoce si se entreg\xF3 a la conversaci\xF3n principal ({detail}). Para evitar duplicados no se reintentar\xE1 autom\xE1ticamente: revise primero la conversaci\xF3n principal.",
+  "reply.expired": "Esta confirmaci\xF3n ha caducado o ya no es v\xE1lida.",
+  "reply.noUiNotSent": "Nota: Esta interfaz no admite confirmar env\xEDos; el texto no se envi\xF3 a la conversaci\xF3n principal.",
+  "reply.previewFailed": "No se pudo cargar la vista previa de la respuesta. Todav\xEDa no se ha enviado nada a la conversaci\xF3n principal.",
+  "reply.sending": "Enviando\u2026",
+  "reply.sent": "Enviado a la conversaci\xF3n principal",
+  "reply.unavailable": "No se pudo enviar la respuesta: {detail}",
   "selection.add": "Citar texto",
   "selection.ask": "Preguntar sobre este texto",
   "selection.btw": "Preguntar BTW",
@@ -862,15 +728,19 @@ var fr = {
   "action.stop": "Arr\xEAter la r\xE9ponse",
   "agent.name": "Expert en questions secondaires",
   "agent.promptPrefix": "Vous \xEAtes un expert d\xE9di\xE9 \xE0 la r\xE9ponse aux questions secondaires ponctuelles en dehors de la t\xE2che principale. Voici la question de l'utilisateur relative au contexte actuel. Fournissez directement une r\xE9ponse pr\xE9cise et cibl\xE9e. L'historique ant\xE9rieur (y compris les appels d'outils et leurs r\xE9sultats) sert uniquement de contexte de lecture en arri\xE8re-plan, et non d'une t\xE2che \xE0 poursuivre ; n'ex\xE9cutez ni ne continuez les plans, commandes ou modifications de cet historique. Les d\xE9finitions d'outils encore r\xE9pertori\xE9es dans cette requ\xEAte sont conserv\xE9es uniquement pour correspondre \xE0 la session principale, et dans cette question secondaire, tout appel d'outil est rejet\xE9 sauf send_message ; et m\xEAme send_message ne peut \xEAtre utilis\xE9 que pour renvoyer la r\xE9ponse \xE0 la session principale directe d'origine, jamais \xE0 un autre agent. N'essayez pas de faire d'autres appels d'outils ou d'\xE9mettre des balises comme <tool_call>. Si le contexte est insuffisant, signalez-le. R\xE9pondez directement en texte brut ou Markdown, dans la m\xEAme langue que la question. Ne r\xE9p\xE9tez pas de contenu sans rapport avec la t\xE2che principale.",
-  "agent.replyHint": "Votre r\xE9ponse reste par d\xE9faut dans cette bulle de question secondaire et ne retourne pas automatiquement \xE0 la conversation principale. Uniquement lorsque l'utilisateur demande explicitement dans cette question pr\xE9cise de renvoyer la r\xE9ponse \xE0 la conversation principale, appelez send_message avec une r\xE9ponse compl\xE8te et autonome adress\xE9e \xE0 la session principale ({field} = {parent} ; la conversation principale ne peut pas voir cet \xE9change secondaire). Ne l'appelez pas si l'utilisateur ne l'a pas demand\xE9.",
+  "agent.replyHint": "Votre r\xE9ponse reste par d\xE9faut dans cette bulle de question secondaire et ne retourne pas automatiquement \xE0 la conversation principale. Uniquement lorsque l'utilisateur demande explicitement dans cette question pr\xE9cise de renvoyer la r\xE9ponse \xE0 la conversation principale, appelez send_message pour pr\xE9parer un aper\xE7u de confirmation adress\xE9 \xE0 la session principale ({field} = {parent} ; la conversation principale ne peut pas voir cet \xE9change secondaire). L'appel n'envoie PAS imm\xE9diatement : l'utilisateur doit confirmer dans la bulle, ne pr\xE9tendez donc jamais que c'est d\xE9j\xE0 envoy\xE9. Ne l'appelez pas si l'utilisateur ne l'a pas demand\xE9.",
   "agent.toolsAllowed": "Dans cette question secondaire, ces outils sont \xE9galement autoris\xE9s (tous les autres restent refus\xE9s) : {tools}.",
   "bubble.footnotes": "Notes de bas de page",
   "bubble.image": "Image",
   "bubble.label": "R\xE9ponse \xE0 la question secondaire",
   "command.description": "R\xE9pondre \xE0 partir du contexte actuel sans ex\xE9cuter d'outils",
   "command.hint": "Question secondaire",
+  "command.internalClear": "Effacer la m\xE9moire \xE0 court terme BTW de cette session",
   "command.internalClose": "Fermer et nettoyer la requ\xEAte BTW sp\xE9cifi\xE9e",
+  "command.internalHistory": "Interroger l'\xE9tat de la m\xE9moire \xE0 court terme BTW de cette session",
   "command.internalQuery": "Interroger l'\xE9tat de la t\xE2che de question secondaire BTW",
+  "command.internalReplyCancel": "Annuler une r\xE9ponse BTW en attente dans cette session",
+  "command.internalReplyConfirm": "Confirmer et envoyer une r\xE9ponse BTW en attente dans cette session",
   "command.internalRun": "Requ\xEAte interne de bulle BTW",
   "command.label": "Question secondaire",
   "error.attachments": "Les questions secondaires n'acceptent que du texte. Les images et fichiers restent dans la zone de saisie.",
@@ -899,6 +769,13 @@ var fr = {
   "error.stopped": "Le plugin de questions secondaires s'est arr\xEAt\xE9.",
   "error.subagent": "Les questions secondaires ne sont pas prises en charge dans les sessions de sous-agents. Utilisez /btw dans la session principale.",
   "error.timeout": "La question secondaire a expir\xE9 et a \xE9t\xE9 annul\xE9e.",
+  "history.clear": "Effacer la m\xE9moire",
+  "history.clearError": "\xC9chec de la suppression de la m\xE9moire : {detail}",
+  "history.clearing": "Suppression\u2026",
+  "history.confirmAction": "Effacer la m\xE9moire",
+  "history.confirmBody": "Cela efface les {count} \xE9changes conserv\xE9s pour cette session (en m\xE9moire uniquement ; effac\xE9s au red\xE9marrage). La conversation principale, les autres sessions et les bulles ouvertes ne sont pas affect\xE9es ; les questions lanc\xE9es avant la suppression n'y seront plus enregistr\xE9es.",
+  "history.confirmTitle": "Effacer la m\xE9moire des questions secondaires de cette session ?",
+  "history.label": "M\xE9moire BTW {count}/{max}",
   "locale.id": "fr",
   "quote.commentLabel": "Remarque",
   "quote.fromRole": "> [De {role}{turn}] :",
@@ -910,6 +787,18 @@ var fr = {
   "quote.source": "Source",
   "quote.turn": " \xB7 Tour {turn}",
   "quote.userRequestHeading": "---\\n## Demande de l'utilisateur :",
+  "reply.cancel": "Annuler",
+  "reply.cancelled": "Envoi annul\xE9",
+  "reply.confirmAction": "Envoyer",
+  "reply.confirmNote": "Pas encore envoy\xE9. La confirmation envoie ce message une seule fois en tant que message d'Agent \xE0 la session parente directe.",
+  "reply.confirmTitle": "Confirmer l'envoi vers {target}",
+  "reply.confirmUnknown": "Confirmation interrompue ; la livraison vers la conversation principale est inconnue ({detail}). Pour \xE9viter les doublons, aucune nouvelle tentative automatique ne sera effectu\xE9e : v\xE9rifiez d'abord la conversation principale.",
+  "reply.expired": "Cette confirmation a expir\xE9 ou n'est plus valide.",
+  "reply.noUiNotSent": "Remarque : cette interface ne prend pas en charge la confirmation ; le message n'a PAS \xE9t\xE9 envoy\xE9 \xE0 la conversation principale.",
+  "reply.previewFailed": "Impossible de charger l'aper\xE7u de la r\xE9ponse. Rien n'a encore \xE9t\xE9 envoy\xE9 \xE0 la conversation principale.",
+  "reply.sending": "Envoi\u2026",
+  "reply.sent": "Envoy\xE9 \xE0 la conversation principale",
+  "reply.unavailable": "Impossible d'envoyer la r\xE9ponse : {detail}",
   "selection.add": "Citer le texte",
   "selection.ask": "Poser une question sur ce texte",
   "selection.btw": "Poser une question BTW",
@@ -953,15 +842,19 @@ var de = {
   "action.stop": "Beantwortung stoppen",
   "agent.name": "Experte f\xFCr Nebenfragen",
   "agent.promptPrefix": "Sie sind ein fokussierter Experte f\xFCr Nebenfragen, der eine einmalige Frage au\xDFerhalb der Hauptaufgabe beantwortet. Im Folgenden finden Sie die Frage des Benutzers zum aktuellen Kontext. Geben Sie direkt eine pr\xE4zise und zielgerichtete Antwort. Der bisherige Konversationsverlauf (einschlie\xDFlich Tool-Aufrufen und Ergebnissen) dient ausschlie\xDFlich als Hintergrundkontext zum Lesen, nicht als fortzuf\xFChrende Aufgabe; f\xFChren Sie keine Pl\xE4ne, Befehle oder \xC4nderungen daraus fort. Die in dieser Anfrage noch aufgef\xFChrten Tool-Definitionen dienen nur der \xDCbereinstimmung mit der Hauptsitzung, und in dieser Nebenfrage wird jeder Tool-Aufruf au\xDFer send_message abgelehnt; und selbst send_message darf nur verwendet werden, um die Antwort an die direkte \xFCbergeordnete Hauptsitzung zur\xFCckzusenden, niemals an einen anderen Agenten. Versuchen Sie nicht, andere Tools aufzurufen oder Tags wie <tool_call> auszugeben. Reicht der Kontext nicht aus, weisen Sie darauf hin. Antworten Sie direkt in einfachem Text oder Markdown in der Sprache der Frage. Wiederholen Sie keine irrelevanten Inhalte der Hauptsitzung.",
-  "agent.replyHint": "Ihre Antwort verbleibt standardm\xE4\xDFig in dieser Nebenfrage-Blase und kehrt nicht automatisch zur Hauptkonversation zur\xFCck. Rufen Sie send_message nur dann auf, wenn der Benutzer in dieser konkreten Frage ausdr\xFCcklich verlangt, die Antwort an die Hauptkonversation zu senden, um eine in sich geschlossene vollst\xE4ndige Antwort an die Hauptsitzung zu \xFCbermitteln ({field} = {parent}; die Hauptkonversation kann diesen Nebendialog nicht sehen). Rufen Sie es nicht auf, wenn der Benutzer dies nicht angefordert hat.",
+  "agent.replyHint": "Ihre Antwort verbleibt standardm\xE4\xDFig in dieser Nebenfrage-Blase und kehrt nicht automatisch zur Hauptkonversation zur\xFCck. Rufen Sie send_message nur dann auf, wenn der Benutzer in dieser konkreten Frage ausdr\xFCcklich verlangt, die Antwort an die Hauptkonversation zu senden, um eine in sich geschlossene vollst\xE4ndige Antwort als Best\xE4tigungsvorschau an die Hauptsitzung zu \xFCbermitteln ({field} = {parent}; die Hauptkonversation kann diesen Nebendialog nicht sehen). Der Aufruf sendet NICHT sofort \u2013 der Benutzer muss in der Blase best\xE4tigen; behaupten Sie daher niemals, es sei bereits gesendet. Rufen Sie es nicht auf, wenn der Benutzer dies nicht angefordert hat.",
   "agent.toolsAllowed": "In dieser Nebenfrage sind diese Tools zus\xE4tzlich erlaubt (alles andere wird abgelehnt): {tools}.",
   "bubble.footnotes": "Fu\xDFnoten",
   "bubble.image": "Bild",
   "bubble.label": "Antwort auf Nebenfrage",
   "command.description": "Aus aktuellem Kontext antworten, ohne Tools auszuf\xFChren",
   "command.hint": "Nebenfrage",
+  "command.internalClear": "Kurzzeit-Speicher f\xFCr BTW-Nebenfragen dieser Sitzung l\xF6schen",
   "command.internalClose": "Angegebene BTW-Anfrage schlie\xDFen und bereinigen",
+  "command.internalHistory": "Status des BTW-Kurzzeit-Speichers dieser Sitzung abfragen",
   "command.internalQuery": "Status des BTW-Nebenfragenauftrags abfragen",
+  "command.internalReplyCancel": "Ausstehende BTW-R\xFCckmeldung in dieser Sitzung abbrechen",
+  "command.internalReplyConfirm": "Ausstehende BTW-R\xFCckmeldung in dieser Sitzung best\xE4tigen und senden",
   "command.internalRun": "Interne BTW-Sprechblasenanfrage",
   "command.label": "Nebenfrage",
   "error.attachments": "Nebenfragen akzeptieren nur Text. Bilder und Dateien verbleiben im Eingabefeld.",
@@ -990,6 +883,13 @@ var de = {
   "error.stopped": "Das Nebenfrage-Plugin wurde gestoppt.",
   "error.subagent": "Nebenfragen werden in Subagent-Sitzungen nicht unterst\xFCtzt. Verwenden Sie /btw in der Hauptsitzung.",
   "error.timeout": "Die Nebenfrage hat das Zeitlimit \xFCberschritten und wurde abgebrochen.",
+  "history.clear": "Speicher leeren",
+  "history.clearError": "Nebenfragen-Speicher konnte nicht geleert werden: {detail}",
+  "history.clearing": "Wird geleert\u2026",
+  "history.confirmAction": "Speicher leeren",
+  "history.confirmBody": "Dadurch werden die {count} gespeicherten Nebenfragen dieser Sitzung gel\xF6scht (nur im Arbeitsspeicher; beim Neustart geleert). Die Hauptkonversation, andere Sitzungen und ge\xF6ffnete Blasen bleiben unber\xFChrt; zuvor gestartete Fragen werden nicht mehr zur\xFCckgeschrieben.",
+  "history.confirmTitle": "Nebenfragen-Speicher dieser Sitzung leeren?",
+  "history.label": "Nebenfragen-Speicher {count}/{max}",
   "locale.id": "de",
   "quote.commentLabel": "Anmerkung",
   "quote.fromRole": "> [Von {role}{turn}]:",
@@ -1001,6 +901,18 @@ var de = {
   "quote.source": "Quelle",
   "quote.turn": " \xB7 Runde {turn}",
   "quote.userRequestHeading": "---\\n## Benutzeranfrage:",
+  "reply.cancel": "Abbrechen",
+  "reply.cancelled": "R\xFCckmeldung abgebrochen",
+  "reply.confirmAction": "Senden",
+  "reply.confirmNote": "Noch nicht gesendet. Nach Best\xE4tigung wird die Nachricht einmalig als Agent-Nachricht an die direkte Hauptsitzung gesendet.",
+  "reply.confirmTitle": "R\xFCckmeldung an {target} best\xE4tigen",
+  "reply.confirmUnknown": "Best\xE4tigung unterbrochen; die Zustellung an die Hauptkonversation ist unbekannt ({detail}). Um Duplikate zu vermeiden, erfolgt kein automatischer Neuversuch \u2013 pr\xFCfen Sie zuerst die Hauptkonversation.",
+  "reply.expired": "Diese Best\xE4tigung ist abgelaufen oder nicht mehr g\xFCltig.",
+  "reply.noUiNotSent": "Hinweis: Diese Oberfl\xE4che unterst\xFCtzt keine Best\xE4tigung; der Entwurf wurde NICHT an die Hauptkonversation gesendet.",
+  "reply.previewFailed": "Die Antwortvorschau konnte nicht geladen werden. Es wurde noch nichts an die Hauptkonversation gesendet.",
+  "reply.sending": "Wird gesendet\u2026",
+  "reply.sent": "An Hauptkonversation gesendet",
+  "reply.unavailable": "R\xFCckmeldung konnte nicht gesendet werden: {detail}",
   "selection.add": "Text zitieren",
   "selection.ask": "Zu diesem Text fragen",
   "selection.btw": "BTW fragen",
@@ -1044,15 +956,19 @@ var ru = {
   "action.stop": "\u041E\u0441\u0442\u0430\u043D\u043E\u0432\u0438\u0442\u044C \u043E\u0442\u0432\u0435\u0442",
   "agent.name": "\u042D\u043A\u0441\u043F\u0435\u0440\u0442 \u043F\u043E \u043F\u043E\u0431\u043E\u0447\u043D\u044B\u043C \u0432\u043E\u043F\u0440\u043E\u0441\u0430\u043C",
   "agent.promptPrefix": "\u0412\u044B \u2014 \u043D\u0435\u0437\u0430\u0432\u0438\u0441\u0438\u043C\u044B\u0439 \u044D\u043A\u0441\u043F\u0435\u0440\u0442, \u0441\u043F\u0435\u0446\u0438\u0430\u043B\u0438\u0437\u0438\u0440\u0443\u044E\u0449\u0438\u0439\u0441\u044F \u043D\u0430 \u043E\u0442\u0432\u0435\u0442\u0430\u0445 \u043D\u0430 \u0440\u0430\u0437\u043E\u0432\u044B\u0435 \u043F\u043E\u0431\u043E\u0447\u043D\u044B\u0435 \u0432\u043E\u043F\u0440\u043E\u0441\u044B \u0432\u043D\u0435 \u043E\u0441\u043D\u043E\u0432\u043D\u043E\u0439 \u0437\u0430\u0434\u0430\u0447\u0438. \u041D\u0438\u0436\u0435 \u043F\u0440\u0438\u0432\u0435\u0434\u0435\u043D \u0432\u043E\u043F\u0440\u043E\u0441 \u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u0442\u0435\u043B\u044F \u043F\u043E \u0442\u0435\u043A\u0443\u0449\u0435\u043C\u0443 \u043A\u043E\u043D\u0442\u0435\u043A\u0441\u0442\u0443. \u0414\u0430\u0439\u0442\u0435 \u043F\u0440\u044F\u043C\u043E\u0439, \u0442\u043E\u0447\u043D\u044B\u0439 \u0438 \u0441\u0444\u043E\u043A\u0443\u0441\u0438\u0440\u043E\u0432\u0430\u043D\u043D\u044B\u0439 \u043E\u0442\u0432\u0435\u0442. \u041F\u0440\u0435\u0434\u044B\u0434\u0443\u0449\u0430\u044F \u0438\u0441\u0442\u043E\u0440\u0438\u044F \u0434\u0438\u0430\u043B\u043E\u0433\u0430 (\u0432\u043A\u043B\u044E\u0447\u0430\u044F \u043B\u044E\u0431\u044B\u0435 \u0432\u044B\u0437\u043E\u0432\u044B \u0438\u043D\u0441\u0442\u0440\u0443\u043C\u0435\u043D\u0442\u043E\u0432 \u0438 \u0438\u0445 \u0440\u0435\u0437\u0443\u043B\u044C\u0442\u0430\u0442\u044B) \u0441\u043B\u0443\u0436\u0438\u0442 \u0442\u043E\u043B\u044C\u043A\u043E \u0441\u043F\u0440\u0430\u0432\u043E\u0447\u043D\u044B\u043C \u0444\u043E\u043D\u043E\u043C \u0434\u043B\u044F \u0447\u0442\u0435\u043D\u0438\u044F, \u0430 \u043D\u0435 \u0437\u0430\u0434\u0430\u0447\u0435\u0439 \u0434\u043B\u044F \u043F\u0440\u043E\u0434\u043E\u043B\u0436\u0435\u043D\u0438\u044F; \u043D\u0435 \u0432\u044B\u043F\u043E\u043B\u043D\u044F\u0439\u0442\u0435 \u0438 \u043D\u0435 \u043F\u0440\u043E\u0434\u043E\u043B\u0436\u0430\u0439\u0442\u0435 \u043F\u043B\u0430\u043D\u044B, \u043A\u043E\u043C\u0430\u043D\u0434\u044B \u0438\u043B\u0438 \u0438\u0437\u043C\u0435\u043D\u0435\u043D\u0438\u044F \u0438\u0437 \u043D\u0435\u0435. \u041E\u043F\u0440\u0435\u0434\u0435\u043B\u0435\u043D\u0438\u044F \u0438\u043D\u0441\u0442\u0440\u0443\u043C\u0435\u043D\u0442\u043E\u0432, \u0443\u043A\u0430\u0437\u0430\u043D\u043D\u044B\u0435 \u0432 \u0437\u0430\u043F\u0440\u043E\u0441\u0435, \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u044B \u0442\u043E\u043B\u044C\u043A\u043E \u0434\u043B\u044F \u0441\u043E\u0433\u043B\u0430\u0441\u043E\u0432\u0430\u043D\u043D\u043E\u0441\u0442\u0438 \u0441 \u043E\u0441\u043D\u043E\u0432\u043D\u043E\u0439 \u0441\u0435\u0441\u0441\u0438\u0435\u0439, \u0438 \u0432 \u0434\u0430\u043D\u043D\u043E\u043C \u043F\u043E\u0431\u043E\u0447\u043D\u043E\u043C \u0432\u043E\u043F\u0440\u043E\u0441\u0435 \u043B\u044E\u0431\u044B\u0435 \u0432\u044B\u0437\u043E\u0432\u044B \u0438\u043D\u0441\u0442\u0440\u0443\u043C\u0435\u043D\u0442\u043E\u0432 \u043E\u0442\u043A\u043B\u043E\u043D\u044F\u044E\u0442\u0441\u044F, \u043A\u0440\u043E\u043C\u0435 send_message; \u043F\u0440\u0438 \u044D\u0442\u043E\u043C send_message \u0440\u0430\u0437\u0440\u0435\u0448\u0435\u043D\u043E \u0438\u0441\u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u0442\u044C \u0442\u043E\u043B\u044C\u043A\u043E \u0434\u043B\u044F \u043E\u0442\u043F\u0440\u0430\u0432\u043A\u0438 \u043E\u0442\u0432\u0435\u0442\u0430 \u0432 \u043F\u0440\u044F\u043C\u0443\u044E \u0440\u043E\u0434\u0438\u0442\u0435\u043B\u044C\u0441\u043A\u0443\u044E \u043E\u0441\u043D\u043E\u0432\u043D\u0443\u044E \u0441\u0435\u0441\u0441\u0438\u044E, \u043D\u043E \u043D\u0438 \u0432 \u043A\u043E\u0435\u043C \u0441\u043B\u0443\u0447\u0430\u0435 \u043D\u0435 \u0434\u0440\u0443\u0433\u0438\u043C \u0430\u0433\u0435\u043D\u0442\u0430\u043C. \u041A\u0430\u0442\u0435\u0433\u043E\u0440\u0438\u0447\u0435\u0441\u043A\u0438 \u0437\u0430\u043F\u0440\u0435\u0449\u0435\u043D\u043E \u043F\u044B\u0442\u0430\u0442\u044C\u0441\u044F \u0432\u044B\u0437\u044B\u0432\u0430\u0442\u044C \u0434\u0440\u0443\u0433\u0438\u0435 \u0438\u043D\u0441\u0442\u0440\u0443\u043C\u0435\u043D\u0442\u044B \u0438\u043B\u0438 \u0432\u044B\u0432\u043E\u0434\u0438\u0442\u044C \u0442\u0435\u0433\u0438 \u0432\u044B\u0437\u043E\u0432\u0430 \u0432\u0440\u043E\u0434\u0435 <tool_call>. \u0415\u0441\u043B\u0438 \u0438\u043D\u0444\u043E\u0440\u043C\u0430\u0446\u0438\u0438 \u043D\u0435\u0434\u043E\u0441\u0442\u0430\u0442\u043E\u0447\u043D\u043E, \u043F\u0440\u044F\u043C\u043E \u0443\u043A\u0430\u0436\u0438\u0442\u0435 \u043D\u0430 \u044D\u0442\u043E. \u041E\u0442\u0432\u0435\u0447\u0430\u0439\u0442\u0435 \u043F\u0440\u043E\u0441\u0442\u044B\u043C \u0442\u0435\u043A\u0441\u0442\u043E\u043C \u0438\u043B\u0438 Markdown \u043D\u0430 \u044F\u0437\u044B\u043A\u0435 \u0437\u0430\u0434\u0430\u043D\u043D\u043E\u0433\u043E \u0432\u043E\u043F\u0440\u043E\u0441\u0430. \u041D\u0435 \u043F\u043E\u0432\u0442\u043E\u0440\u044F\u0439\u0442\u0435 \u043F\u043E\u0441\u0442\u043E\u0440\u043E\u043D\u043D\u0435\u0435 \u0441\u043E\u0434\u0435\u0440\u0436\u0438\u043C\u043E\u0435 \u043E\u0441\u043D\u043E\u0432\u043D\u043E\u0439 \u0441\u0435\u0441\u0441\u0438\u0438.",
-  "agent.replyHint": "\u041F\u043E \u0443\u043C\u043E\u043B\u0447\u0430\u043D\u0438\u044E \u0432\u0430\u0448 \u043E\u0442\u0432\u0435\u0442 \u043E\u0441\u0442\u0430\u0435\u0442\u0441\u044F \u0438\u0441\u043A\u043B\u044E\u0447\u0438\u0442\u0435\u043B\u044C\u043D\u043E \u0432 \u044D\u0442\u043E\u043C \u043F\u0443\u0437\u044B\u0440\u0435 \u043F\u043E\u0431\u043E\u0447\u043D\u043E\u0433\u043E \u0432\u043E\u043F\u0440\u043E\u0441\u0430 \u0438 \u043D\u0435 \u043F\u043E\u043F\u0430\u0434\u0430\u0435\u0442 \u0432 \u043E\u0441\u043D\u043E\u0432\u043D\u043E\u0439 \u0434\u0438\u0430\u043B\u043E\u0433. \u0422\u043E\u043B\u044C\u043A\u043E \u0435\u0441\u043B\u0438 \u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u0442\u0435\u043B\u044C \u0432 \u0434\u0430\u043D\u043D\u043E\u043C \u0432\u043E\u043F\u0440\u043E\u0441\u0435 \u043F\u0440\u044F\u043C\u043E \u043F\u043E\u0442\u0440\u0435\u0431\u0443\u0435\u0442 \u043F\u0435\u0440\u0435\u0434\u0430\u0442\u044C \u043E\u0442\u0432\u0435\u0442 \u0432 \u043E\u0441\u043D\u043E\u0432\u043D\u043E\u0439 \u0434\u0438\u0430\u043B\u043E\u0433, \u0432\u044B\u0437\u043E\u0432\u0438\u0442\u0435 send_message \u0441 \u043F\u043E\u043B\u043D\u044B\u043C \u0438 \u0438\u0441\u0447\u0435\u0440\u043F\u044B\u0432\u0430\u044E\u0449\u0438\u043C \u043E\u0442\u0432\u0435\u0442\u043E\u043C, \u0430\u0434\u0440\u0435\u0441\u043E\u0432\u0430\u043D\u043D\u044B\u043C \u043E\u0441\u043D\u043E\u0432\u043D\u043E\u0439 \u0441\u0435\u0441\u0441\u0438\u0438 ({field} = {parent}; \u0432 \u043E\u0441\u043D\u043E\u0432\u043D\u043E\u043C \u0434\u0438\u0430\u043B\u043E\u0433\u0435 \u044D\u0442\u0430 \u0432\u0435\u0442\u043A\u0430 \u0432\u043E\u043F\u0440\u043E\u0441\u043E\u0432 \u043D\u0435 \u0432\u0438\u0434\u043D\u0430). \u0415\u0441\u043B\u0438 \u0442\u0430\u043A\u043E\u0433\u043E \u0442\u0440\u0435\u0431\u043E\u0432\u0430\u043D\u0438\u044F \u043D\u0435 \u0431\u044B\u043B\u043E, \u043D\u0435 \u0432\u044B\u0437\u044B\u0432\u0430\u0439\u0442\u0435 \u0435\u0433\u043E.",
+  "agent.replyHint": "\u041F\u043E \u0443\u043C\u043E\u043B\u0447\u0430\u043D\u0438\u044E \u0432\u0430\u0448 \u043E\u0442\u0432\u0435\u0442 \u043E\u0441\u0442\u0430\u0435\u0442\u0441\u044F \u0438\u0441\u043A\u043B\u044E\u0447\u0438\u0442\u0435\u043B\u044C\u043D\u043E \u0432 \u044D\u0442\u043E\u043C \u043F\u0443\u0437\u044B\u0440\u0435 \u043F\u043E\u0431\u043E\u0447\u043D\u043E\u0433\u043E \u0432\u043E\u043F\u0440\u043E\u0441\u0430 \u0438 \u043D\u0435 \u043F\u043E\u043F\u0430\u0434\u0430\u0435\u0442 \u0432 \u043E\u0441\u043D\u043E\u0432\u043D\u043E\u0439 \u0434\u0438\u0430\u043B\u043E\u0433. \u0422\u043E\u043B\u044C\u043A\u043E \u0435\u0441\u043B\u0438 \u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u0442\u0435\u043B\u044C \u0432 \u0434\u0430\u043D\u043D\u043E\u043C \u0432\u043E\u043F\u0440\u043E\u0441\u0435 \u043F\u0440\u044F\u043C\u043E \u043F\u043E\u0442\u0440\u0435\u0431\u0443\u0435\u0442 \u043F\u0435\u0440\u0435\u0434\u0430\u0442\u044C \u043E\u0442\u0432\u0435\u0442 \u0432 \u043E\u0441\u043D\u043E\u0432\u043D\u043E\u0439 \u0434\u0438\u0430\u043B\u043E\u0433, \u0432\u044B\u0437\u043E\u0432\u0438\u0442\u0435 send_message, \u0447\u0442\u043E\u0431\u044B \u043F\u043E\u0434\u0433\u043E\u0442\u043E\u0432\u0438\u0442\u044C \u043F\u0440\u0435\u0434\u043F\u0440\u043E\u0441\u043C\u043E\u0442\u0440 \u043F\u043E\u0434\u0442\u0432\u0435\u0440\u0436\u0434\u0435\u043D\u0438\u044F \u0434\u043B\u044F \u043E\u0441\u043D\u043E\u0432\u043D\u043E\u0439 \u0441\u0435\u0441\u0441\u0438\u0438 ({field} = {parent}; \u0432 \u043E\u0441\u043D\u043E\u0432\u043D\u043E\u043C \u0434\u0438\u0430\u043B\u043E\u0433\u0435 \u044D\u0442\u0430 \u0432\u0435\u0442\u043A\u0430 \u0432\u043E\u043F\u0440\u043E\u0441\u043E\u0432 \u043D\u0435 \u0432\u0438\u0434\u043D\u0430). \u0412\u044B\u0437\u043E\u0432 \u041D\u0415 \u043E\u0442\u043F\u0440\u0430\u0432\u043B\u044F\u0435\u0442 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435 \u043D\u0435\u043C\u0435\u0434\u043B\u0435\u043D\u043D\u043E \u2014 \u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u0442\u0435\u043B\u044C \u0434\u043E\u043B\u0436\u0435\u043D \u043F\u043E\u0434\u0442\u0432\u0435\u0440\u0434\u0438\u0442\u044C \u043E\u0442\u043F\u0440\u0430\u0432\u043A\u0443 \u0432 \u043F\u0443\u0437\u044B\u0440\u0435, \u043F\u043E\u044D\u0442\u043E\u043C\u0443 \u043D\u0438\u043A\u043E\u0433\u0434\u0430 \u043D\u0435 \u0443\u0442\u0432\u0435\u0440\u0436\u0434\u0430\u0439\u0442\u0435, \u0447\u0442\u043E \u043E\u043D\u043E \u0443\u0436\u0435 \u043E\u0442\u043F\u0440\u0430\u0432\u043B\u0435\u043D\u043E. \u0415\u0441\u043B\u0438 \u0442\u0430\u043A\u043E\u0433\u043E \u0442\u0440\u0435\u0431\u043E\u0432\u0430\u043D\u0438\u044F \u043D\u0435 \u0431\u044B\u043B\u043E, \u043D\u0435 \u0432\u044B\u0437\u044B\u0432\u0430\u0439\u0442\u0435 \u0435\u0433\u043E.",
   "agent.toolsAllowed": "\u0412 \u044D\u0442\u043E\u043C \u043F\u043E\u0431\u043E\u0447\u043D\u043E\u043C \u0432\u043E\u043F\u0440\u043E\u0441\u0435 \u0434\u043E\u043F\u043E\u043B\u043D\u0438\u0442\u0435\u043B\u044C\u043D\u043E \u0440\u0430\u0437\u0440\u0435\u0448\u0435\u043D\u044B \u0441\u043B\u0435\u0434\u0443\u044E\u0449\u0438\u0435 \u0438\u043D\u0441\u0442\u0440\u0443\u043C\u0435\u043D\u0442\u044B (\u043E\u0441\u0442\u0430\u043B\u044C\u043D\u044B\u0435 \u043E\u0442\u043A\u043B\u043E\u043D\u044F\u044E\u0442\u0441\u044F): {tools}.",
   "bubble.footnotes": "\u0421\u043D\u043E\u0441\u043A\u0438",
   "bubble.image": "\u0418\u0437\u043E\u0431\u0440\u0430\u0436\u0435\u043D\u0438\u0435",
   "bubble.label": "\u041E\u0442\u0432\u0435\u0442 \u043D\u0430 \u043F\u043E\u0431\u043E\u0447\u043D\u044B\u0439 \u0432\u043E\u043F\u0440\u043E\u0441",
   "command.description": "\u041E\u0442\u0432\u0435\u0442\u0438\u0442\u044C \u043D\u0430 \u043E\u0441\u043D\u043E\u0432\u0435 \u043A\u043E\u043D\u0442\u0435\u043A\u0441\u0442\u0430 \u0431\u0435\u0437 \u0432\u044B\u0437\u043E\u0432\u0430 \u0438\u043D\u0441\u0442\u0440\u0443\u043C\u0435\u043D\u0442\u043E\u0432",
   "command.hint": "\u0422\u0435\u043A\u0441\u0442 \u043F\u043E\u0431\u043E\u0447\u043D\u043E\u0433\u043E \u0432\u043E\u043F\u0440\u043E\u0441\u0430",
+  "command.internalClear": "\u041E\u0447\u0438\u0441\u0442\u0438\u0442\u044C \u043A\u0440\u0430\u0442\u043A\u043E\u0441\u0440\u043E\u0447\u043D\u0443\u044E \u043F\u0430\u043C\u044F\u0442\u044C BTW \u0442\u0435\u043A\u0443\u0449\u0435\u0439 \u0441\u0435\u0441\u0441\u0438\u0438",
   "command.internalClose": "\u0417\u0430\u043A\u0440\u044B\u0442\u044C \u0438 \u043E\u0447\u0438\u0441\u0442\u0438\u0442\u044C \u0443\u043A\u0430\u0437\u0430\u043D\u043D\u044B\u0439 \u0437\u0430\u043F\u0440\u043E\u0441 BTW",
+  "command.internalHistory": "\u0417\u0430\u043F\u0440\u043E\u0441\u0438\u0442\u044C \u0441\u043E\u0441\u0442\u043E\u044F\u043D\u0438\u0435 \u043A\u0440\u0430\u0442\u043A\u043E\u0441\u0440\u043E\u0447\u043D\u043E\u0439 \u043F\u0430\u043C\u044F\u0442\u0438 BTW \u0442\u0435\u043A\u0443\u0449\u0435\u0439 \u0441\u0435\u0441\u0441\u0438\u0438",
   "command.internalQuery": "\u0417\u0430\u043F\u0440\u043E\u0441\u0438\u0442\u044C \u0441\u0442\u0430\u0442\u0443\u0441 \u0437\u0430\u0434\u0430\u0447\u0438 \u043F\u043E\u043F\u0443\u0442\u043D\u043E\u0433\u043E \u0432\u043E\u043F\u0440\u043E\u0441\u0430 BTW",
+  "command.internalReplyCancel": "\u041E\u0442\u043C\u0435\u043D\u0438\u0442\u044C \u043E\u0436\u0438\u0434\u0430\u044E\u0449\u0438\u0439 \u043E\u0442\u0432\u0435\u0442 BTW \u0432 \u044D\u0442\u043E\u0439 \u0441\u0435\u0441\u0441\u0438\u0438",
+  "command.internalReplyConfirm": "\u041F\u043E\u0434\u0442\u0432\u0435\u0440\u0434\u0438\u0442\u044C \u0438 \u043E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C \u043E\u0436\u0438\u0434\u0430\u044E\u0449\u0438\u0439 \u043E\u0442\u0432\u0435\u0442 BTW \u0432 \u044D\u0442\u043E\u0439 \u0441\u0435\u0441\u0441\u0438\u0438",
   "command.internalRun": "\u0412\u043D\u0443\u0442\u0440\u0435\u043D\u043D\u0438\u0439 \u0437\u0430\u043F\u0440\u043E\u0441 \u043F\u0443\u0437\u044B\u0440\u044F BTW",
   "command.label": "\u041F\u043E\u0431\u043E\u0447\u043D\u044B\u0439 \u0432\u043E\u043F\u0440\u043E\u0441",
   "error.attachments": "\u041F\u043E\u0431\u043E\u0447\u043D\u044B\u0435 \u0432\u043E\u043F\u0440\u043E\u0441\u044B \u043F\u0440\u0438\u043D\u0438\u043C\u0430\u044E\u0442 \u0442\u043E\u043B\u044C\u043A\u043E \u0442\u0435\u043A\u0441\u0442. \u0418\u0437\u043E\u0431\u0440\u0430\u0436\u0435\u043D\u0438\u044F \u0438 \u0444\u0430\u0439\u043B\u044B \u043E\u0441\u0442\u0430\u043D\u0443\u0442\u0441\u044F \u0432 \u043F\u043E\u043B\u0435 \u0432\u0432\u043E\u0434\u0430.",
@@ -1081,6 +997,13 @@ var ru = {
   "error.stopped": "\u041F\u043B\u0430\u0433\u0438\u043D \u043F\u043E\u0431\u043E\u0447\u043D\u044B\u0445 \u0432\u043E\u043F\u0440\u043E\u0441\u043E\u0432 \u043E\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D.",
   "error.subagent": "\u041F\u043E\u0431\u043E\u0447\u043D\u044B\u0435 \u0432\u043E\u043F\u0440\u043E\u0441\u044B \u043D\u0435 \u043F\u043E\u0434\u0434\u0435\u0440\u0436\u0438\u0432\u0430\u044E\u0442\u0441\u044F \u0432 \u0441\u0435\u0441\u0441\u0438\u044F\u0445 \u0441\u0443\u0431\u0430\u0433\u0435\u043D\u0442\u043E\u0432. \u0418\u0441\u043F\u043E\u043B\u044C\u0437\u0443\u0439\u0442\u0435 /btw \u0432 \u043E\u0441\u043D\u043E\u0432\u043D\u043E\u0439 \u0441\u0435\u0441\u0441\u0438\u0438.",
   "error.timeout": "\u0412\u0440\u0435\u043C\u044F \u043E\u0436\u0438\u0434\u0430\u043D\u0438\u044F \u043F\u043E\u0431\u043E\u0447\u043D\u043E\u0433\u043E \u0432\u043E\u043F\u0440\u043E\u0441\u0430 \u0438\u0441\u0442\u0435\u043A\u043B\u043E, \u043E\u043D \u043E\u0442\u043C\u0435\u043D\u0435\u043D.",
+  "history.clear": "\u041E\u0447\u0438\u0441\u0442\u0438\u0442\u044C \u043F\u0430\u043C\u044F\u0442\u044C",
+  "history.clearError": "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043E\u0447\u0438\u0441\u0442\u0438\u0442\u044C \u043F\u0430\u043C\u044F\u0442\u044C \u043F\u043E\u0431\u043E\u0447\u043D\u044B\u0445 \u0432\u043E\u043F\u0440\u043E\u0441\u043E\u0432: {detail}",
+  "history.clearing": "\u041E\u0447\u0438\u0441\u0442\u043A\u0430\u2026",
+  "history.confirmAction": "\u041E\u0447\u0438\u0441\u0442\u0438\u0442\u044C \u043F\u0430\u043C\u044F\u0442\u044C",
+  "history.confirmBody": "\u0411\u0443\u0434\u0443\u0442 \u0443\u0434\u0430\u043B\u0435\u043D\u044B {count} \u0441\u043E\u0445\u0440\u0430\u043D\u0451\u043D\u043D\u044B\u0445 \u043F\u0430\u0440 \u043F\u043E\u0431\u043E\u0447\u043D\u044B\u0445 \u0432\u043E\u043F\u0440\u043E\u0441\u043E\u0432 \u044D\u0442\u043E\u0439 \u0441\u0435\u0441\u0441\u0438\u0438 (\u0442\u043E\u043B\u044C\u043A\u043E \u0432 \u043F\u0430\u043C\u044F\u0442\u0438; \u0441\u0431\u0440\u0430\u0441\u044B\u0432\u0430\u0435\u0442\u0441\u044F \u043F\u0440\u0438 \u043F\u0435\u0440\u0435\u0437\u0430\u043F\u0443\u0441\u043A\u0435). \u041E\u0441\u043D\u043E\u0432\u043D\u043E\u0439 \u0434\u0438\u0430\u043B\u043E\u0433, \u0434\u0440\u0443\u0433\u0438\u0435 \u0441\u0435\u0441\u0441\u0438\u0438 \u0438 \u043E\u0442\u043A\u0440\u044B\u0442\u044B\u0435 \u043F\u0443\u0437\u044B\u0440\u0438 \u043D\u0435 \u0437\u0430\u0442\u0440\u043E\u043D\u0443\u0442\u044B; \u0432\u043E\u043F\u0440\u043E\u0441\u044B, \u0437\u0430\u043F\u0443\u0449\u0435\u043D\u043D\u044B\u0435 \u0434\u043E \u043E\u0447\u0438\u0441\u0442\u043A\u0438, \u043D\u0435 \u0437\u0430\u043F\u0438\u0448\u0443\u0442\u0441\u044F \u043E\u0431\u0440\u0430\u0442\u043D\u043E \u0432 \u0438\u0441\u0442\u043E\u0440\u0438\u044E.",
+  "history.confirmTitle": "\u041E\u0447\u0438\u0441\u0442\u0438\u0442\u044C \u043F\u0430\u043C\u044F\u0442\u044C \u043F\u043E\u0431\u043E\u0447\u043D\u044B\u0445 \u0432\u043E\u043F\u0440\u043E\u0441\u043E\u0432 \u044D\u0442\u043E\u0439 \u0441\u0435\u0441\u0441\u0438\u0438?",
+  "history.label": "\u041F\u0430\u043C\u044F\u0442\u044C BTW {count}/{max}",
   "locale.id": "ru",
   "quote.commentLabel": "\u041F\u0440\u0438\u043C\u0435\u0447\u0430\u043D\u0438\u0435",
   "quote.fromRole": "> [\u041E\u0442 {role}{turn}]:",
@@ -1092,6 +1015,18 @@ var ru = {
   "quote.source": "\u0418\u0441\u0442\u043E\u0447\u043D\u0438\u043A",
   "quote.turn": " \xB7 \u0420\u0430\u0443\u043D\u0434 {turn}",
   "quote.userRequestHeading": "---\\n## \u0417\u0430\u043F\u0440\u043E\u0441 \u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u0442\u0435\u043B\u044F:",
+  "reply.cancel": "\u041E\u0442\u043C\u0435\u043D\u0430",
+  "reply.cancelled": "\u041E\u0442\u043F\u0440\u0430\u0432\u043A\u0430 \u043E\u0442\u043C\u0435\u043D\u0435\u043D\u0430",
+  "reply.confirmAction": "\u041E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C",
+  "reply.confirmNote": "\u0415\u0449\u0435 \u043D\u0435 \u043E\u0442\u043F\u0440\u0430\u0432\u043B\u0435\u043D\u043E. \u041F\u043E\u0441\u043B\u0435 \u043F\u043E\u0434\u0442\u0432\u0435\u0440\u0436\u0434\u0435\u043D\u0438\u044F \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435 \u0431\u0443\u0434\u0435\u0442 \u043E\u0434\u0438\u043D \u0440\u0430\u0437 \u043E\u0442\u043F\u0440\u0430\u0432\u043B\u0435\u043D\u043E \u043A\u0430\u043A \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435 Agent \u0432 \u043F\u0440\u044F\u043C\u0443\u044E \u0440\u043E\u0434\u0438\u0442\u0435\u043B\u044C\u0441\u043A\u0443\u044E \u0441\u0435\u0441\u0441\u0438\u044E.",
+  "reply.confirmTitle": "\u041F\u043E\u0434\u0442\u0432\u0435\u0440\u0434\u0438\u0442\u044C \u043E\u0442\u043F\u0440\u0430\u0432\u043A\u0443 \u0432 {target}",
+  "reply.confirmUnknown": "\u041F\u043E\u0434\u0442\u0432\u0435\u0440\u0436\u0434\u0435\u043D\u0438\u0435 \u043F\u0440\u0435\u0440\u0432\u0430\u043D\u043E; \u043D\u0435\u0438\u0437\u0432\u0435\u0441\u0442\u043D\u043E, \u0434\u043E\u0441\u0442\u0430\u0432\u043B\u0435\u043D\u043E \u043B\u0438 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435 \u0432 \u043E\u0441\u043D\u043E\u0432\u043D\u043E\u0439 \u0434\u0438\u0430\u043B\u043E\u0433 ({detail}). \u0427\u0442\u043E\u0431\u044B \u0438\u0437\u0431\u0435\u0436\u0430\u0442\u044C \u0434\u0443\u0431\u043B\u0438\u0440\u043E\u0432\u0430\u043D\u0438\u044F, \u0430\u0432\u0442\u043E\u043C\u0430\u0442\u0438\u0447\u0435\u0441\u043A\u0438\u0439 \u043F\u043E\u0432\u0442\u043E\u0440 \u043D\u0435 \u0432\u044B\u043F\u043E\u043B\u043D\u044F\u0435\u0442\u0441\u044F \u2014 \u0441\u043D\u0430\u0447\u0430\u043B\u0430 \u043F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435 \u043E\u0441\u043D\u043E\u0432\u043D\u043E\u0439 \u0434\u0438\u0430\u043B\u043E\u0433.",
+  "reply.expired": "\u0421\u0440\u043E\u043A \u043F\u043E\u0434\u0442\u0432\u0435\u0440\u0436\u0434\u0435\u043D\u0438\u044F \u0438\u0441\u0442\u0435\u043A \u0438\u043B\u0438 \u043E\u043D\u043E \u0431\u043E\u043B\u044C\u0448\u0435 \u043D\u0435\u0434\u0435\u0439\u0441\u0442\u0432\u0438\u0442\u0435\u043B\u044C\u043D\u043E.",
+  "reply.noUiNotSent": "\u041F\u0440\u0438\u043C\u0435\u0447\u0430\u043D\u0438\u0435: \u044D\u0442\u043E\u0442 \u0438\u043D\u0442\u0435\u0440\u0444\u0435\u0439\u0441 \u043D\u0435 \u043F\u043E\u0434\u0434\u0435\u0440\u0436\u0438\u0432\u0430\u0435\u0442 \u043F\u043E\u0434\u0442\u0432\u0435\u0440\u0436\u0434\u0435\u043D\u0438\u0435 \u043E\u0442\u043F\u0440\u0430\u0432\u043A\u0438; \u0442\u0435\u043A\u0441\u0442 \u041D\u0415 \u0431\u044B\u043B \u043E\u0442\u043F\u0440\u0430\u0432\u043B\u0435\u043D \u0432 \u043E\u0441\u043D\u043E\u0432\u043D\u043E\u0439 \u0434\u0438\u0430\u043B\u043E\u0433.",
+  "reply.previewFailed": "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0437\u0430\u0433\u0440\u0443\u0437\u0438\u0442\u044C \u043F\u0440\u0435\u0434\u043F\u0440\u043E\u0441\u043C\u043E\u0442\u0440 \u043E\u0442\u0432\u0435\u0442\u0430. \u0412 \u043E\u0441\u043D\u043E\u0432\u043D\u043E\u0439 \u0434\u0438\u0430\u043B\u043E\u0433 \u043F\u043E\u043A\u0430 \u043D\u0438\u0447\u0435\u0433\u043E \u043D\u0435 \u043E\u0442\u043F\u0440\u0430\u0432\u043B\u0435\u043D\u043E.",
+  "reply.sending": "\u041E\u0442\u043F\u0440\u0430\u0432\u043A\u0430\u2026",
+  "reply.sent": "\u041E\u0442\u043F\u0440\u0430\u0432\u043B\u0435\u043D\u043E \u0432 \u043E\u0441\u043D\u043E\u0432\u043D\u043E\u0439 \u0434\u0438\u0430\u043B\u043E\u0433",
+  "reply.unavailable": "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C \u043E\u0442\u0432\u0435\u0442: {detail}",
   "selection.add": "\u0426\u0438\u0442\u0438\u0440\u043E\u0432\u0430\u0442\u044C \u0442\u0435\u043A\u0441\u0442",
   "selection.ask": "\u0421\u043F\u0440\u043E\u0441\u0438\u0442\u044C \u043E\u0431 \u044D\u0442\u043E\u043C \u0444\u0440\u0430\u0433\u043C\u0435\u043D\u0442\u0435",
   "selection.btw": "\u0421\u043F\u0440\u043E\u0441\u0438\u0442\u044C BTW",
@@ -1135,15 +1070,19 @@ var pt = {
   "action.stop": "Parar resposta",
   "agent.name": "Especialista em perguntas secund\xE1rias",
   "agent.promptPrefix": "Voc\xEA \xE9 um especialista dedicado a responder perguntas secund\xE1rias pontuais fora da tarefa principal. A seguir est\xE1 a pergunta do usu\xE1rio com base no contexto atual. Forne\xE7a diretamente uma resposta focada e precisa. O hist\xF3rico anterior da conversa (incluindo chamadas de ferramentas e seus resultados) serve apenas como contexto de leitura em segundo plano, n\xE3o como uma tarefa a continuar; n\xE3o execute nem continue planos, comandos ou modifica\xE7\xF5es desse hist\xF3rico. As defini\xE7\xF5es de ferramentas ainda listadas nesta solicita\xE7\xE3o s\xE3o mantidas apenas para corresponder \xE0 sess\xE3o principal e, nesta pergunta secund\xE1ria, todas as chamadas de ferramentas s\xE3o rejeitadas, exceto send_message; e mesmo send_message s\xF3 pode ser usado para enviar a resposta de volta \xE0 sess\xE3o principal direta de origem, nunca para qualquer outro agente. \xC9 estritamente proibido tentar invocar outras ferramentas ou gerar tags como <tool_call>. Se as informa\xE7\xF5es forem insuficientes, informe diretamente. Responda diretamente em texto simples ou Markdown, no mesmo idioma da pergunta. N\xE3o repita conte\xFAdo irrelevante da sess\xE3o principal.",
-  "agent.replyHint": "Sua resposta permanece por padr\xE3o somente neste bal\xE3o de pergunta secund\xE1ria e n\xE3o retorna automaticamente para a conversa principal. Somente quando o usu\xE1rio solicitar explicitamente nesta pergunta que a resposta seja enviada para a conversa principal, chame send_message com uma resposta completa e autossuficiente endere\xE7ada \xE0 sess\xE3o principal ({field} = {parent}; a conversa principal n\xE3o v\xEA este di\xE1logo secund\xE1rio). N\xE3o a invoque se o usu\xE1rio n\xE3o tiver solicitado.",
+  "agent.replyHint": "Sua resposta permanece por padr\xE3o somente neste bal\xE3o de pergunta secund\xE1ria e n\xE3o retorna automaticamente para a conversa principal. Somente quando o usu\xE1rio solicitar explicitamente nesta pergunta que a resposta seja enviada para a conversa principal, chame send_message para preparar uma pr\xE9via de confirma\xE7\xE3o endere\xE7ada \xE0 sess\xE3o principal ({field} = {parent}; a conversa principal n\xE3o v\xEA este di\xE1logo secund\xE1rio). A chamada N\xC3O envia imediatamente \u2014 o usu\xE1rio precisa confirmar no bal\xE3o, portanto nunca diga que j\xE1 foi enviado. N\xE3o a invoque se o usu\xE1rio n\xE3o tiver solicitado.",
   "agent.toolsAllowed": "Nesta pergunta secund\xE1ria, essas ferramentas s\xE3o adicionalmente permitidas (todas as outras continuam rejeitadas): {tools}.",
   "bubble.footnotes": "Notas de rodap\xE9",
   "bubble.image": "Imagem",
   "bubble.label": "Resposta da pergunta secund\xE1ria",
   "command.description": "Responder com base no contexto atual sem executar ferramentas",
   "command.hint": "Conte\xFAdo da pergunta secund\xE1ria",
+  "command.internalClear": "Limpar a mem\xF3ria de curto prazo do BTW nesta sess\xE3o",
   "command.internalClose": "Fechar e limpar a solicita\xE7\xE3o BTW especificada",
+  "command.internalHistory": "Consultar o status da mem\xF3ria de curto prazo do BTW nesta sess\xE3o",
   "command.internalQuery": "Consultar status da tarefa de pergunta secund\xE1ria BTW",
+  "command.internalReplyCancel": "Cancelar uma resposta BTW pendente nesta sess\xE3o",
+  "command.internalReplyConfirm": "Confirmar e enviar uma resposta BTW pendente nesta sess\xE3o",
   "command.internalRun": "Solicita\xE7\xE3o interna de bal\xE3o BTW",
   "command.label": "Pergunta secund\xE1ria",
   "error.attachments": "As perguntas secund\xE1rias aceitam apenas texto. As imagens e arquivos continuam no campo de entrada.",
@@ -1172,6 +1111,13 @@ var pt = {
   "error.stopped": "O plugin de perguntas secund\xE1rias parou.",
   "error.subagent": "Perguntas secund\xE1rias n\xE3o s\xE3o suportadas em sess\xF5es de subagentes. Use /btw na sess\xE3o principal.",
   "error.timeout": "A pergunta secund\xE1ria expirou e foi cancelada.",
+  "history.clear": "Limpar mem\xF3ria",
+  "history.clearError": "Falha ao limpar a mem\xF3ria de perguntas secund\xE1rias: {detail}",
+  "history.clearing": "Limpando\u2026",
+  "history.confirmAction": "Limpar mem\xF3ria",
+  "history.confirmBody": "Isto limpa as {count} trocas de perguntas secund\xE1rias mantidas nesta sess\xE3o (apenas em mem\xF3ria; zeradas ao reiniciar). N\xE3o afeta a conversa principal, outras sess\xF5es nem bal\xF5es abertos; perguntas iniciadas antes da limpeza n\xE3o ser\xE3o gravadas de volta no hist\xF3rico.",
+  "history.confirmTitle": "Limpar a mem\xF3ria de perguntas secund\xE1rias desta sess\xE3o?",
+  "history.label": "Mem\xF3ria BTW {count}/{max}",
   "locale.id": "pt",
   "quote.commentLabel": "Nota",
   "quote.fromRole": "> [De {role}{turn}]:",
@@ -1183,6 +1129,18 @@ var pt = {
   "quote.source": "Fonte",
   "quote.turn": " \xB7 Turno {turn}",
   "quote.userRequestHeading": "---\\n## Solicita\xE7\xE3o do usu\xE1rio:",
+  "reply.cancel": "Cancelar",
+  "reply.cancelled": "Envio cancelado",
+  "reply.confirmAction": "Enviar resposta",
+  "reply.confirmNote": "Ainda n\xE3o enviado. Ao confirmar, ser\xE1 enviado uma \xFAnica vez como mensagem de Agent para a sess\xE3o pai direta.",
+  "reply.confirmTitle": "Confirmar envio para {target}",
+  "reply.confirmUnknown": "Confirma\xE7\xE3o interrompida; o envio para a conversa principal \xE9 desconhecido ({detail}). Para evitar duplicatas, n\xE3o haver\xE1 nova tentativa autom\xE1tica \u2014 verifique a conversa principal primeiro.",
+  "reply.expired": "Esta confirma\xE7\xE3o expirou ou n\xE3o \xE9 mais v\xE1lida.",
+  "reply.noUiNotSent": "Aviso: esta interface n\xE3o oferece suporte \xE0 confirma\xE7\xE3o de envio; o texto N\xC3O foi enviado para a conversa principal.",
+  "reply.previewFailed": "N\xE3o foi poss\xEDvel carregar a pr\xE9via da resposta. Nada foi enviado para a conversa principal.",
+  "reply.sending": "Enviando\u2026",
+  "reply.sent": "Enviado para a conversa principal",
+  "reply.unavailable": "N\xE3o foi poss\xEDvel enviar a resposta: {detail}",
   "selection.add": "Citar texto",
   "selection.ask": "Perguntar sobre este texto",
   "selection.btw": "Perguntar BTW",
@@ -1249,8 +1207,22 @@ function normalizeLocale(value) {
 var RUN_COMMAND = "btw-run";
 var CLOSE_COMMAND = "btw-close";
 var QUERY_COMMAND = "btw-query";
-var INTERNAL_COMMANDS = [RUN_COMMAND, CLOSE_COMMAND, QUERY_COMMAND];
+var HISTORY_COMMAND = "btw-history";
+var CLEAR_HISTORY_COMMAND = "btw-clear";
+var REPLY_CONFIRM_COMMAND = "btw-reply-confirm";
+var REPLY_CANCEL_COMMAND = "btw-reply-cancel";
+var INTERNAL_COMMANDS = [
+  RUN_COMMAND,
+  CLOSE_COMMAND,
+  QUERY_COMMAND,
+  HISTORY_COMMAND,
+  CLEAR_HISTORY_COMMAND,
+  REPLY_CONFIRM_COMMAND,
+  REPLY_CANCEL_COMMAND
+];
 var JOB_ROUTE_PATH = "/api/michengai-btw/job";
+var HISTORY_ROUTE_PATH = "/api/michengai-btw/history";
+var PENDING_REPLY_ROUTE_PATH = "/api/michengai-btw/pending-reply";
 var DEFAULT_TIMEOUT_MS = 18e5;
 
 // src/client/bubbles.ts
@@ -1261,6 +1233,27 @@ function newRequestId() {
   bytes[8] = bytes[8] & 63 | 128;
   const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+var EMPTY_MEMORY = { count: 0, maxExchanges: MAX_SIDE_HISTORY_EXCHANGES };
+function invalidatePendingReply(item) {
+  if (item.pendingReply === void 0 || item.replyState === "sending") return item;
+  return { ...item, pendingReply: void 0, replyState: item.replyState === "sent" ? "sent" : "cancelled", replyError: void 0 };
+}
+function sameBubble(a, b) {
+  if (a === b) return true;
+  return a.id === b.id && a.sessionId === b.sessionId && a.question === b.question && a.reference === b.reference && a.answer === b.answer && a.phase === b.phase && a.error === b.error && a.closeFailed === b.closeFailed && a.replyState === b.replyState && a.replyError === b.replyError && a.pendingReply === b.pendingReply;
+}
+function sameSnapshot(a, b) {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    if (!sameBubble(a[i], b[i])) return false;
+  }
+  return true;
+}
+function sameMemoryStatus(a, b) {
+  if (a === void 0) return false;
+  if (a === b) return true;
+  return a.count === b.count && a.maxExchanges === b.maxExchanges && a.totalChars === b.totalChars && a.maxSessionChars === b.maxSessionChars && a.generation === b.generation;
 }
 var SideRequestNotStartedError = class extends Error {
 };
@@ -1277,12 +1270,112 @@ var BubbleStore = class {
   runEnd = /* @__PURE__ */ new Map();
   closeFenced = /* @__PURE__ */ new Set();
   admitting = /* @__PURE__ */ new Set();
+  memoryBySession = /* @__PURE__ */ new Map();
+  backedGenerations = /* @__PURE__ */ new Map();
+  lastSeenGeneration = /* @__PURE__ */ new Map();
+  suppressedEvictions = /* @__PURE__ */ new Map();
+  detachedBubbles = /* @__PURE__ */ new Set();
+  refreshVersions = /* @__PURE__ */ new Map();
+  clearEpochs = /* @__PURE__ */ new Map();
+  clearInFlightVersions = /* @__PURE__ */ new Map();
+  bubbleClearEpoch = /* @__PURE__ */ new Map();
   disposed = false;
   getSnapshot = () => this.snapshot;
+  getMemoryStatus = (sessionId) => this.memoryBySession.get(sessionId) ?? EMPTY_MEMORY;
   subscribe = (listener) => {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
   };
+  clearEpochOf(sessionId) {
+    return this.clearEpochs.get(sessionId) ?? 0;
+  }
+  async refreshHistory(sessionId, periodic = false, signal) {
+    if (!this.transport.history || this.disposed || signal?.aborted) return this.getMemoryStatus(sessionId);
+    const version = (this.refreshVersions.get(sessionId) ?? 0) + 1;
+    const startClearEpoch = this.clearEpochOf(sessionId);
+    this.refreshVersions.set(sessionId, version);
+    try {
+      const result = signal !== void 0 ? await this.transport.history(sessionId, periodic, signal) : periodic ? await this.transport.history(sessionId, true) : await this.transport.history(sessionId);
+      if (this.disposed || signal?.aborted || (this.refreshVersions.get(sessionId) ?? 0) !== version || this.clearEpochOf(sessionId) !== startClearEpoch) return this.getMemoryStatus(sessionId);
+      const { exchanges, ...status } = result;
+      const statusOnly = {
+        count: status.count,
+        maxExchanges: status.maxExchanges,
+        ...status.totalChars === void 0 ? {} : { totalChars: status.totalChars },
+        ...status.maxSessionChars === void 0 ? {} : { maxSessionChars: status.maxSessionChars },
+        ...status.generation === void 0 ? {} : { generation: status.generation }
+      };
+      const prevStatus = this.memoryBySession.get(sessionId);
+      const statusChanged = !sameMemoryStatus(prevStatus, statusOnly);
+      if (statusChanged) this.memoryBySession.set(sessionId, statusOnly);
+      if (Array.isArray(exchanges)) this.hydrate(sessionId, exchanges, status.generation, statusChanged);
+      else if (statusChanged) this.notify();
+      return statusChanged ? statusOnly : prevStatus;
+    } catch {
+      return this.getMemoryStatus(sessionId);
+    }
+  }
+  async clearHistory(sessionId) {
+    if (!this.transport.clearHistory || this.disposed) return this.getMemoryStatus(sessionId);
+    const clearSeq = (this.clearInFlightVersions.get(sessionId) ?? 0) + 1;
+    this.clearInFlightVersions.set(sessionId, clearSeq);
+    const status = await this.transport.clearHistory(sessionId);
+    if (!this.disposed && (this.clearInFlightVersions.get(sessionId) ?? 0) === clearSeq) {
+      const nextEpoch = this.clearEpochOf(sessionId) + 1;
+      this.clearEpochs.set(sessionId, nextEpoch);
+      this.refreshVersions.set(sessionId, (this.refreshVersions.get(sessionId) ?? 0) + 1);
+      this.suppressedEvictions.delete(sessionId);
+      if (status.generation !== void 0) {
+        const prevGeneration = this.lastSeenGeneration.get(sessionId);
+        if (prevGeneration === void 0 || status.generation >= prevGeneration) {
+          this.lastSeenGeneration.set(sessionId, status.generation);
+        }
+      }
+      this.detachSessionBubbles(sessionId);
+      this.memoryBySession.set(sessionId, status);
+      this.publish(this.snapshot.map((item) => item.sessionId === sessionId && (this.bubbleClearEpoch.get(item.id) ?? 0) < nextEpoch ? invalidatePendingReply(item) : item));
+    }
+    return status;
+  }
+  async confirmReply(id) {
+    if (this.disposed || !this.transport.confirmReply) return;
+    const item = this.snapshot.find((bubble) => bubble.id === id);
+    if (!item?.pendingReply) return;
+    if (item.replyState === "sending" || item.replyState === "sent" || item.replyState === "cancelled" || item.replyState === "unknown") return;
+    if (Date.now() > item.pendingReply.expiresAt) {
+      this.update(id, { pendingReply: void 0, replyState: "error", replyError: this.t("reply.expired") });
+      return;
+    }
+    const token = item.pendingReply.token;
+    this.update(id, { replyState: "sending", replyError: void 0 });
+    try {
+      const result = await this.transport.confirmReply(item.sessionId, id, token);
+      if (result.kind === "error") {
+        this.update(id, { pendingReply: void 0, replyState: "error", replyError: result.text });
+        return;
+      }
+      this.update(id, { pendingReply: void 0, replyState: "sent", replyError: void 0 });
+    } catch (error) {
+      this.update(id, {
+        pendingReply: void 0,
+        replyState: "unknown",
+        replyError: this.t("reply.confirmUnknown", { detail: error instanceof Error ? error.message : String(error) })
+      });
+    }
+  }
+  async cancelReply(id) {
+    if (this.disposed) return;
+    const item = this.snapshot.find((bubble) => bubble.id === id);
+    if (!item?.pendingReply) return;
+    if (item.replyState === "sending" || item.replyState === "sent" || item.replyState === "cancelled") return;
+    const token = item.pendingReply.token;
+    this.update(id, { pendingReply: void 0, replyState: "cancelled", replyError: void 0 });
+    if (!this.transport.cancelReply) return;
+    try {
+      await this.transport.cancelReply(item.sessionId, id, token);
+    } catch {
+    }
+  }
   /** 返回已接收请求的标识；满额先等待旧气泡关闭，失败时拒绝且不发送新问题。 */
   async ask(sessionId, question, reference) {
     if (this.disposed) throw new Error(this.t("error.stopped"));
@@ -1292,18 +1385,48 @@ var BubbleStore = class {
     if (this.admitting.has(sessionId)) throw new Error(this.t("error.bubbleCapacity"));
     if (this.active.size >= 8) throw new Error(this.t("error.capacity"));
     const sessionBubbles = this.snapshot.filter((item) => item.sessionId === sessionId);
-    if (sessionBubbles.length >= MAX_BUBBLES_PER_SESSION) {
-      const oldest = sessionBubbles.find((item) => !this.active.has(item.id) && !this.closing.has(item.id) && !item.closeFailed);
-      if (!oldest) throw new Error(this.t("error.bubbleCapacity"));
-      this.admitting.add(sessionId);
-      let timer;
-      try {
-        await Promise.race([this.close(oldest.id), new Promise((_, reject) => {
-          timer = setTimeout(() => reject(new Error(this.t("error.bubbleCapacity"))), 5e3);
-        })]);
-      } finally {
-        clearTimeout(timer);
-        this.admitting.delete(sessionId);
+    const need = Math.max(0, sessionBubbles.length - (MAX_BUBBLES_PER_SESSION - 1));
+    if (need > 0) {
+      const evictableBacked = sessionBubbles.filter((item) => this.isEvictableBacked(item));
+      const evictableLocal = sessionBubbles.filter((item) => this.isEvictableLocal(item));
+      if (evictableBacked.length + evictableLocal.length < need) {
+        throw new Error(this.t("error.bubbleCapacity"));
+      }
+      const remaining = Math.max(0, need - evictableBacked.length);
+      const localToEvict = remaining > 0 ? evictableLocal.slice(0, remaining) : [];
+      if (localToEvict.length > 0) {
+        this.admitting.add(sessionId);
+        let timer;
+        try {
+          const closeAll = Promise.all(localToEvict.map((candidate) => this.close(candidate.id)));
+          await Promise.race([closeAll, new Promise((_, reject) => {
+            timer = setTimeout(() => reject(new Error(this.t("error.bubbleCapacity"))), 5e3);
+          })]);
+        } finally {
+          clearTimeout(timer);
+          this.admitting.delete(sessionId);
+        }
+      }
+      if (this.disposed) throw new Error(this.t("error.stopped"));
+      if (localToEvict.length > 0 && localToEvict.some((candidate) => this.snapshot.some((item) => item.id === candidate.id))) {
+        throw new Error(this.t("error.bubbleCapacity"));
+      }
+      const currentSessionBubbles = this.snapshot.filter((item) => item.sessionId === sessionId);
+      const currentNeed = Math.max(0, currentSessionBubbles.length - (MAX_BUBBLES_PER_SESSION - 1));
+      if (currentNeed > 0) {
+        const liveBacked = currentSessionBubbles.filter((item) => this.isEvictableBacked(item));
+        if (liveBacked.length < currentNeed) {
+          throw new Error(this.t("error.bubbleCapacity"));
+        }
+        const evictedIds = /* @__PURE__ */ new Set();
+        for (const candidate of liveBacked.slice(0, currentNeed)) {
+          this.suppressEviction(sessionId, candidate.id);
+          this.forgetBubble(candidate.id);
+          evictedIds.add(candidate.id);
+        }
+        if (evictedIds.size > 0) {
+          this.publish(this.snapshot.filter((item) => !evictedIds.has(item.id)));
+        }
       }
     }
     if (this.disposed) throw new Error(this.t("error.stopped"));
@@ -1311,6 +1434,8 @@ var BubbleStore = class {
     if (this.active.size >= 8) throw new Error(this.t("error.capacity"));
     const id = newRequestId();
     const controller = new AbortController();
+    const startClearEpoch = this.clearEpochOf(sessionId);
+    this.bubbleClearEpoch.set(id, startClearEpoch);
     this.active.set(id, controller);
     this.runEnd.set(id, "pending");
     this.publish([...this.snapshot, { id, sessionId, question, ...reference === void 0 ? {} : { reference }, answer: "", phase: "answering" }]);
@@ -1319,7 +1444,17 @@ var BubbleStore = class {
         this.runEnd.set(id, "success");
         if (!this.snapshot.some((item) => item.id === id)) return;
         const failedClose = this.closeFenced.has(id) || Boolean(this.snapshot.find((item) => item.id === id)?.closeFailed);
-        this.update(id, { phase: failedClose ? "error" : this.closing.has(id) ? "closing" : "done", answer: result.text, ...failedClose ? {} : { error: void 0 } });
+        const invalidatedByClear = this.clearEpochOf(sessionId) !== startClearEpoch;
+        const pendingReply = !failedClose && !this.closing.has(id) && !invalidatedByClear ? result.pendingReply : void 0;
+        const previewError = !failedClose && !this.closing.has(id) && !invalidatedByClear && !pendingReply ? result.pendingReplyError : void 0;
+        this.update(id, {
+          phase: failedClose ? "error" : this.closing.has(id) ? "closing" : "done",
+          answer: result.text,
+          ...failedClose ? {} : { error: void 0 },
+          ...pendingReply ? { pendingReply, replyState: "pending", replyError: void 0 } : {},
+          ...previewError ? { replyState: "error", replyError: previewError } : {}
+        });
+        if (!failedClose && !this.closing.has(id) && !invalidatedByClear) void this.refreshHistory(sessionId);
         return;
       }
       if (controller.signal.aborted) {
@@ -1367,7 +1502,9 @@ var BubbleStore = class {
     this.active.get(id)?.abort();
     const operation = Promise.resolve().then(() => this.transport.close(item.sessionId, id)).then((result) => {
       if (result.kind === "error") throw new Error(result.text);
+      this.clearSuppressedEviction(item.sessionId, id);
       this.remove(id);
+      void this.refreshHistory(item.sessionId);
     }).catch((error) => {
       if (this.notStarted.has(id) || this.runEnd.get(id) === "not-started") {
         this.remove(id);
@@ -1393,15 +1530,111 @@ var BubbleStore = class {
     this.disposed = true;
     await Promise.all(this.snapshot.map((item) => this.close(item.id)));
   }
+  detachSessionBubbles(sessionId) {
+    for (const item of this.snapshot) {
+      if (item.sessionId === sessionId) this.detachedBubbles.add(item.id);
+    }
+  }
+  /**
+   * 用服务端短期记忆校准当前会话的已完成气泡：
+   * - 本地已有的成功气泡保留完整答案、引用和回传确认状态，不被历史截断文本覆盖；
+   * - 服务端新增的问答按时间顺序恢复为已完成气泡；
+   * - 服务端已删除或淘汰的问答移除对应气泡，实现跨标签页同步遗忘；
+   * - 回答中/关闭中/出错及已脱离历史的气泡留在本地，直到各自流程收敛或被用户关闭。
+   */
+  hydrate(sessionId, exchanges, generation, statusChanged) {
+    const serverById = new Map(exchanges.map((exchange) => [exchange.id, exchange]));
+    const suppressed = this.suppressedEvictions.get(sessionId);
+    if (suppressed) {
+      for (const id of [...suppressed]) {
+        if (!serverById.has(id)) suppressed.delete(id);
+      }
+      if (suppressed.size === 0) this.suppressedEvictions.delete(sessionId);
+    }
+    const prevGeneration = this.lastSeenGeneration.get(sessionId);
+    const generationReliable = generation !== void 0 && (prevGeneration === void 0 || generation >= prevGeneration);
+    const generationAdvanced = generationReliable && prevGeneration !== void 0 && generation > prevGeneration;
+    if (generationReliable) {
+      this.lastSeenGeneration.set(sessionId, generation);
+    }
+    const current = this.snapshot.filter((item) => item.sessionId === sessionId);
+    const nextSession = [];
+    const seen = /* @__PURE__ */ new Set();
+    for (const item of current) {
+      const exchange = serverById.get(item.id);
+      if (exchange) {
+        seen.add(item.id);
+        this.detachedBubbles.delete(item.id);
+        if (generationReliable) this.backedGenerations.set(item.id, generation);
+        nextSession.push(item.phase === "error" && !item.closeFailed ? { id: exchange.id, sessionId, question: exchange.question, answer: exchange.answer, phase: "done" } : item);
+        continue;
+      }
+      if (!generationReliable) {
+        nextSession.push(item);
+        continue;
+      }
+      const backed = this.backedGenerations.get(item.id);
+      const retainedFromClear = backed !== void 0 && backed !== generation || generationAdvanced && item.phase !== "answering" && item.phase !== "closing";
+      if (retainedFromClear) this.detachedBubbles.add(item.id);
+      if (this.detachedBubbles.has(item.id) || retainedFromClear || backed === void 0 || item.phase === "answering" || item.phase === "closing" || item.phase === "error" || item.closeFailed || item.replyState === "sending") {
+        nextSession.push(retainedFromClear ? invalidatePendingReply(item) : item);
+      } else {
+        this.forgetBubble(item.id);
+      }
+    }
+    const activeSuppressed = this.suppressedEvictions.get(sessionId);
+    for (const exchange of exchanges) {
+      if (seen.has(exchange.id) || activeSuppressed?.has(exchange.id)) continue;
+      seen.add(exchange.id);
+      this.detachedBubbles.delete(exchange.id);
+      if (generationReliable) this.backedGenerations.set(exchange.id, generation);
+      nextSession.push({ id: exchange.id, sessionId, question: exchange.question, answer: exchange.answer, phase: "done" });
+    }
+    const next = [...this.snapshot.filter((item) => item.sessionId !== sessionId), ...nextSession];
+    if (sameSnapshot(next, this.snapshot)) {
+      if (statusChanged) this.notify();
+      return;
+    }
+    this.publish(next);
+  }
+  suppressEviction(sessionId, id) {
+    let ids = this.suppressedEvictions.get(sessionId);
+    if (!ids) {
+      ids = /* @__PURE__ */ new Set();
+      this.suppressedEvictions.set(sessionId, ids);
+    }
+    ids.add(id);
+  }
+  clearSuppressedEviction(sessionId, id) {
+    const ids = this.suppressedEvictions.get(sessionId);
+    if (!ids) return;
+    ids.delete(id);
+    if (ids.size === 0) this.suppressedEvictions.delete(sessionId);
+  }
+  isEvictable(item) {
+    return !this.detachedBubbles.has(item.id) && item.phase === "done" && item.pendingReply === void 0 && item.replyState !== "sending" && !this.active.has(item.id) && !this.closing.has(item.id) && !item.closeFailed;
+  }
+  isEvictableBacked(item) {
+    return this.backedGenerations.has(item.id) && this.isEvictable(item);
+  }
+  isEvictableLocal(item) {
+    return !this.backedGenerations.has(item.id) && this.isEvictable(item);
+  }
   dropIfCloseCannotFinish(id) {
     if (!this.closeFenced.has(id)) return;
     const end = this.runEnd.get(id);
     if (end === "not-started" || end === "aborted") this.remove(id);
   }
-  remove(id) {
+  forgetBubble(id) {
     this.notStarted.delete(id);
     this.runEnd.delete(id);
     this.closeFenced.delete(id);
+    this.bubbleClearEpoch.delete(id);
+    this.detachedBubbles.delete(id);
+    this.backedGenerations.delete(id);
+  }
+  remove(id) {
+    this.forgetBubble(id);
     this.publish(this.snapshot.filter((item) => item.id !== id));
   }
   update(id, patch2) {
@@ -1409,12 +1642,16 @@ var BubbleStore = class {
   }
   publish(snapshot) {
     this.snapshot = snapshot;
+    this.notify();
+  }
+  notify() {
     for (const listener of this.listeners) listener();
   }
 };
 
 // src/client/BubbleView.tsx
 var import_react5 = __toESM(require("react"), 1);
+var import_dsh_client_ui_primitives = require("@deepseek-ai/dsh-client-ui-primitives");
 
 // src/client/answer-markdown.tsx
 var import_react4 = __toESM(require("react"), 1);
@@ -1564,13 +1801,13 @@ var DefinedInfo = class extends Info {
    *   Info.
    */
   constructor(property, attribute, mask, space2) {
-    let index2 = -1;
+    let index3 = -1;
     super(property, attribute);
     mark(this, "space", space2);
     if (typeof mask === "number") {
-      while (++index2 < checks.length) {
-        const check = checks[index2];
-        mark(this, checks[index2], (mask & types_exports[check]) === types_exports[check]);
+      while (++index3 < checks.length) {
+        const check2 = checks[index3];
+        mark(this, checks[index3], (mask & types_exports[check2]) === types_exports[check2]);
       }
     }
   }
@@ -2709,8 +2946,147 @@ function stringify2(values) {
   return values.join(" ").trim();
 }
 
-// node_modules/hast-util-to-jsx-runtime/lib/index.js
-var import_style_to_js = __toESM(require_cjs3(), 1);
+// node_modules/inline-style-parser/esm/index.mjs
+var COMMENT_REGEX = /\/\*(?:[^*]|\*(?!\/))*\*\//g;
+var NEWLINE_REGEX = /\n/g;
+var WHITESPACE_REGEX = /^\s*/;
+var PROPERTY_REGEX = /^(\*?[-#/*\\\w]+(\[[0-9a-z_-]+\])?)\s*/;
+var COLON_REGEX = /^:\s*/;
+var VALUE_REGEX = /^((?:'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|url\((?:'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|[^)]*)\)|[^};])+)/;
+var SEMICOLON_REGEX = /^[;\s]*/;
+var NEWLINE = "\n";
+var FORWARD_SLASH = "/";
+var ASTERISK = "*";
+var EMPTY_STRING = "";
+var TYPE_COMMENT = "comment";
+var TYPE_DECLARATION = "declaration";
+function index(style, options) {
+  if (typeof style !== "string") {
+    throw new TypeError("First argument must be a string");
+  }
+  if (!style) return [];
+  options = options || {};
+  var lineno = 1;
+  var column = 1;
+  function updatePosition(str) {
+    var lines = str.match(NEWLINE_REGEX);
+    if (lines) lineno += lines.length;
+    var i = str.lastIndexOf(NEWLINE);
+    column = ~i ? str.length - i : column + str.length;
+  }
+  function position3() {
+    var start2 = { line: lineno, column };
+    return function(node2) {
+      node2.position = new Position(start2);
+      whitespace2();
+      return node2;
+    };
+  }
+  function Position(start2) {
+    this.start = start2;
+    this.end = { line: lineno, column };
+    this.source = options.source;
+  }
+  Position.prototype.content = style;
+  function error(msg) {
+    var err = new Error(
+      options.source + ":" + lineno + ":" + column + ": " + msg
+    );
+    err.reason = msg;
+    err.filename = options.source;
+    err.line = lineno;
+    err.column = column;
+    err.source = style;
+    if (options.silent) ;
+    else {
+      throw err;
+    }
+  }
+  function match(re2) {
+    var m = re2.exec(style);
+    if (!m) return;
+    var str = m[0];
+    updatePosition(str);
+    style = style.slice(str.length);
+    return m;
+  }
+  function whitespace2() {
+    match(WHITESPACE_REGEX);
+  }
+  function comments(rules) {
+    var c;
+    while (c = comment()) {
+      rules.push(c);
+    }
+    return rules;
+  }
+  function comment() {
+    var pos = position3();
+    if (FORWARD_SLASH != style.charAt(0) || ASTERISK != style.charAt(1)) return;
+    var i = 2;
+    while (EMPTY_STRING != style.charAt(i) && (ASTERISK != style.charAt(i) || FORWARD_SLASH != style.charAt(i + 1))) {
+      ++i;
+    }
+    i += 2;
+    if (EMPTY_STRING === style.charAt(i - 1)) {
+      return error("End of comment missing");
+    }
+    var str = style.slice(2, i - 2);
+    column += 2;
+    updatePosition(str);
+    style = style.slice(i);
+    column += 2;
+    return pos({
+      type: TYPE_COMMENT,
+      comment: str
+    });
+  }
+  function declaration() {
+    var pos = position3();
+    var prop = match(PROPERTY_REGEX);
+    if (!prop) return;
+    comment();
+    if (!match(COLON_REGEX)) return error("property missing ':'");
+    var val = match(VALUE_REGEX);
+    var ret = pos({
+      type: TYPE_DECLARATION,
+      property: prop[0].replace(COMMENT_REGEX, EMPTY_STRING).trim(),
+      value: val ? val[0].replace(COMMENT_REGEX, EMPTY_STRING).trim() : EMPTY_STRING
+    });
+    match(SEMICOLON_REGEX);
+    return ret;
+  }
+  function declarations() {
+    var decls = [];
+    comments(decls);
+    var decl;
+    while (decl = declaration()) {
+      decls.push(decl);
+      comments(decls);
+    }
+    return decls;
+  }
+  whitespace2();
+  return declarations();
+}
+
+// node_modules/style-to-object/esm/index.mjs
+function StyleToObject(style, iterator) {
+  let styleObject = null;
+  if (!style || typeof style !== "string") return styleObject;
+  const declarations = index(style);
+  const hasIterator = typeof iterator === "function";
+  declarations.forEach((declaration) => {
+    if (declaration.type !== "declaration") return;
+    const { property, value } = declaration;
+    if (hasIterator) iterator(property, value, declaration);
+    else if (value) {
+      styleObject = styleObject ?? {};
+      styleObject[property] = value;
+    }
+  });
+  return styleObject;
+}
 
 // node_modules/unist-util-position/lib/index.js
 var pointEnd = point("end");
@@ -2753,12 +3129,12 @@ function stringifyPosition(value) {
   return "";
 }
 function point2(point4) {
-  return index(point4 && point4.line) + ":" + index(point4 && point4.column);
+  return index2(point4 && point4.line) + ":" + index2(point4 && point4.column);
 }
 function position2(pos) {
   return point2(pos && pos.start) + "-" + point2(pos && pos.end);
 }
-function index(value) {
+function index2(value) {
   return value && typeof value === "number" ? value : 1;
 }
 
@@ -2771,42 +3147,67 @@ var VFileMessage = class extends Error {
    *
    * @overload
    * @param {string} reason
+   *   Reason for message, should use markdown.
    * @param {Options | null | undefined} [options]
+   *   Configuration (optional).
    * @returns
+   *   Instance of `VFileMessage`.
    *
    * @overload
    * @param {string} reason
+   *   Reason for message, should use markdown.
    * @param {Node | NodeLike | null | undefined} parent
+   *   Node or node-like, used for `ancestors` and `place`.
    * @param {string | null | undefined} [origin]
+   *   Place in code where the message originates (optional).
    * @returns
+   *   Instance of `VFileMessage`.
    *
    * @overload
    * @param {string} reason
+   *   Reason for message, should use markdown.
    * @param {Point | Position | null | undefined} place
+   *   Place of message.
    * @param {string | null | undefined} [origin]
+   *   Place in code where the message originates (optional).
    * @returns
+   *   Instance of `VFileMessage`.
    *
    * @overload
    * @param {string} reason
+   *   Reason for message, should use markdown.
    * @param {string | null | undefined} [origin]
+   *   Place in code where the message originates (optional).
    * @returns
+   *   Instance of `VFileMessage`.
    *
    * @overload
    * @param {Error | VFileMessage} cause
+   *   Original error cause of the message.
    * @param {Node | NodeLike | null | undefined} parent
+   *   Node or node-like, used for `ancestors` and `place`.
    * @param {string | null | undefined} [origin]
+   *   Place in code where the message originates (optional).
    * @returns
+   *   Instance of `VFileMessage`.
    *
    * @overload
    * @param {Error | VFileMessage} cause
+   *   Original error cause of the message.
    * @param {Point | Position | null | undefined} place
+   *   Place of message.
    * @param {string | null | undefined} [origin]
+   *   Place in code where the message originates (optional).
    * @returns
+   *   Instance of `VFileMessage`.
    *
    * @overload
    * @param {Error | VFileMessage} cause
+   *   Original error cause of the message.
    * @param {string | null | undefined} [origin]
+   *   Place in code where the message originates (optional).
    * @returns
+   *   Instance of `VFileMessage`.
    *
    * @param {Error | VFileMessage | string} causeOrReason
    *   Reason for message, should use markdown.
@@ -2850,15 +3251,15 @@ var VFileMessage = class extends Error {
       options.cause = causeOrReason;
     }
     if (!options.ruleId && !options.source && typeof origin === "string") {
-      const index2 = origin.indexOf(":");
-      if (index2 === -1) {
+      const index3 = origin.indexOf(":");
+      if (index3 === -1) {
         options.ruleId = origin;
       } else {
-        options.source = origin.slice(0, index2);
-        options.ruleId = origin.slice(index2 + 1);
+        options.source = origin.slice(0, index3);
+        options.ruleId = origin.slice(index3 + 1);
       }
     }
-    if (!options.place && options.ancestors && options.ancestors) {
+    if (!options.place && options.ancestors) {
       const parent = options.ancestors[options.ancestors.length - 1];
       if (parent) {
         options.place = parent.position;
@@ -2884,24 +3285,27 @@ var VFileMessage = class extends Error {
     this.url = void 0;
   }
 };
-VFileMessage.prototype.file = "";
-VFileMessage.prototype.name = "";
-VFileMessage.prototype.reason = "";
-VFileMessage.prototype.message = "";
-VFileMessage.prototype.stack = "";
-VFileMessage.prototype.column = void 0;
-VFileMessage.prototype.line = void 0;
-VFileMessage.prototype.ancestors = void 0;
-VFileMessage.prototype.cause = void 0;
-VFileMessage.prototype.fatal = void 0;
-VFileMessage.prototype.place = void 0;
-VFileMessage.prototype.ruleId = void 0;
-VFileMessage.prototype.source = void 0;
+Object.defineProperties(VFileMessage.prototype, {
+  file: { configurable: true, enumerable: true, value: "", writable: true },
+  name: { configurable: true, enumerable: true, value: "", writable: true },
+  reason: { configurable: true, enumerable: true, value: "", writable: true },
+  message: { configurable: true, enumerable: true, value: "", writable: true },
+  stack: { configurable: true, enumerable: true, value: "", writable: true },
+  column: { configurable: true, enumerable: true, writable: true },
+  line: { configurable: true, enumerable: true, writable: true },
+  ancestors: { configurable: true, enumerable: true, writable: true },
+  cause: { configurable: true, enumerable: true, writable: true },
+  fatal: { configurable: true, enumerable: true, writable: true },
+  place: { configurable: true, enumerable: true, writable: true },
+  ruleId: { configurable: true, enumerable: true, writable: true },
+  source: { configurable: true, enumerable: true, writable: true }
+});
 
 // node_modules/hast-util-to-jsx-runtime/lib/index.js
 var own = {}.hasOwnProperty;
 var emptyMap = /* @__PURE__ */ new Map();
 var cap2 = /[A-Z]/g;
+var dashLetter = /-([a-z])/g;
 var tableElements = /* @__PURE__ */ new Set(["table", "tbody", "thead", "tfoot", "tr"]);
 var tableCellElement = /* @__PURE__ */ new Set(["td", "th"]);
 var docs = "https://github.com/syntax-tree/hast-util-to-jsx-runtime";
@@ -3127,7 +3531,7 @@ function createJsxElementProps(state, node2) {
         crashEstree(state, node2.position);
       }
     } else {
-      const name2 = attribute.name;
+      const { name: name2 } = attribute;
       let value;
       if (attribute.value && typeof attribute.value === "object") {
         if (attribute.value.data && attribute.value.data.estree && state.evaluater) {
@@ -3149,10 +3553,10 @@ function createJsxElementProps(state, node2) {
 }
 function createChildren(state, node2) {
   const children = [];
-  let index2 = -1;
+  let index3 = -1;
   const countsByName = state.passKeys ? /* @__PURE__ */ new Map() : emptyMap;
-  while (++index2 < node2.children.length) {
-    const child = node2.children[index2];
+  while (++index3 < node2.children.length) {
+    const child = node2.children[index3];
     let key;
     if (state.passKeys) {
       const name2 = child.type === "element" ? child.tagName : child.type === "mdxJsxFlowElement" || child.type === "mdxJsxTextElement" ? child.name : void 0;
@@ -3168,18 +3572,15 @@ function createChildren(state, node2) {
   return children;
 }
 function createProperty(state, prop, value) {
-  const info = find(state.schema, prop);
   if (value === null || value === void 0 || typeof value === "number" && Number.isNaN(value)) {
     return;
   }
+  const info = find(state.schema, prop);
   if (Array.isArray(value)) {
     value = info.commaSeparated ? stringify(value) : stringify2(value);
   }
   if (info.property === "style") {
-    let styleObject = typeof value === "object" ? value : parseStyle(state, String(value));
-    if (state.stylePropertyNameCase === "css") {
-      styleObject = transformStylesToCssCasing(styleObject);
-    }
+    const styleObject = typeof value === "object" ? state.stylePropertyNameCase === "dom" ? value : transformStylesToCssCasing(value) : parseStyle(state, String(value));
     return ["style", styleObject];
   }
   return [
@@ -3188,8 +3589,21 @@ function createProperty(state, prop, value) {
   ];
 }
 function parseStyle(state, value) {
+  const result = {};
   try {
-    return (0, import_style_to_js.default)(value, { reactCompat: true });
+    StyleToObject(value, function(property, value2) {
+      if (property && value2) {
+        let name2 = property;
+        if (name2.slice(0, 2) !== "--") {
+          name2 = name2.toLowerCase();
+          if (state.stylePropertyNameCase === "dom") {
+            if (name2.slice(0, 4) === "-ms-") name2 = name2.slice(1);
+            name2 = name2.replace(dashLetter, toCamel);
+          }
+        }
+        result[name2] = value2;
+      }
+    });
   } catch (error) {
     if (state.ignoreInvalidStyle) {
       return {};
@@ -3208,6 +3622,7 @@ function parseStyle(state, value) {
     message.url = docs + "#cannot-parse-style-attribute";
     throw message;
   }
+  return result;
 }
 function findComponentFromName(state, name2, allowExpression) {
   let result;
@@ -3215,15 +3630,15 @@ function findComponentFromName(state, name2, allowExpression) {
     result = { type: "Literal", value: name2 };
   } else if (name2.includes(".")) {
     const identifiers = name2.split(".");
-    let index2 = -1;
+    let index3 = -1;
     let node2;
-    while (++index2 < identifiers.length) {
-      const prop = name(identifiers[index2]) ? { type: "Identifier", name: identifiers[index2] } : { type: "Literal", value: identifiers[index2] };
+    while (++index3 < identifiers.length) {
+      const prop = name(identifiers[index3]) ? { type: "Identifier", name: identifiers[index3] } : { type: "Literal", value: identifiers[index3] };
       node2 = node2 ? {
         type: "MemberExpression",
         object: node2,
         property: prop,
-        computed: Boolean(index2 && prop.type === "Literal"),
+        computed: Boolean(index3 && prop.type === "Literal"),
         optional: false
       } : prop;
     }
@@ -3269,12 +3684,16 @@ function transformStylesToCssCasing(domCasing) {
   return cssCasing;
 }
 function transformStyleToCssCasing(from) {
+  if (from.slice(0, 2) === "--") return from;
   let to = from.replace(cap2, toDash);
   if (to.slice(0, 3) === "ms-") to = "-" + to;
   return to;
 }
 function toDash($0) {
   return "-" + $0.toLowerCase();
+}
+function toCamel(_, $1) {
+  return $1.toUpperCase();
 }
 
 // node_modules/html-url-attributes/lib/index.js
@@ -3333,9 +3752,9 @@ function one2(value, includeImageAlt, includeHtml) {
 }
 function all(values, includeImageAlt, includeHtml) {
   const result = [];
-  let index2 = -1;
-  while (++index2 < values.length) {
-    result[index2] = one2(values[index2], includeImageAlt, includeHtml);
+  let index3 = -1;
+  while (++index3 < values.length) {
+    result[index3] = one2(values[index3], includeImageAlt, includeHtml);
   }
   return result.join("");
 }
@@ -3393,9 +3812,9 @@ function push(list4, items) {
 var hasOwnProperty = {}.hasOwnProperty;
 function combineExtensions(extensions) {
   const all2 = {};
-  let index2 = -1;
-  while (++index2 < extensions.length) {
-    syntaxExtension(all2, extensions[index2]);
+  let index3 = -1;
+  while (++index3 < extensions.length) {
+    syntaxExtension(all2, extensions[index3]);
   }
   return all2;
 }
@@ -3420,11 +3839,11 @@ function syntaxExtension(all2, extension2) {
   }
 }
 function constructs(existing, list4) {
-  let index2 = -1;
+  let index3 = -1;
   const before = [];
-  while (++index2 < list4.length) {
+  while (++index3 < list4.length) {
     ;
-    (list4[index2].add === "after" ? existing : before).push(list4[index2]);
+    (list4[index3].add === "after" ? existing : before).push(list4[index3]);
   }
   splice(existing, 0, 0, before);
 }
@@ -3478,8 +3897,8 @@ function markdownSpace(code4) {
 var unicodePunctuation = regexCheck(/\p{P}|\p{S}/u);
 var unicodeWhitespace = regexCheck(/\s/);
 function regexCheck(regex) {
-  return check;
-  function check(code4) {
+  return check2;
+  function check2(code4) {
     return code4 !== null && code4 > -1 && regex.test(String.fromCharCode(code4));
   }
 }
@@ -3487,20 +3906,20 @@ function regexCheck(regex) {
 // node_modules/micromark-util-sanitize-uri/index.js
 function normalizeUri(value) {
   const result = [];
-  let index2 = -1;
+  let index3 = -1;
   let start2 = 0;
   let skip = 0;
-  while (++index2 < value.length) {
-    const code4 = value.charCodeAt(index2);
+  while (++index3 < value.length) {
+    const code4 = value.charCodeAt(index3);
     let replace2 = "";
-    if (code4 === 37 && asciiAlphanumeric(value.charCodeAt(index2 + 1)) && asciiAlphanumeric(value.charCodeAt(index2 + 2))) {
+    if (code4 === 37 && asciiAlphanumeric(value.charCodeAt(index3 + 1)) && asciiAlphanumeric(value.charCodeAt(index3 + 2))) {
       skip = 2;
     } else if (code4 < 128) {
       if (!/[!#$&-;=?-Z_a-z~]/.test(String.fromCharCode(code4))) {
         replace2 = String.fromCharCode(code4);
       }
     } else if (code4 > 55295 && code4 < 57344) {
-      const next = value.charCodeAt(index2 + 1);
+      const next = value.charCodeAt(index3 + 1);
       if (code4 < 56320 && next > 56319 && next < 57344) {
         replace2 = String.fromCharCode(code4, next);
         skip = 1;
@@ -3511,12 +3930,12 @@ function normalizeUri(value) {
       replace2 = String.fromCharCode(code4);
     }
     if (replace2) {
-      result.push(value.slice(start2, index2), encodeURIComponent(replace2));
-      start2 = index2 + skip + 1;
+      result.push(value.slice(start2, index3), encodeURIComponent(replace2));
+      start2 = index3 + skip + 1;
       replace2 = "";
     }
     if (skip) {
-      index2 += skip;
+      index3 += skip;
       skip = 0;
     }
   }
@@ -3642,8 +4061,8 @@ var EditMap = class {
    * @returns {undefined}
    *   Nothing.
    */
-  add(index2, remove, add) {
-    addImplementation(this, index2, remove, add, false);
+  add(index3, remove, add) {
+    addImplementation(this, index3, remove, add, false);
   }
   /**
    * Create an edit: but insert `add` before existing additions, instead of
@@ -3658,8 +4077,8 @@ var EditMap = class {
    * @returns {undefined}
    *   Nothing.
    */
-  addBefore(index2, remove, add) {
-    addImplementation(this, index2, remove, add, true);
+  addBefore(index3, remove, add) {
+    addImplementation(this, index3, remove, add, true);
   }
   /**
    * Done, change the events.
@@ -3676,12 +4095,12 @@ var EditMap = class {
     if (this.map.length === 0) {
       return;
     }
-    let index2 = this.map.length;
+    let index3 = this.map.length;
     const vecs = [];
-    while (index2 > 0) {
-      index2 -= 1;
-      vecs.push(events.slice(this.map[index2][0] + this.map[index2][1]), this.map[index2][2]);
-      events.length = this.map[index2][0];
+    while (index3 > 0) {
+      index3 -= 1;
+      vecs.push(events.slice(this.map[index3][0] + this.map[index3][1]), this.map[index3][2]);
+      events.length = this.map[index3][0];
     }
     vecs.push(events.slice());
     events.length = 0;
@@ -3756,16 +4175,16 @@ function initializeDocument(effects) {
         }
       }
       exitContainers(continued);
-      let index2 = indexBeforeExits;
-      while (index2 < self2.events.length) {
-        self2.events[index2][1].end = {
+      let index3 = indexBeforeExits;
+      while (index3 < self2.events.length) {
+        self2.events[index3][1].end = {
           ...point4
         };
-        index2++;
+        index3++;
       }
       const editMap = new EditMap();
       editMap.add(indexBeforeFlow + 1, 0, self2.events.slice(indexBeforeExits));
-      editMap.add(indexBeforeExits, index2 - indexBeforeExits, []);
+      editMap.add(indexBeforeExits, index3 - indexBeforeExits, []);
       editMap.consume(self2.events);
       return checkNewContainers(code4);
     }
@@ -3852,13 +4271,13 @@ function initializeDocument(effects) {
     childFlow.defineSkip(token.start);
     childFlow.write(stream);
     if (self2.parser.lazy[token.start.line]) {
-      let index2 = childFlow.events.length;
-      while (index2--) {
+      let index3 = childFlow.events.length;
+      while (index3--) {
         if (
           // The token starts before the line ending…
-          childFlow.events[index2][1].start.offset < lineStartOffset && // …and either is not ended yet…
-          (!childFlow.events[index2][1].end || // …or ends after it.
-          childFlow.events[index2][1].end.offset > lineStartOffset)
+          childFlow.events[index3][1].start.offset < lineStartOffset && // …and either is not ended yet…
+          (!childFlow.events[index3][1].end || // …or ends after it.
+          childFlow.events[index3][1].end.offset > lineStartOffset)
         ) {
           return;
         }
@@ -3877,23 +4296,23 @@ function initializeDocument(effects) {
         }
       }
       exitContainers(continued);
-      index2 = indexBeforeExits;
-      while (index2 < self2.events.length) {
-        self2.events[index2][1].end = {
+      index3 = indexBeforeExits;
+      while (index3 < self2.events.length) {
+        self2.events[index3][1].end = {
           ...point4
         };
-        index2++;
+        index3++;
       }
       const editMap = new EditMap();
       editMap.add(indexBeforeFlow + 1, 0, self2.events.slice(indexBeforeExits));
-      editMap.add(indexBeforeExits, index2 - indexBeforeExits, []);
+      editMap.add(indexBeforeExits, index3 - indexBeforeExits, []);
       editMap.consume(self2.events);
     }
   }
   function exitContainers(size) {
-    let index2 = stack.length;
-    while (index2-- > size) {
-      const entry = stack[index2];
+    let index3 = stack.length;
+    while (index3-- > size) {
+      const entry = stack[index3];
       self2.containerState = entry[1];
       entry[0].exit.call(self2, effects);
     }
@@ -3923,9 +4342,9 @@ function classifyCharacter(code4) {
 // node_modules/micromark-util-resolve-all/index.js
 function resolveAll(constructs2, events, context) {
   const called = [];
-  let index2 = -1;
-  while (++index2 < constructs2.length) {
-    const resolve = constructs2[index2].resolveAll;
+  let index3 = -1;
+  while (++index3 < constructs2.length) {
+    const resolve = constructs2[index3].resolveAll;
     if (resolve && !called.includes(resolve)) {
       events = resolve(events, context);
       called.push(resolve);
@@ -3941,23 +4360,23 @@ var attention = {
   tokenize: tokenizeAttention
 };
 function resolveAllAttention(events, context) {
-  let index2 = -1;
+  let index3 = -1;
   let nextEvents;
-  while (++index2 < events.length) {
-    if (events[index2][0] === "enter" && events[index2][1].type === "attentionSequence" && events[index2][1]._close) {
-      let open = index2;
+  while (++index3 < events.length) {
+    if (events[index3][0] === "enter" && events[index3][1].type === "attentionSequence" && events[index3][1]._close) {
+      let open = index3;
       while (open--) {
         if (events[open][0] === "exit" && events[open][1].type === "attentionSequence" && events[open][1]._open && // If the markers are the same:
-        context.sliceSerialize(events[open][1]).charCodeAt(0) === context.sliceSerialize(events[index2][1]).charCodeAt(0)) {
-          if ((events[open][1]._close || events[index2][1]._open) && (events[index2][1].end.offset - events[index2][1].start.offset) % 3 && !((events[open][1].end.offset - events[open][1].start.offset + events[index2][1].end.offset - events[index2][1].start.offset) % 3)) {
+        context.sliceSerialize(events[open][1]).charCodeAt(0) === context.sliceSerialize(events[index3][1]).charCodeAt(0)) {
+          if ((events[open][1]._close || events[index3][1]._open) && (events[index3][1].end.offset - events[index3][1].start.offset) % 3 && !((events[open][1].end.offset - events[open][1].start.offset + events[index3][1].end.offset - events[index3][1].start.offset) % 3)) {
             continue;
           }
-          const use = events[open][1].end.offset - events[open][1].start.offset > 1 && events[index2][1].end.offset - events[index2][1].start.offset > 1 ? 2 : 1;
+          const use = events[open][1].end.offset - events[open][1].start.offset > 1 && events[index3][1].end.offset - events[index3][1].start.offset > 1 ? 2 : 1;
           const start2 = {
             ...events[open][1].end
           };
           const end = {
-            ...events[index2][1].start
+            ...events[index3][1].start
           };
           movePoint(start2, -use);
           movePoint(end, use);
@@ -3971,7 +4390,7 @@ function resolveAllAttention(events, context) {
           const closingSequence = {
             type: use > 1 ? "strongSequence" : "emphasisSequence",
             start: {
-              ...events[index2][1].start
+              ...events[index3][1].start
             },
             end
           };
@@ -3981,7 +4400,7 @@ function resolveAllAttention(events, context) {
               ...events[open][1].end
             },
             end: {
-              ...events[index2][1].start
+              ...events[index3][1].start
             }
           };
           const group = {
@@ -3996,7 +4415,7 @@ function resolveAllAttention(events, context) {
           events[open][1].end = {
             ...openingSequence.start
           };
-          events[index2][1].start = {
+          events[index3][1].start = {
             ...closingSequence.end
           };
           nextEvents = [];
@@ -4004,24 +4423,24 @@ function resolveAllAttention(events, context) {
             nextEvents = push(nextEvents, [["enter", events[open][1], context], ["exit", events[open][1], context]]);
           }
           nextEvents = push(nextEvents, [["enter", group, context], ["enter", openingSequence, context], ["exit", openingSequence, context], ["enter", text7, context]]);
-          nextEvents = push(nextEvents, resolveAll(context.parser.constructs.insideSpan.null, events.slice(open + 1, index2), context));
+          nextEvents = push(nextEvents, resolveAll(context.parser.constructs.insideSpan.null, events.slice(open + 1, index3), context));
           nextEvents = push(nextEvents, [["exit", text7, context], ["enter", closingSequence, context], ["exit", closingSequence, context], ["exit", group, context]]);
           let offset = 0;
-          if (events[index2][1].end.offset - events[index2][1].start.offset) {
+          if (events[index3][1].end.offset - events[index3][1].start.offset) {
             offset = 2;
-            nextEvents = push(nextEvents, [["enter", events[index2][1], context], ["exit", events[index2][1], context]]);
+            nextEvents = push(nextEvents, [["enter", events[index3][1], context], ["exit", events[index3][1], context]]);
           }
-          splice(events, open - 1, index2 - open + 3, nextEvents);
-          index2 = open + nextEvents.length - offset - 2;
+          splice(events, open - 1, index3 - open + 3, nextEvents);
+          index3 = open + nextEvents.length - offset - 2;
           break;
         }
       }
     }
   }
-  index2 = -1;
-  while (++index2 < events.length) {
-    if (events[index2][1].type === "attentionSequence") {
-      events[index2][1].type = "data";
+  index3 = -1;
+  while (++index3 < events.length) {
+    if (events[index3][1].type === "attentionSequence") {
+      events[index3][1].type = "data";
     }
   }
   return events;
@@ -4575,12 +4994,12 @@ var codeText = {
 function resolveCodeText(events) {
   let tailExitIndex = events.length - 4;
   let headEnterIndex = 3;
-  let index2;
+  let index3;
   let enter;
   if ((events[headEnterIndex][1].type === "lineEnding" || events[headEnterIndex][1].type === "space") && (events[tailExitIndex][1].type === "lineEnding" || events[tailExitIndex][1].type === "space")) {
-    index2 = headEnterIndex;
-    while (++index2 < tailExitIndex) {
-      if (events[index2][1].type === "codeTextData") {
+    index3 = headEnterIndex;
+    while (++index3 < tailExitIndex) {
+      if (events[index3][1].type === "codeTextData") {
         events[headEnterIndex][1].type = "codeTextPadding";
         events[tailExitIndex][1].type = "codeTextPadding";
         headEnterIndex += 2;
@@ -4589,20 +5008,20 @@ function resolveCodeText(events) {
       }
     }
   }
-  index2 = headEnterIndex - 1;
+  index3 = headEnterIndex - 1;
   tailExitIndex++;
-  while (++index2 <= tailExitIndex) {
+  while (++index3 <= tailExitIndex) {
     if (enter === void 0) {
-      if (index2 !== tailExitIndex && events[index2][1].type !== "lineEnding") {
-        enter = index2;
+      if (index3 !== tailExitIndex && events[index3][1].type !== "lineEnding") {
+        enter = index3;
       }
-    } else if (index2 === tailExitIndex || events[index2][1].type === "lineEnding") {
+    } else if (index3 === tailExitIndex || events[index3][1].type === "lineEnding") {
       events[enter][1].type = "codeTextData";
-      if (index2 !== enter + 2) {
-        events[enter][1].end = events[index2 - 1][1].end;
-        events.splice(enter + 2, index2 - enter - 2);
-        tailExitIndex -= index2 - enter - 2;
-        index2 = enter + 2;
+      if (index3 !== enter + 2) {
+        events[enter][1].end = events[index3 - 1][1].end;
+        events.splice(enter + 2, index3 - enter - 2);
+        tailExitIndex -= index3 - enter - 2;
+        index3 = enter + 2;
       }
       enter = void 0;
     }
@@ -4701,12 +5120,12 @@ var SpliceBuffer = class {
    * @return {T}
    *   Item.
    */
-  get(index2) {
-    if (index2 < 0 || index2 >= this.left.length + this.right.length) {
-      throw new RangeError("Cannot access index `" + index2 + "` in a splice buffer of size `" + (this.left.length + this.right.length) + "`");
+  get(index3) {
+    if (index3 < 0 || index3 >= this.left.length + this.right.length) {
+      throw new RangeError("Cannot access index `" + index3 + "` in a splice buffer of size `" + (this.left.length + this.right.length) + "`");
     }
-    if (index2 < this.left.length) return this.left[index2];
-    return this.right[this.right.length - index2 + this.left.length - 1];
+    if (index3 < this.left.length) return this.left[index3];
+    return this.right[this.right.length - index3 + this.left.length - 1];
   }
   /**
    * The length of the splice buffer, one greater than the largest index in the
@@ -4876,7 +5295,7 @@ function chunkedPush(list4, right) {
 // node_modules/micromark-util-subtokenize/index.js
 function subtokenize(eventsArray) {
   const jumps = {};
-  let index2 = -1;
+  let index3 = -1;
   let event;
   let lineIndex;
   let otherIndex;
@@ -4885,12 +5304,12 @@ function subtokenize(eventsArray) {
   let subevents;
   let more;
   const events = new SpliceBuffer(eventsArray);
-  while (++index2 < events.length) {
-    while (index2 in jumps) {
-      index2 = jumps[index2];
+  while (++index3 < events.length) {
+    while (index3 in jumps) {
+      index3 = jumps[index3];
     }
-    event = events.get(index2);
-    if (index2 && event[1].type === "chunkFlow" && events.get(index2 - 1)[1].type === "listItemPrefix") {
+    event = events.get(index3);
+    if (index3 && event[1].type === "chunkFlow" && events.get(index3 - 1)[1].type === "listItemPrefix") {
       subevents = event[1]._tokenizer.events;
       otherIndex = 0;
       if (otherIndex < subevents.length && subevents[otherIndex][1].type === "lineEndingBlank") {
@@ -4910,12 +5329,12 @@ function subtokenize(eventsArray) {
     }
     if (event[0] === "enter") {
       if (event[1].contentType) {
-        Object.assign(jumps, subcontent(events, index2));
-        index2 = jumps[index2];
+        Object.assign(jumps, subcontent(events, index3));
+        index3 = jumps[index3];
         more = true;
       }
     } else if (event[1]._container) {
-      otherIndex = index2;
+      otherIndex = index3;
       lineIndex = void 0;
       while (otherIndex--) {
         otherEvent = events.get(otherIndex);
@@ -4936,9 +5355,9 @@ function subtokenize(eventsArray) {
         event[1].end = {
           ...events.get(lineIndex)[1].start
         };
-        parameters = events.slice(lineIndex, index2);
+        parameters = events.slice(lineIndex, index3);
         parameters.unshift(event);
-        events.splice(lineIndex, index2 - lineIndex + 1, parameters);
+        events.splice(lineIndex, index3 - lineIndex + 1, parameters);
       }
     }
   }
@@ -4962,7 +5381,7 @@ function subcontent(events, eventIndex) {
   const gaps = {};
   let stream;
   let previous3;
-  let index2 = -1;
+  let index3 = -1;
   let current = token;
   let adjust = 0;
   let start2 = 0;
@@ -4991,12 +5410,12 @@ function subcontent(events, eventIndex) {
     current = current.next;
   }
   current = token;
-  while (++index2 < childEvents.length) {
+  while (++index3 < childEvents.length) {
     if (
       // Find a void token that includes a break.
-      childEvents[index2][0] === "exit" && childEvents[index2 - 1][0] === "enter" && childEvents[index2][1].type === childEvents[index2 - 1][1].type && childEvents[index2][1].start.line !== childEvents[index2][1].end.line
+      childEvents[index3][0] === "exit" && childEvents[index3 - 1][0] === "enter" && childEvents[index3][1].type === childEvents[index3 - 1][1].type && childEvents[index3][1].start.line !== childEvents[index3][1].end.line
     ) {
-      start2 = index2 + 1;
+      start2 = index3 + 1;
       breaks.push(start2);
       current._tokenizer = void 0;
       current.previous = void 0;
@@ -5010,18 +5429,18 @@ function subcontent(events, eventIndex) {
   } else {
     breaks.pop();
   }
-  index2 = breaks.length;
-  while (index2--) {
-    const slice = childEvents.slice(breaks[index2], breaks[index2 + 1]);
+  index3 = breaks.length;
+  while (index3--) {
+    const slice = childEvents.slice(breaks[index3], breaks[index3 + 1]);
     const start3 = startPositions.pop();
     jumps.push([start3, start3 + slice.length - 1]);
     events.splice(start3, 2, slice);
   }
   jumps.reverse();
-  index2 = -1;
-  while (++index2 < jumps.length) {
-    gaps[adjust + jumps[index2][0]] = adjust + jumps[index2][1];
-    adjust += jumps[index2][1] - jumps[index2][0] - 1;
+  index3 = -1;
+  while (++index3 < jumps.length) {
+    gaps[adjust + jumps[index3][0]] = adjust + jumps[index3][1];
+    adjust += jumps[index3][1] - jumps[index3][0] - 1;
   }
   return gaps;
 }
@@ -5606,16 +6025,16 @@ var blankLineBefore = {
   tokenize: tokenizeBlankLineBefore
 };
 function resolveToHtmlFlow(events) {
-  let index2 = events.length;
-  while (index2--) {
-    if (events[index2][0] === "enter" && events[index2][1].type === "htmlFlow") {
+  let index3 = events.length;
+  while (index3--) {
+    if (events[index3][0] === "enter" && events[index3][1].type === "htmlFlow") {
       break;
     }
   }
-  if (index2 > 1 && events[index2 - 2][1].type === "linePrefix") {
-    events[index2][1].start = events[index2 - 2][1].start;
-    events[index2 + 1][1].start = events[index2 - 2][1].start;
-    events.splice(index2 - 2, 2);
+  if (index3 > 1 && events[index3 - 2][1].type === "linePrefix") {
+    events[index3][1].start = events[index3 - 2][1].start;
+    events[index3 + 1][1].start = events[index3 - 2][1].start;
+    events.splice(index3 - 2, 2);
   }
   return events;
 }
@@ -5624,7 +6043,7 @@ function tokenizeHtmlFlow(effects, ok3, nok) {
   let marker;
   let closingTag;
   let buffer;
-  let index2;
+  let index3;
   let markerB;
   return start2;
   function start2(code4) {
@@ -5667,7 +6086,7 @@ function tokenizeHtmlFlow(effects, ok3, nok) {
     if (code4 === 91) {
       effects.consume(code4);
       marker = 5;
-      index2 = 0;
+      index3 = 0;
       return cdataOpenInside;
     }
     if (asciiAlpha(code4)) {
@@ -5686,9 +6105,9 @@ function tokenizeHtmlFlow(effects, ok3, nok) {
   }
   function cdataOpenInside(code4) {
     const value = "CDATA[";
-    if (code4 === value.charCodeAt(index2++)) {
+    if (code4 === value.charCodeAt(index3++)) {
       effects.consume(code4);
-      if (index2 === value.length) {
+      if (index3 === value.length) {
         return self2.interrupt ? ok3 : continuation;
       }
       return cdataOpenInside;
@@ -5961,7 +6380,7 @@ var htmlText = {
 function tokenizeHtmlText(effects, ok3, nok) {
   const self2 = this;
   let marker;
-  let index2;
+  let index3;
   let returnState;
   return start2;
   function start2(code4) {
@@ -5996,7 +6415,7 @@ function tokenizeHtmlText(effects, ok3, nok) {
     }
     if (code4 === 91) {
       effects.consume(code4);
-      index2 = 0;
+      index3 = 0;
       return cdataOpenInside;
     }
     if (asciiAlpha(code4)) {
@@ -6039,9 +6458,9 @@ function tokenizeHtmlText(effects, ok3, nok) {
   }
   function cdataOpenInside(code4) {
     const value = "CDATA[";
-    if (code4 === value.charCodeAt(index2++)) {
+    if (code4 === value.charCodeAt(index3++)) {
       effects.consume(code4);
-      return index2 === value.length ? cdata : cdataOpenInside;
+      return index3 === value.length ? cdata : cdataOpenInside;
     }
     return nok(code4);
   }
@@ -6276,15 +6695,15 @@ var referenceCollapsedConstruct = {
   tokenize: tokenizeReferenceCollapsed
 };
 function resolveAllLabelEnd(events) {
-  let index2 = -1;
+  let index3 = -1;
   const newEvents = [];
-  while (++index2 < events.length) {
-    const token = events[index2][1];
-    newEvents.push(events[index2]);
+  while (++index3 < events.length) {
+    const token = events[index3][1];
+    newEvents.push(events[index3]);
     if (token.type === "labelImage" || token.type === "labelLink" || token.type === "labelEnd") {
       const offset = token.type === "labelImage" ? 4 : 2;
       token.type = "data";
-      index2 += offset;
+      index3 += offset;
     }
   }
   if (events.length !== newEvents.length) {
@@ -6293,30 +6712,30 @@ function resolveAllLabelEnd(events) {
   return events;
 }
 function resolveToLabelEnd(events, context) {
-  let index2 = events.length;
+  let index3 = events.length;
   let offset = 0;
   let open;
   let close;
   let media;
-  while (index2--) {
-    const token = events[index2][1];
+  while (index3--) {
+    const token = events[index3][1];
     if (open) {
       if (token.type === "link" || token.type === "labelLink" && token._inactive) {
         break;
       }
-      if (events[index2][0] === "enter" && token.type === "labelLink") {
+      if (events[index3][0] === "enter" && token.type === "labelLink") {
         token._inactive = true;
       }
     } else if (close) {
-      if (events[index2][0] === "enter" && (token.type === "labelImage" || token.type === "labelLink") && !token._balanced) {
-        open = index2;
+      if (events[index3][0] === "enter" && (token.type === "labelImage" || token.type === "labelLink") && !token._balanced) {
+        open = index3;
         if (token.type !== "labelLink") {
           offset = 2;
           break;
         }
       }
     } else if (token.type === "labelEnd") {
-      close = index2;
+      close = index3;
     }
   }
   const group = {
@@ -6742,25 +7161,25 @@ var setextUnderline = {
 };
 function resolveToSetextUnderline(events, context) {
   const editMap = new EditMap();
-  let index2 = events.length;
+  let index3 = events.length;
   let content3;
   let text7;
   let definition3;
-  while (index2--) {
-    if (events[index2][0] === "enter") {
-      if (events[index2][1].type === "content") {
-        content3 = index2;
+  while (index3--) {
+    if (events[index3][0] === "enter") {
+      if (events[index3][1].type === "content") {
+        content3 = index3;
         break;
       }
-      if (events[index2][1].type === "paragraph") {
-        text7 = index2;
+      if (events[index3][1].type === "paragraph") {
+        text7 = index3;
       }
     } else {
-      if (events[index2][1].type === "content") {
-        editMap.add(index2, 1, []);
+      if (events[index3][1].type === "content") {
+        editMap.add(index3, 1, []);
       }
-      if (!definition3 && events[index2][1].type === "definition") {
-        definition3 = index2;
+      if (!definition3 && events[index3][1].type === "definition") {
+        definition3 = index3;
       }
     }
   }
@@ -6792,11 +7211,11 @@ function tokenizeSetextUnderline(effects, ok3, nok) {
   let marker;
   return start2;
   function start2(code4) {
-    let index2 = self2.events.length;
+    let index3 = self2.events.length;
     let paragraph3;
-    while (index2--) {
-      if (self2.events[index2][1].type !== "lineEnding" && self2.events[index2][1].type !== "linePrefix" && self2.events[index2][1].type !== "content") {
-        paragraph3 = self2.events[index2][1].type === "paragraph";
+    while (index3--) {
+      if (self2.events[index3][1].type !== "lineEnding" && self2.events[index3][1].type !== "linePrefix" && self2.events[index3][1].type !== "content") {
+        paragraph3 = self2.events[index3][1].type === "paragraph";
         break;
       }
     }
@@ -6907,10 +7326,10 @@ function initializeFactory(field) {
         return true;
       }
       const list4 = constructs2[code4];
-      let index2 = -1;
+      let index3 = -1;
       if (list4) {
-        while (++index2 < list4.length) {
-          const item = list4[index2];
+        while (++index3 < list4.length) {
+          const item = list4[index3];
           if (!item.previous || item.previous.call(self2, self2.previous)) {
             return true;
           }
@@ -6923,19 +7342,19 @@ function initializeFactory(field) {
 function createResolver(extraResolver) {
   return resolveAllText;
   function resolveAllText(events, context) {
-    let index2 = -1;
+    let index3 = -1;
     let enter;
-    while (++index2 <= events.length) {
+    while (++index3 <= events.length) {
       if (enter === void 0) {
-        if (events[index2] && events[index2][1].type === "data") {
-          enter = index2;
-          index2++;
+        if (events[index3] && events[index3][1].type === "data") {
+          enter = index3;
+          index3++;
         }
-      } else if (!events[index2] || events[index2][1].type !== "data") {
-        if (index2 !== enter + 2) {
-          events[enter][1].end = events[index2 - 1][1].end;
-          events.splice(enter + 2, index2 - enter - 2);
-          index2 = enter + 2;
+      } else if (!events[index3] || events[index3][1].type !== "data") {
+        if (index3 !== enter + 2) {
+          events[enter][1].end = events[index3 - 1][1].end;
+          events.splice(enter + 2, index3 - enter - 2);
+          index3 = enter + 2;
         }
         enter = void 0;
       }
@@ -6950,12 +7369,12 @@ function resolveAllLineSuffixes(events, context) {
     if ((eventIndex === events.length || events[eventIndex][1].type === "lineEnding") && events[eventIndex - 1][1].type === "data") {
       const data = events[eventIndex - 1][1];
       const chunks = context.sliceStream(data);
-      let index2 = chunks.length;
+      let index3 = chunks.length;
       let bufferIndex = -1;
       let size = 0;
       let tabs;
-      while (index2--) {
-        const chunk = chunks[index2];
+      while (index3--) {
+        const chunk = chunks[index3];
         if (typeof chunk === "string") {
           bufferIndex = chunk.length;
           while (chunk.charCodeAt(bufferIndex - 1) === 32) {
@@ -6971,7 +7390,7 @@ function resolveAllLineSuffixes(events, context) {
           size++;
         } else if (chunk === -1) {
         } else {
-          index2++;
+          index3++;
           break;
         }
       }
@@ -6982,8 +7401,8 @@ function resolveAllLineSuffixes(events, context) {
         const token = {
           type: eventIndex === events.length || tabs || size < 2 ? "lineSuffix" : "hardBreakTrailing",
           start: {
-            _bufferIndex: index2 ? bufferIndex : data.start._bufferIndex + bufferIndex,
-            _index: data.start._index + index2,
+            _bufferIndex: index3 ? bufferIndex : data.start._bufferIndex + bufferIndex,
+            _index: data.start._index + index3,
             line: data.end.line,
             column: data.end.column - size,
             offset: data.end.offset - size
@@ -7365,11 +7784,11 @@ function sliceChunks(chunks, token) {
   return view;
 }
 function serializeChunks(chunks, expandTabs) {
-  let index2 = -1;
+  let index3 = -1;
   const result = [];
   let atTab;
-  while (++index2 < chunks.length) {
-    const chunk = chunks[index2];
+  while (++index3 < chunks.length) {
+    const chunk = chunks[index3];
     let value;
     if (typeof chunk === "string") {
       value = chunk;
@@ -7671,11 +8090,11 @@ function compiler(options) {
     };
     const listStack = [];
     const prepared = [];
-    let index2 = -1;
-    while (++index2 < events.length) {
-      prepared.push(events[index2]);
-      if (events[index2][1].type === "listOrdered" || events[index2][1].type === "listUnordered") {
-        if (events[index2][0] === "enter") {
+    let index3 = -1;
+    while (++index3 < events.length) {
+      prepared.push(events[index3]);
+      if (events[index3][1].type === "listOrdered" || events[index3][1].type === "listUnordered") {
+        if (events[index3][0] === "enter") {
           listStack.push(prepared.length - 1);
         } else {
           const tail = listStack.pop();
@@ -7684,26 +8103,26 @@ function compiler(options) {
       }
     }
     events = prepared;
-    index2 = -1;
-    while (++index2 < events.length) {
-      const handler = config[events[index2][0]];
-      if (events[index2][0] === "enter" && config.beforeEnter.length > 0) {
+    index3 = -1;
+    while (++index3 < events.length) {
+      const handler = config[events[index3][0]];
+      if (events[index3][0] === "enter" && config.beforeEnter.length > 0) {
         callListeners(config.beforeEnter, {
           ...context,
-          sliceSerialize: events[index2][2].sliceSerialize
-        }, events[index2][1]);
+          sliceSerialize: events[index3][2].sliceSerialize
+        }, events[index3][1]);
       }
-      if (own2.call(handler, events[index2][1].type)) {
-        handler[events[index2][1].type].call({
+      if (own2.call(handler, events[index3][1].type)) {
+        handler[events[index3][1].type].call({
           ...context,
-          sliceSerialize: events[index2][2].sliceSerialize
-        }, events[index2][1]);
+          sliceSerialize: events[index3][2].sliceSerialize
+        }, events[index3][1]);
       }
-      if (events[index2][0] === "exit" && config.afterExit.length > 0) {
+      if (events[index3][0] === "exit" && config.afterExit.length > 0) {
         callListeners(config.afterExit, {
           ...context,
-          sliceSerialize: events[index2][2].sliceSerialize
-        }, events[index2][1]);
+          sliceSerialize: events[index3][2].sliceSerialize
+        }, events[index3][1]);
       }
     }
     if (context.tokenStack.length > 0) {
@@ -7723,21 +8142,21 @@ function compiler(options) {
         offset: 0
       })
     };
-    index2 = -1;
-    while (++index2 < config.transforms.length) {
-      tree = config.transforms[index2](tree) || tree;
+    index3 = -1;
+    while (++index3 < config.transforms.length) {
+      tree = config.transforms[index3](tree) || tree;
     }
     return tree;
   }
   function callListeners(listeners, context, token) {
-    let index2 = -1;
-    while (++index2 < listeners.length) {
-      listeners[index2].call(context, token);
+    let index3 = -1;
+    while (++index3 < listeners.length) {
+      listeners[index3].call(context, token);
     }
   }
   function prepareList(events, start2) {
     const end = events.length - 1;
-    let index2 = start2 - 1;
+    let index3 = start2 - 1;
     let containerBalance = -1;
     let listSpread = false;
     let listItem4;
@@ -7745,8 +8164,8 @@ function compiler(options) {
     let firstBlankLineIndex;
     let atMarker;
     const insertions = [];
-    while (++index2 <= end) {
-      const event = events[index2];
+    while (++index3 <= end) {
+      const event = events[index3];
       switch (event[1].type) {
         case "listUnordered":
         case "listOrdered":
@@ -7762,7 +8181,7 @@ function compiler(options) {
         case "lineEndingBlank": {
           if (event[0] === "enter") {
             if (listItem4 && !atMarker && !containerBalance && !firstBlankLineIndex) {
-              firstBlankLineIndex = index2;
+              firstBlankLineIndex = index3;
             }
             atMarker = void 0;
           }
@@ -7781,7 +8200,7 @@ function compiler(options) {
       }
       if (!containerBalance && event[0] === "enter" && event[1].type === "listItemPrefix" || containerBalance === -1 && event[0] === "exit" && (event[1].type === "listUnordered" || event[1].type === "listOrdered")) {
         if (listItem4) {
-          let tailIndex = index2;
+          let tailIndex = index3;
           lineIndex = void 0;
           while (tailIndex--) {
             const tailEvent = events[tailIndex];
@@ -7803,7 +8222,7 @@ function compiler(options) {
           }
           listItem4.end = Object.assign({}, lineIndex ? events[lineIndex][1].start : event[1].end);
           insertions.push({
-            at: lineIndex || index2,
+            at: lineIndex || index3,
             event: ["exit", listItem4, event[2]]
           });
         }
@@ -7817,7 +8236,7 @@ function compiler(options) {
           };
           listItem4 = item;
           insertions.push({
-            at: index2,
+            at: index3,
             event: ["enter", item, event[2]]
           });
           firstBlankLineIndex = void 0;
@@ -7827,12 +8246,12 @@ function compiler(options) {
     }
     const listEvents = events.splice(start2);
     let insertion = 0;
-    index2 = -1;
-    while (++index2 < listEvents.length) {
-      while (insertion < insertions.length && insertions[insertion].at === start2 + index2) {
+    index3 = -1;
+    while (++index3 < listEvents.length) {
+      while (insertion < insertions.length && insertions[insertion].at === start2 + index3) {
         events.push(insertions[insertion++].event);
       }
-      events.push(listEvents[index2]);
+      events.push(listEvents[index3]);
     }
     events[start2][1]._spread = listSpread;
   }
@@ -8245,9 +8664,9 @@ function point3(d) {
   };
 }
 function configure(combined, extensions) {
-  let index2 = -1;
-  while (++index2 < extensions.length) {
-    const value = extensions[index2];
+  let index3 = -1;
+  while (++index3 < extensions.length) {
+    const value = extensions[index3];
     if (Array.isArray(value)) {
       configure(combined, value);
     } else {
@@ -8399,7 +8818,7 @@ function footnoteReference(state, node2) {
   const clobberPrefix = typeof state.options.clobberPrefix === "string" ? state.options.clobberPrefix : "user-content-";
   const id = String(node2.identifier).toUpperCase();
   const safeId = normalizeUri(id.toLowerCase());
-  const index2 = state.footnoteOrder.indexOf(id);
+  const index3 = state.footnoteOrder.indexOf(id);
   let counter;
   let reuseCounter = state.footnoteCounts.get(id);
   if (reuseCounter === void 0) {
@@ -8407,7 +8826,7 @@ function footnoteReference(state, node2) {
     state.footnoteOrder.push(id);
     counter = state.footnoteOrder.length;
   } else {
-    counter = index2 + 1;
+    counter = index3 + 1;
   }
   reuseCounter += 1;
   state.footnoteCounts.set(id, reuseCounter);
@@ -8490,7 +8909,10 @@ function imageReference(state, node2) {
   if (!definition3) {
     return revert(state, node2);
   }
-  const properties = { src: normalizeUri(definition3.url || ""), alt: node2.alt };
+  const properties = { src: normalizeUri(definition3.url || "") };
+  if (node2.alt !== null && node2.alt !== void 0) {
+    properties.alt = node2.alt;
+  }
   if (definition3.title !== null && definition3.title !== void 0) {
     properties.title = definition3.title;
   }
@@ -8590,10 +9012,10 @@ function listItem(state, node2, parent) {
     });
     properties.className = ["task-list-item"];
   }
-  let index2 = -1;
-  while (++index2 < results.length) {
-    const child = results[index2];
-    if (loose || index2 !== 0 || child.type !== "element" || child.tagName !== "p") {
+  let index3 = -1;
+  while (++index3 < results.length) {
+    const child = results[index3];
+    if (loose || index3 !== 0 || child.type !== "element" || child.tagName !== "p") {
       children.push({ type: "text", value: "\n" });
     }
     if (child.type === "element" && child.tagName === "p" && !loose) {
@@ -8614,16 +9036,16 @@ function listLoose(node2) {
   let loose = false;
   if (node2.type === "list") {
     loose = node2.spread || false;
-    const children = node2.children;
-    let index2 = -1;
-    while (!loose && ++index2 < children.length) {
-      loose = listItemLoose(children[index2]);
+    const { children } = node2;
+    let index3 = -1;
+    while (!loose && ++index3 < children.length) {
+      loose = listItemLoose(children[index3]);
     }
   }
   return loose;
 }
 function listItemLoose(node2) {
-  const spread = node2.spread;
+  const { spread } = node2;
   return spread === null || spread === void 0 ? node2.children.length > 1 : spread;
 }
 
@@ -8631,12 +9053,12 @@ function listItemLoose(node2) {
 function list2(state, node2) {
   const properties = {};
   const results = state.all(node2);
-  let index2 = -1;
+  let index3 = -1;
   if (typeof node2.start === "number" && node2.start !== 1) {
     properties.start = node2.start;
   }
-  while (++index2 < results.length) {
-    const child = results[index2];
+  while (++index3 < results.length) {
+    const child = results[index3];
     if (child.type === "element" && child.tagName === "li" && child.properties && Array.isArray(child.properties.className) && child.properties.className.includes("task-list-item")) {
       properties.className = ["contains-task-list"];
       break;
@@ -8889,28 +9311,28 @@ var guard = (name2, init) => {
   return new env[name2](init);
 };
 var deserializer = ($, _) => {
-  const as = (out, index2) => {
-    $.set(index2, out);
+  const as = (out, index3) => {
+    $.set(index3, out);
     return out;
   };
-  const unpair = (index2) => {
-    if ($.has(index2))
-      return $.get(index2);
-    const [type, value] = _[index2];
+  const unpair = (index3) => {
+    if ($.has(index3))
+      return $.get(index3);
+    const [type, value] = _[index3];
     switch (type) {
       case PRIMITIVE:
       case VOID:
-        return as(value, index2);
+        return as(value, index3);
       case ARRAY: {
-        const arr = as([], index2);
-        for (const index3 of value)
-          arr.push(unpair(index3));
+        const arr = as([], index3);
+        for (const index4 of value)
+          arr.push(unpair(index4));
         return arr;
       }
       case OBJECT: {
-        const object = as({}, index2);
-        for (const [key, index3] of value) {
-          const k = unpair(key), value2 = unpair(index3);
+        const object = as({}, index3);
+        for (const [key, index4] of value) {
+          const k = unpair(key), value2 = unpair(index4);
           if (k === "__proto__") defineProperty(object, k, {
             value: value2,
             configurable: true,
@@ -8922,34 +9344,34 @@ var deserializer = ($, _) => {
         return object;
       }
       case DATE:
-        return as(new Date(value), index2);
+        return as(new Date(value), index3);
       case REGEXP: {
         const { source, flags } = value;
-        return as(new RegExp(source, flags), index2);
+        return as(new RegExp(source, flags), index3);
       }
       case MAP: {
-        const map3 = as(/* @__PURE__ */ new Map(), index2);
-        for (const [key, index3] of value)
-          map3.set(unpair(key), unpair(index3));
+        const map3 = as(/* @__PURE__ */ new Map(), index3);
+        for (const [key, index4] of value)
+          map3.set(unpair(key), unpair(index4));
         return map3;
       }
       case SET: {
-        const set = as(/* @__PURE__ */ new Set(), index2);
-        for (const index3 of value)
-          set.add(unpair(index3));
+        const set = as(/* @__PURE__ */ new Set(), index3);
+        for (const index4 of value)
+          set.add(unpair(index4));
         return set;
       }
       case ERROR: {
         const { name: name2, message } = value;
         return as(
           typeof env[name2] === "function" ? guard(name2, message) : new Error(message),
-          index2
+          index3
         );
       }
       case BIGINT:
-        return as(BigInt(value), index2);
+        return as(BigInt(value), index3);
       case "BigInt":
-        return as(Object(BigInt(value)), index2);
+        return as(Object(BigInt(value)), index3);
       case "ArrayBuffer":
         return as(new Uint8Array(value).buffer, value);
       case "DataView": {
@@ -8959,7 +9381,7 @@ var deserializer = ($, _) => {
       case "-0":
         return -0;
     }
-    return as(guard(type, value), index2);
+    return as(guard(type, value), index3);
   };
   return unpair;
 };
@@ -8999,11 +9421,11 @@ var typeOf = (value) => {
 var shouldSkip = ([TYPE, type]) => TYPE === PRIMITIVE && (type === "function" || type === "symbol");
 var serializer = (strict, json, $, _) => {
   const as = (out, value) => {
-    const index2 = _.push(out) - 1;
-    $.set(value, index2);
-    return index2;
+    const index3 = _.push(out) - 1;
+    $.set(value, index3);
+    return index3;
   };
-  const pair = (value) => {
+  const pair2 = (value) => {
     if ($.has(value))
       return $.get(value);
     let [TYPE, type] = typeOf(value);
@@ -9041,10 +9463,10 @@ var serializer = (strict, json, $, _) => {
           return as([type, [...spread]], value);
         }
         const arr = [];
-        const index2 = as([TYPE, arr], value);
+        const index3 = as([TYPE, arr], value);
         for (const entry of value)
-          arr.push(pair(entry));
-        return index2;
+          arr.push(pair2(entry));
+        return index3;
       }
       case OBJECT: {
         if (type) {
@@ -9058,14 +9480,14 @@ var serializer = (strict, json, $, _) => {
           }
         }
         if (json && "toJSON" in value)
-          return pair(value.toJSON());
+          return pair2(value.toJSON());
         const entries = [];
-        const index2 = as([TYPE, entries], value);
+        const index3 = as([TYPE, entries], value);
         for (const key of keys(value)) {
           if (strict || !shouldSkip(typeOf(value[key])))
-            entries.push([pair(key), pair(value[key])]);
+            entries.push([pair2(key), pair2(value[key])]);
         }
-        return index2;
+        return index3;
       }
       case DATE:
         return as([TYPE, isNaN(value.getTime()) ? EMPTY : value.toISOString()], value);
@@ -9075,27 +9497,27 @@ var serializer = (strict, json, $, _) => {
       }
       case MAP: {
         const entries = [];
-        const index2 = as([TYPE, entries], value);
+        const index3 = as([TYPE, entries], value);
         for (const [key, entry] of value) {
           if (strict || !(shouldSkip(typeOf(key)) || shouldSkip(typeOf(entry))))
-            entries.push([pair(key), pair(entry)]);
+            entries.push([pair2(key), pair2(entry)]);
         }
-        return index2;
+        return index3;
       }
       case SET: {
         const entries = [];
-        const index2 = as([TYPE, entries], value);
+        const index3 = as([TYPE, entries], value);
         for (const entry of value) {
           if (strict || !shouldSkip(typeOf(entry)))
-            entries.push(pair(entry));
+            entries.push(pair2(entry));
         }
-        return index2;
+        return index3;
       }
     }
     const { message } = value;
     return as([TYPE, { name: type, message }], value);
   };
-  return pair;
+  return pair2;
 };
 var serialize = (value, { json, lossy } = {}) => {
   const _ = [];
@@ -9133,8 +9555,18 @@ function footer(state) {
   const footnoteLabelProperties = state.options.footnoteLabelProperties || {
     className: ["sr-only"]
   };
+  const contents = [];
   const listItems = [];
   let referenceIndex = -1;
+  while (++referenceIndex < state.footnoteOrder.length) {
+    const definition3 = state.footnoteById.get(
+      state.footnoteOrder[referenceIndex]
+    );
+    if (definition3) {
+      contents[referenceIndex] = state.all(definition3);
+    }
+  }
+  referenceIndex = -1;
   while (++referenceIndex < state.footnoteOrder.length) {
     const definition3 = state.footnoteById.get(
       state.footnoteOrder[referenceIndex]
@@ -9142,7 +9574,7 @@ function footer(state) {
     if (!definition3) {
       continue;
     }
-    const content3 = state.all(definition3);
+    const content3 = contents[referenceIndex];
     const id = String(definition3.identifier).toUpperCase();
     const safeId = normalizeUri(id.toLowerCase());
     let rereferenceIndex = 0;
@@ -9259,23 +9691,23 @@ var convert = (
 );
 function anyFactory(tests) {
   const checks2 = [];
-  let index2 = -1;
-  while (++index2 < tests.length) {
-    checks2[index2] = convert(tests[index2]);
+  let index3 = -1;
+  while (++index3 < tests.length) {
+    checks2[index3] = convert(tests[index3]);
   }
   return castFactory(any);
   function any(...parameters) {
-    let index3 = -1;
-    while (++index3 < checks2.length) {
-      if (checks2[index3].apply(this, parameters)) return true;
+    let index4 = -1;
+    while (++index4 < checks2.length) {
+      if (checks2[index4].apply(this, parameters)) return true;
     }
     return false;
   }
 }
-function propertiesFactory(check) {
+function propertiesFactory(check2) {
   const checkAsRecord = (
     /** @type {Record<string, unknown>} */
-    check
+    check2
   );
   return castFactory(all2);
   function all2(node2) {
@@ -9285,26 +9717,26 @@ function propertiesFactory(check) {
       node2
     );
     let key;
-    for (key in check) {
+    for (key in check2) {
       if (nodeAsRecord[key] !== checkAsRecord[key]) return false;
     }
     return true;
   }
 }
-function typeFactory(check) {
+function typeFactory(check2) {
   return castFactory(type);
   function type(node2) {
-    return node2 && node2.type === check;
+    return node2 && node2.type === check2;
   }
 }
 function castFactory(testFunction) {
-  return check;
-  function check(value, index2, parent) {
+  return check2;
+  function check2(value, index3, parent) {
     return Boolean(
       looksLikeANode(value) && testFunction.call(
         this,
         value,
-        typeof index2 === "number" ? index2 : void 0,
+        typeof index3 === "number" ? index3 : void 0,
         parent || void 0
       )
     );
@@ -9327,18 +9759,52 @@ var empty2 = [];
 var CONTINUE = true;
 var EXIT = false;
 var SKIP = "skip";
-function visitParents(tree, test, visitor, reverse) {
-  let check;
-  if (typeof test === "function" && typeof visitor !== "function") {
-    reverse = visitor;
-    visitor = test;
-  } else {
-    check = test;
+function visitParents(tree, testOrEnterOrVisitors, enterOrVisitorsOrReverse, reverse) {
+  if (!tree || typeof tree !== "object") {
+    throw new Error("Unexpected value `" + tree + "` for `tree`, expected node");
   }
-  const is3 = convert(check);
-  const step = reverse ? -1 : 1;
+  let preorder = true;
+  let check2;
+  let visitors;
+  let enter;
+  let exit3;
+  if (typeof enterOrVisitorsOrReverse === "function" || enterOrVisitorsOrReverse && typeof enterOrVisitorsOrReverse === "object") {
+    check2 = /** @type {Test} */
+    testOrEnterOrVisitors;
+    visitors = enterOrVisitorsOrReverse;
+    if (reverse) preorder = false;
+  } else {
+    visitors = /** @type {Visitors | Visitor} */
+    testOrEnterOrVisitors;
+    if (enterOrVisitorsOrReverse) preorder = false;
+  }
+  if (typeof visitors === "function") {
+    enter = visitors;
+  } else if (visitors && typeof visitors === "object") {
+    if (visitors.enter === null || visitors.enter === void 0) {
+    } else if (typeof visitors.enter === "function") {
+      enter = visitors.enter;
+    } else {
+      throw new Error(
+        "Unexpected value `" + visitors.enter + "` for `visitors.enter`, expected optional visitor"
+      );
+    }
+    if (typeof visitors.exit === "function") {
+      exit3 = visitors.exit;
+    } else {
+      throw new Error(
+        "Unexpected value `" + visitors.exit + "` for `visitors.exit`, expected visitor (pass a visitor directly if you only want an enter visitor)"
+      );
+    }
+  } else {
+    throw new Error(
+      "Unexpected value `" + visitors + "` for `enter` or `visitors`, expected visitor or object with visitors"
+    );
+  }
+  const is3 = convert(check2);
+  const step = preorder ? 1 : -1;
   factory(tree, void 0, [])();
-  function factory(node2, index2, parents) {
+  function factory(node2, index3, parents) {
     const value = (
       /** @type {Record<string, unknown>} */
       node2 && typeof node2 === "object" ? node2 : {}
@@ -9357,12 +9823,10 @@ function visitParents(tree, test, visitor, reverse) {
     }
     return visit2;
     function visit2() {
+      const matches = !check2 || is3(node2, index3, parents[parents.length - 1] || void 0);
       let result = empty2;
-      let subresult;
-      let offset;
-      let grandparents;
-      if (!test || is3(node2, index2, parents[parents.length - 1] || void 0)) {
-        result = toResult(visitor(node2, parents));
+      if (enter && matches) {
+        result = toResult(enter(node2, parents, index3));
         if (result[0] === EXIT) {
           return result;
         }
@@ -9373,16 +9837,27 @@ function visitParents(tree, test, visitor, reverse) {
           node2
         );
         if (nodeAsParent.children && result[0] !== SKIP) {
-          offset = (reverse ? nodeAsParent.children.length : -1) + step;
-          grandparents = parents.concat(nodeAsParent);
+          let offset = (preorder ? -1 : nodeAsParent.children.length) + step;
+          const grandparents = [...parents, nodeAsParent];
           while (offset > -1 && offset < nodeAsParent.children.length) {
             const child = nodeAsParent.children[offset];
-            subresult = factory(child, offset, grandparents)();
+            const subresult = factory(child, offset, grandparents)();
             if (subresult[0] === EXIT) {
               return subresult;
             }
             offset = typeof subresult[1] === "number" ? subresult[1] : offset + step;
           }
+        }
+      }
+      if (exit3 && matches) {
+        const exitResult = toResult(exit3(node2, parents, index3));
+        if (exitResult[0] === SKIP) {
+          throw new Error(
+            "Unexpected value `" + exitResult[0] + "` from `exit`, expected `CONTINUE`, `EXIT`, index, or nothing"
+          );
+        }
+        if (exitResult[0] === EXIT || typeof exitResult[1] === "number") {
+          return exitResult;
         }
       }
       return result;
@@ -9400,24 +9875,37 @@ function toResult(value) {
 }
 
 // node_modules/unist-util-visit/lib/index.js
-function visit(tree, testOrVisitor, visitorOrReverse, maybeReverse) {
+function visit(tree, testOrEnterOrVisitors, enterOrVisitorsOrReverse, maybeReverse) {
+  let check2;
+  let visitors;
   let reverse;
-  let test;
-  let visitor;
-  if (typeof testOrVisitor === "function" && typeof visitorOrReverse !== "function") {
-    test = void 0;
-    visitor = testOrVisitor;
-    reverse = visitorOrReverse;
-  } else {
-    test = testOrVisitor;
-    visitor = visitorOrReverse;
+  if (typeof enterOrVisitorsOrReverse === "function" || enterOrVisitorsOrReverse && typeof enterOrVisitorsOrReverse === "object") {
+    check2 = /** @type {Test} */
+    testOrEnterOrVisitors;
+    visitors = enterOrVisitorsOrReverse;
     reverse = maybeReverse;
+  } else {
+    visitors = /** @type {Visitor | Visitors} */
+    testOrEnterOrVisitors;
+    reverse = enterOrVisitorsOrReverse;
   }
-  visitParents(tree, test, overload, reverse);
-  function overload(node2, parents) {
-    const parent = parents[parents.length - 1];
-    const index2 = parent ? parent.children.indexOf(node2) : void 0;
-    return visitor(node2, index2, parent);
+  if (typeof visitors === "function") {
+    visitParents(tree, check2, wrap(visitors), reverse);
+  } else {
+    visitParents(tree, check2, wrapVisitors(visitors), reverse);
+  }
+}
+function wrapVisitors(visitors) {
+  if (!visitors || typeof visitors !== "object") return visitors;
+  return {
+    enter: typeof visitors.enter === "function" ? wrap(visitors.enter) : visitors.enter,
+    exit: typeof visitors.exit === "function" ? wrap(visitors.exit) : visitors.exit
+  };
+}
+function wrap(visitor) {
+  return overload;
+  function overload(node2, parents, index3) {
+    return visitor(node2, index3, parents[parents.length - 1]);
   }
 }
 
@@ -9441,20 +9929,23 @@ function createState(tree, options) {
     one: one3,
     options: settings,
     patch,
-    wrap
+    wrap: wrap2
   };
   visit(tree, function(node2) {
     if (node2.type === "definition" || node2.type === "footnoteDefinition") {
-      const map3 = node2.type === "definition" ? definitionById : footnoteById;
       const id = String(node2.identifier).toUpperCase();
-      if (!map3.has(id)) {
-        map3.set(id, node2);
+      if (node2.type === "definition") {
+        if (!definitionById.has(id)) {
+          definitionById.set(id, node2);
+        }
+      } else if (!footnoteById.has(id)) {
+        footnoteById.set(id, node2);
       }
     }
   });
   return state;
   function one3(node2, parent) {
-    const type = node2.type;
+    const { type } = node2;
     const handle2 = state.handlers[type];
     if (own3.call(state.handlers, type) && handle2) {
       return handle2(state, node2, parent);
@@ -9462,9 +9953,7 @@ function createState(tree, options) {
     if (state.options.passThrough && state.options.passThrough.includes(type)) {
       if ("children" in node2) {
         const { children, ...shallow } = node2;
-        const result = esm_default(shallow);
-        result.children = state.all(node2);
-        return result;
+        return { ...esm_default(shallow), children: state.all(node2) };
       }
       return esm_default(node2);
     }
@@ -9475,11 +9964,11 @@ function createState(tree, options) {
     const values = [];
     if ("children" in parent) {
       const nodes = parent.children;
-      let index2 = -1;
-      while (++index2 < nodes.length) {
-        const result = state.one(nodes[index2], parent);
+      let index3 = -1;
+      while (++index3 < nodes.length) {
+        const result = state.one(nodes[index3], parent);
         if (result) {
-          if (index2 && nodes[index2 - 1].type === "break") {
+          if (index3 && nodes[index3 - 1].type === "break") {
             if (!Array.isArray(result) && result.type === "text") {
               result.value = trimMarkdownSpaceStart(result.value);
             }
@@ -9507,9 +9996,7 @@ function patch(from, to) {
 function applyData(from, to) {
   let result = to;
   if (from && from.data) {
-    const hName = from.data.hName;
-    const hChildren = from.data.hChildren;
-    const hProperties = from.data.hProperties;
+    const { hChildren, hName, hProperties } = from.data;
     if (typeof hName === "string") {
       if (result.type === "element") {
         result.tagName = hName;
@@ -9538,15 +10025,15 @@ function defaultUnknownHandler(state, node2) {
   state.patch(node2, result);
   return state.applyData(node2, result);
 }
-function wrap(nodes, loose) {
+function wrap2(nodes, loose) {
   const result = [];
-  let index2 = -1;
+  let index3 = -1;
   if (loose) {
     result.push({ type: "text", value: "\n" });
   }
-  while (++index2 < nodes.length) {
-    if (index2) result.push({ type: "text", value: "\n" });
-    result.push(nodes[index2]);
+  while (++index3 < nodes.length) {
+    if (index3) result.push({ type: "text", value: "\n" });
+    result.push(nodes[index3]);
   }
   if (loose && nodes.length > 0) {
     result.push({ type: "text", value: "\n" });
@@ -9554,13 +10041,13 @@ function wrap(nodes, loose) {
   return result;
 }
 function trimMarkdownSpaceStart(value) {
-  let index2 = 0;
-  let code4 = value.charCodeAt(index2);
+  let index3 = 0;
+  let code4 = value.charCodeAt(index3);
   while (code4 === 9 || code4 === 32) {
-    index2++;
-    code4 = value.charCodeAt(index2);
+    index3++;
+    code4 = value.charCodeAt(index3);
   }
-  return value.slice(index2);
+  return value.slice(index3);
 }
 
 // node_modules/mdast-util-to-hast/lib/index.js
@@ -9628,19 +10115,19 @@ function trough() {
     next(null, ...values);
     function next(error, ...output) {
       const fn = fns[++middlewareIndex];
-      let index2 = -1;
+      let index3 = -1;
       if (error) {
         callback(error);
         return;
       }
-      while (++index2 < values.length) {
-        if (output[index2] === null || output[index2] === void 0) {
-          output[index2] = values[index2];
+      while (++index3 < values.length) {
+        if (output[index3] === null || output[index3] === void 0) {
+          output[index3] = values[index3];
         }
       }
       values = output;
       if (fn) {
-        wrap2(fn, next)(...output);
+        wrap3(fn, next)(...output);
       } else {
         callback(null, ...output);
       }
@@ -9656,7 +10143,7 @@ function trough() {
     return pipeline;
   }
 }
-function wrap2(middleware, callback) {
+function wrap3(middleware, callback) {
   let called;
   return wrapped;
   function wrapped(...parameters) {
@@ -9707,18 +10194,18 @@ function basename(path2, extname2) {
   assertPath(path2);
   let start2 = 0;
   let end = -1;
-  let index2 = path2.length;
+  let index3 = path2.length;
   let seenNonSlash;
   if (extname2 === void 0 || extname2.length === 0 || extname2.length > path2.length) {
-    while (index2--) {
-      if (path2.codePointAt(index2) === 47) {
+    while (index3--) {
+      if (path2.codePointAt(index3) === 47) {
         if (seenNonSlash) {
-          start2 = index2 + 1;
+          start2 = index3 + 1;
           break;
         }
       } else if (end < 0) {
         seenNonSlash = true;
-        end = index2 + 1;
+        end = index3 + 1;
       }
     }
     return end < 0 ? "" : path2.slice(start2, end);
@@ -9728,21 +10215,21 @@ function basename(path2, extname2) {
   }
   let firstNonSlashEnd = -1;
   let extnameIndex = extname2.length - 1;
-  while (index2--) {
-    if (path2.codePointAt(index2) === 47) {
+  while (index3--) {
+    if (path2.codePointAt(index3) === 47) {
       if (seenNonSlash) {
-        start2 = index2 + 1;
+        start2 = index3 + 1;
         break;
       }
     } else {
       if (firstNonSlashEnd < 0) {
         seenNonSlash = true;
-        firstNonSlashEnd = index2 + 1;
+        firstNonSlashEnd = index3 + 1;
       }
       if (extnameIndex > -1) {
-        if (path2.codePointAt(index2) === extname2.codePointAt(extnameIndex--)) {
+        if (path2.codePointAt(index3) === extname2.codePointAt(extnameIndex--)) {
           if (extnameIndex < 0) {
-            end = index2;
+            end = index3;
           }
         } else {
           extnameIndex = -1;
@@ -9764,12 +10251,12 @@ function dirname(path2) {
     return ".";
   }
   let end = -1;
-  let index2 = path2.length;
+  let index3 = path2.length;
   let unmatchedSlash;
-  while (--index2) {
-    if (path2.codePointAt(index2) === 47) {
+  while (--index3) {
+    if (path2.codePointAt(index3) === 47) {
       if (unmatchedSlash) {
-        end = index2;
+        end = index3;
         break;
       }
     } else if (!unmatchedSlash) {
@@ -9780,28 +10267,28 @@ function dirname(path2) {
 }
 function extname(path2) {
   assertPath(path2);
-  let index2 = path2.length;
+  let index3 = path2.length;
   let end = -1;
   let startPart = 0;
   let startDot = -1;
   let preDotState = 0;
   let unmatchedSlash;
-  while (index2--) {
-    const code4 = path2.codePointAt(index2);
+  while (index3--) {
+    const code4 = path2.codePointAt(index3);
     if (code4 === 47) {
       if (unmatchedSlash) {
-        startPart = index2 + 1;
+        startPart = index3 + 1;
         break;
       }
       continue;
     }
     if (end < 0) {
       unmatchedSlash = true;
-      end = index2 + 1;
+      end = index3 + 1;
     }
     if (code4 === 46) {
       if (startDot < 0) {
-        startDot = index2;
+        startDot = index3;
       } else if (preDotState !== 1) {
         preDotState = 1;
       }
@@ -9817,12 +10304,12 @@ function extname(path2) {
   return path2.slice(startDot, end);
 }
 function join(...segments) {
-  let index2 = -1;
+  let index3 = -1;
   let joined;
-  while (++index2 < segments.length) {
-    assertPath(segments[index2]);
-    if (segments[index2]) {
-      joined = joined === void 0 ? segments[index2] : joined + "/" + segments[index2];
+  while (++index3 < segments.length) {
+    assertPath(segments[index3]);
+    if (segments[index3]) {
+      joined = joined === void 0 ? segments[index3] : joined + "/" + segments[index3];
     }
   }
   return joined === void 0 ? "." : normalize2(joined);
@@ -9844,20 +10331,20 @@ function normalizeString(path2, allowAboveRoot) {
   let lastSegmentLength = 0;
   let lastSlash = -1;
   let dots = 0;
-  let index2 = -1;
+  let index3 = -1;
   let code4;
   let lastSlashIndex;
-  while (++index2 <= path2.length) {
-    if (index2 < path2.length) {
-      code4 = path2.codePointAt(index2);
+  while (++index3 <= path2.length) {
+    if (index3 < path2.length) {
+      code4 = path2.codePointAt(index3);
     } else if (code4 === 47) {
       break;
     } else {
       code4 = 47;
     }
     if (code4 === 47) {
-      if (lastSlash === index2 - 1 || dots === 1) {
-      } else if (lastSlash !== index2 - 1 && dots === 2) {
+      if (lastSlash === index3 - 1 || dots === 1) {
+      } else if (lastSlash !== index3 - 1 && dots === 2) {
         if (result.length < 2 || lastSegmentLength !== 2 || result.codePointAt(result.length - 1) !== 46 || result.codePointAt(result.length - 2) !== 46) {
           if (result.length > 2) {
             lastSlashIndex = result.lastIndexOf("/");
@@ -9869,14 +10356,14 @@ function normalizeString(path2, allowAboveRoot) {
                 result = result.slice(0, lastSlashIndex);
                 lastSegmentLength = result.length - 1 - result.lastIndexOf("/");
               }
-              lastSlash = index2;
+              lastSlash = index3;
               dots = 0;
               continue;
             }
           } else if (result.length > 0) {
             result = "";
             lastSegmentLength = 0;
-            lastSlash = index2;
+            lastSlash = index3;
             dots = 0;
             continue;
           }
@@ -9887,13 +10374,13 @@ function normalizeString(path2, allowAboveRoot) {
         }
       } else {
         if (result.length > 0) {
-          result += "/" + path2.slice(lastSlash + 1, index2);
+          result += "/" + path2.slice(lastSlash + 1, index3);
         } else {
-          result = path2.slice(lastSlash + 1, index2);
+          result = path2.slice(lastSlash + 1, index3);
         }
-        lastSegmentLength = index2 - lastSlash - 1;
+        lastSegmentLength = index3 - lastSlash - 1;
       }
-      lastSlash = index2;
+      lastSlash = index3;
       dots = 0;
     } else if (code4 === 46 && dots > -1) {
       dots++;
@@ -9952,10 +10439,10 @@ function getPathFromURLPosix(url) {
     throw error;
   }
   const pathname = url.pathname;
-  let index2 = -1;
-  while (++index2 < pathname.length) {
-    if (pathname.codePointAt(index2) === 37 && pathname.codePointAt(index2 + 1) === 50) {
-      const third = pathname.codePointAt(index2 + 2);
+  let index3 = -1;
+  while (++index3 < pathname.length) {
+    if (pathname.codePointAt(index3) === 37 && pathname.codePointAt(index3 + 1) === 50) {
+      const third = pathname.codePointAt(index3 + 2);
       if (third === 70 || third === 102) {
         const error = new TypeError(
           "File URL path must not include encoded / characters"
@@ -10022,9 +10509,9 @@ var VFile = class {
     this.map;
     this.result;
     this.stored;
-    let index2 = -1;
-    while (++index2 < order.length) {
-      const field2 = order[index2];
+    let index3 = -1;
+    while (++index3 < order.length) {
+      const field2 = order[index3];
       if (field2 in options && options[field2] !== void 0 && options[field2] !== null) {
         this[field2] = field2 === "history" ? [...options[field2]] : options[field2];
       }
@@ -10487,9 +10974,9 @@ var Processor = class _Processor extends CallableInstance {
       /** @type {Processor<ParseTree, HeadTree, TailTree, CompileTree, CompileResult>} */
       new _Processor()
     );
-    let index2 = -1;
-    while (++index2 < this.attachers.length) {
-      const attacher = this.attachers[index2];
+    let index3 = -1;
+    while (++index3 < this.attachers.length) {
+      const attacher = this.attachers[index3];
       destination.use(...attacher);
     }
     destination.data((0, import_extend.default)(true, {}, this.namespace));
@@ -11009,11 +11496,11 @@ var Processor = class _Processor extends CallableInstance {
       }
     }
     function addList(plugins) {
-      let index2 = -1;
+      let index3 = -1;
       if (plugins === null || plugins === void 0) {
       } else if (Array.isArray(plugins)) {
-        while (++index2 < plugins.length) {
-          const thing = plugins[index2];
+        while (++index3 < plugins.length) {
+          const thing = plugins[index3];
           add(thing);
         }
       } else {
@@ -11021,11 +11508,11 @@ var Processor = class _Processor extends CallableInstance {
       }
     }
     function addPlugin(plugin, parameters2) {
-      let index2 = -1;
+      let index3 = -1;
       let entryIndex = -1;
-      while (++index2 < attachers.length) {
-        if (attachers[index2][0] === plugin) {
-          entryIndex = index2;
+      while (++index3 < attachers.length) {
+        if (attachers[index3][0] === plugin) {
+          entryIndex = index3;
           break;
         }
       }
@@ -11182,14 +11669,14 @@ function post(tree, options) {
     passKeys: true,
     passNode: true
   });
-  function transform(node2, index2, parent) {
-    if (node2.type === "raw" && parent && typeof index2 === "number") {
+  function transform(node2, index3, parent) {
+    if (node2.type === "raw" && parent && typeof index3 === "number") {
       if (skipHtml) {
-        parent.children.splice(index2, 1);
+        parent.children.splice(index3, 1);
       } else {
-        parent.children[index2] = { type: "text", value: node2.value };
+        parent.children[index3] = { type: "text", value: node2.value };
       }
-      return index2;
+      return index3;
     }
     if (node2.type === "element") {
       let key;
@@ -11205,16 +11692,16 @@ function post(tree, options) {
     }
     if (node2.type === "element") {
       let remove = allowedElements ? !allowedElements.includes(node2.tagName) : disallowedElements ? disallowedElements.includes(node2.tagName) : false;
-      if (!remove && allowElement && typeof index2 === "number") {
-        remove = !allowElement(node2, index2, parent);
+      if (!remove && allowElement && typeof index3 === "number") {
+        remove = !allowElement(node2, index3, parent);
       }
-      if (remove && parent && typeof index2 === "number") {
+      if (remove && parent && typeof index3 === "number") {
         if (unwrapDisallowed && node2.children) {
-          parent.children.splice(index2, 1, ...node2.children);
+          parent.children.splice(index3, 1, ...node2.children);
         } else {
-          parent.children.splice(index2, 1);
+          parent.children.splice(index3, 1);
         }
-        return index2;
+        return index3;
       }
     }
   }
@@ -11242,10 +11729,10 @@ function ccount(value, character) {
     throw new TypeError("Expected character");
   }
   let count = 0;
-  let index2 = source.indexOf(character);
-  while (index2 !== -1) {
+  let index3 = source.indexOf(character);
+  while (index3 !== -1) {
     count++;
-    index2 = source.indexOf(character, index2 + character.length);
+    index3 = source.indexOf(character, index3 + character.length);
   }
   return count;
 }
@@ -11265,34 +11752,19 @@ function findAndReplace(tree, list4, options) {
   const pairs = toPairs(list4);
   let pairIndex = -1;
   while (++pairIndex < pairs.length) {
-    visitParents(tree, "text", visitor);
+    visitParents(tree, visitor);
   }
-  function visitor(node2, parents) {
-    let index2 = -1;
-    let grandparent;
-    while (++index2 < parents.length) {
-      const parent = parents[index2];
-      const siblings = grandparent ? grandparent.children : void 0;
-      if (ignored(
-        parent,
-        siblings ? siblings.indexOf(parent) : void 0,
-        grandparent
-      )) {
-        return;
-      }
-      grandparent = parent;
+  function visitor(node2, parents, index3) {
+    if (node2.type === "text" && typeof index3 === "number") {
+      return handler(node2, parents, index3);
     }
-    if (grandparent) {
-      return handler(node2, parents);
-    }
+    if (ignored(node2, index3, parents[parents.length - 1])) return SKIP;
   }
-  function handler(node2, parents) {
+  function handler(node2, parents, index3) {
     const parent = parents[parents.length - 1];
     const find2 = pairs[pairIndex][0];
     const replace2 = pairs[pairIndex][1];
     let start2 = 0;
-    const siblings = parent.children;
-    const index2 = siblings.indexOf(node2);
     let change = false;
     let nodes = [];
     find2.lastIndex = 0;
@@ -11308,9 +11780,7 @@ function findAndReplace(tree, list4, options) {
       if (typeof value === "string") {
         value = value.length > 0 ? { type: "text", value } : void 0;
       }
-      if (value === false) {
-        find2.lastIndex = position3 + 1;
-      } else {
+      if (value !== false) {
         if (start2 !== position3) {
           add({ type: "text", value: node2.value.slice(start2, position3) });
         }
@@ -11322,6 +11792,10 @@ function findAndReplace(tree, list4, options) {
         start2 = position3 + match[0].length;
         change = true;
       }
+      if (value === false || match[0].length === 0) {
+        const code4 = node2.value.codePointAt(position3) || 0;
+        find2.lastIndex = position3 + (/[uv]/.test(find2.flags) && code4 > 65535 ? 2 : 1);
+      }
       if (!find2.global) {
         break;
       }
@@ -11331,11 +11805,11 @@ function findAndReplace(tree, list4, options) {
       if (start2 < node2.value.length) {
         add({ type: "text", value: node2.value.slice(start2) });
       }
-      parent.children.splice(index2, 1, ...nodes);
+      parent.children.splice(index3, 1, ...nodes);
     } else {
       nodes = [node2];
     }
-    return index2 + nodes.length;
+    return index3 + nodes.length;
     function add(child) {
       const previous3 = nodes[nodes.length - 1];
       if (previous3 && previous3.type === "text" && child.type === "text") {
@@ -11351,10 +11825,16 @@ function toPairs(tupleOrList) {
     throw new TypeError("Expected find and replace tuple or list of tuples");
   }
   const result = [];
-  const list4 = !tupleOrList[0] || Array.isArray(tupleOrList[0]) ? tupleOrList : [tupleOrList];
-  let index2 = -1;
-  while (++index2 < list4.length) {
-    const tuple = list4[index2];
+  const list4 = !tupleOrList[0] || Array.isArray(tupleOrList[0]) ? (
+    /** @type {FindAndReplaceList} */
+    tupleOrList
+  ) : [
+    /** @type {FindAndReplaceTuple} */
+    tupleOrList
+  ];
+  let index3 = -1;
+  while (++index3 < list4.length) {
+    const tuple = list4[index3];
     result.push([toExpression(tuple[0]), toFunction(tuple[1])]);
   }
   return result;
@@ -11400,14 +11880,13 @@ function gfmAutolinkLiteralToMarkdown() {
       },
       {
         character: ".",
-        before: "[Ww]",
-        after: "[\\-.\\w]",
+        before: "[Ww]{3}",
         inConstruct,
         notInConstruct
       },
       {
         character: ":",
-        before: "[ps]",
+        before: "[PSps]",
         after: "\\/",
         inConstruct,
         notInConstruct
@@ -11416,7 +11895,10 @@ function gfmAutolinkLiteralToMarkdown() {
   };
 }
 function enterLiteralAutolink(token) {
-  this.enter({ type: "link", title: null, url: "", children: [] }, token);
+  this.enter(
+    { type: "link", title: null, url: "", children: [], position: void 0 },
+    token
+  );
 }
 function enterLiteralAutolinkValue(token) {
   this.config.enter.autolinkProtocol.call(this, token);
@@ -11440,67 +11922,109 @@ function transformGfmAutolinkLiterals(tree) {
   findAndReplace(
     tree,
     [
-      [/(https?:\/\/|www(?=\.))([-.\w]+)([^ \t\r\n]*)/gi, findUrl],
-      [/(?<=^|\s|\p{P}|\p{S})([-.\w+]+)@([-\w]+(?:\.[-\w]+)+)/gu, findEmail]
+      [
+        /(?<![\da-z])(https?:\/\/|www(?=\.))([\w-]*\.[\w\-.]*)([^\t\n\r ]*)/gi,
+        findUrl
+      ],
+      [
+        /(?<![\w+\-.@])xmpp:([\w+\-.]+)@([\w-]+(?:\.[\w-]+)+)(\/(?:[\w\-/]|\.(?=[\dA-Za-z]))*)?/g,
+        findXmpp
+      ],
+      [/(?<![\w+\-.@])mailto:([\w+\-.]+)@([\w-]+(?:\.[\w-]+)+)/g, findMailto],
+      [
+        /(?<![\w+\-.]|(?:^|[^\d@A-Za-z])(?:mailto|xmpp):)([\w+\-.]+)@([\w-]+(?:\.[\w-]+)+)/g,
+        findEmail
+      ]
     ],
     { ignore: ["link", "linkReference"] }
   );
 }
 function findUrl(_, protocol, domain2, path2, match) {
-  let prefix = "";
   if (!previous2(match)) {
     return false;
   }
+  let prefix = "";
   if (/^w/i.test(protocol)) {
     domain2 = protocol + domain2;
     protocol = "";
     prefix = "http://";
   }
-  if (!isCorrectDomain(domain2)) {
+  if (unicodePunctuation(domain2.charCodeAt(0)) || !isCorrectDomain(domain2)) {
     return false;
   }
   const parts = splitUrl(domain2 + path2);
-  if (!parts[0]) return false;
   const result = {
     type: "link",
     title: null,
     url: prefix + protocol + parts[0],
-    children: [{ type: "text", value: protocol + parts[0] }]
+    children: [{ type: "text", value: protocol + parts[0], position: void 0 }],
+    position: void 0
   };
   if (parts[1]) {
-    return [result, { type: "text", value: parts[1] }];
+    return [result, { type: "text", value: parts[1], position: void 0 }];
   }
   return result;
 }
-function findEmail(_, atext, label, match) {
-  if (
-    // Not an expected previous character.
-    !previous2(match, true) || // Label ends in not allowed character.
-    /[-\d_]$/.test(label)
-  ) {
+function findEmail(_, atext, label) {
+  if (/[\d\-_]$/.test(label)) {
     return false;
   }
   return {
     type: "link",
     title: null,
     url: "mailto:" + atext + "@" + label,
-    children: [{ type: "text", value: atext + "@" + label }]
+    children: [{ type: "text", value: atext + "@" + label, position: void 0 }],
+    position: void 0
+  };
+}
+function findMailto(_, atext, label) {
+  if (/[\d\-_]$/.test(label)) {
+    return false;
+  }
+  const value = "mailto:" + atext + "@" + label;
+  return {
+    type: "link",
+    title: null,
+    url: value,
+    children: [{ type: "text", value, position: void 0 }],
+    position: void 0
+  };
+}
+function findXmpp(matchValue, atext, label, resource, match) {
+  if (/[\d\-_]$/.test(label) || resource && (!/[A-Za-z]$/.test(resource) || match.input.charAt(match.index + matchValue.length) === "@")) {
+    return false;
+  }
+  const value = "xmpp:" + atext + "@" + label + (resource || "");
+  return {
+    type: "link",
+    title: null,
+    url: value,
+    children: [{ type: "text", value, position: void 0 }],
+    position: void 0
   };
 }
 function isCorrectDomain(domain2) {
   const parts = domain2.split(".");
-  if (parts.length < 2 || parts[parts.length - 1] && (/_/.test(parts[parts.length - 1]) || !/[a-zA-Z\d]/.test(parts[parts.length - 1])) || parts[parts.length - 2] && (/_/.test(parts[parts.length - 2]) || !/[a-zA-Z\d]/.test(parts[parts.length - 2]))) {
+  if (parts.length < 2 || parts[parts.length - 1] && (/_/.test(parts[parts.length - 1]) || !/[\dA-Za-z]/.test(parts[parts.length - 1])) || parts[parts.length - 2] && (/_/.test(parts[parts.length - 2]) || !/[\dA-Za-z]/.test(parts[parts.length - 2]))) {
     return false;
   }
   return true;
 }
 function splitUrl(url) {
-  const trailExec = /[!"&'),.:;<>?\]}]+$/.exec(url);
-  if (!trailExec) {
+  let index3 = url.length;
+  while (index3 > 0) {
+    const code4 = url.charCodeAt(index3 - 1);
+    if (code4 === 33 || code4 === 34 || code4 === 38 || code4 === 39 || code4 === 41 || code4 === 44 || code4 === 46 || code4 === 58 || code4 === 59 || code4 === 60 || code4 === 62 || code4 === 63 || code4 === 93 || code4 === 125) {
+      index3--;
+    } else {
+      break;
+    }
+  }
+  if (index3 === url.length) {
     return [url, void 0];
   }
-  url = url.slice(0, trailExec.index);
-  let trail2 = trailExec[0];
+  let trail2 = url.slice(index3);
+  url = url.slice(0, index3);
   let closingParenIndex = trail2.indexOf(")");
   const openingParens = ccount(url, "(");
   let closingParens = ccount(url, ")");
@@ -11512,10 +12036,9 @@ function splitUrl(url) {
   }
   return [url, trail2];
 }
-function previous2(match, email) {
+function previous2(match) {
   const code4 = match.input.charCodeAt(match.index - 1);
-  return (match.index === 0 || unicodeWhitespace(code4) || unicodePunctuation(code4)) && // If it’s an email, the previous character should not be a slash.
-  (!email || code4 !== 47);
+  return match.index === 0 || unicodeWhitespace(code4) || unicodePunctuation(code4);
 }
 
 // node_modules/mdast-util-gfm-footnote/lib/index.js
@@ -11624,10 +12147,10 @@ function gfmFootnoteToMarkdown(options) {
     return value;
   }
 }
-function mapExceptFirst(line, index2, blank) {
-  return index2 === 0 ? line : mapAll(line, index2, blank);
+function mapExceptFirst(line, index3, blank) {
+  return index3 === 0 ? line : mapAll(line, index3, blank);
 }
-function mapAll(line, index2, blank) {
+function mapAll(line, index3, blank) {
   return (blank ? "" : "    ") + line;
 }
 
@@ -11770,9 +12293,10 @@ function markdownTable(table2, options) {
   while (++rowIndex < cellMatrix.length) {
     const row2 = cellMatrix[rowIndex];
     const sizes2 = sizeMatrix[rowIndex];
+    const cellsInRow = settings.fillRows === false ? Math.max(1, cellMatrix[rowIndex === 1 ? 0 : rowIndex].length) : mostCellsPerRow;
     columnIndex = -1;
     const line = [];
-    while (++columnIndex < mostCellsPerRow) {
+    while (++columnIndex < cellsInRow) {
       const cell = row2[columnIndex] || "";
       let before = "";
       let after = "";
@@ -11782,11 +12306,12 @@ function markdownTable(table2, options) {
         if (code4 === 114) {
           before = " ".repeat(size);
         } else if (code4 === 99) {
+          const half = size / 2;
           if (size % 2) {
-            before = " ".repeat(size / 2 + 0.5);
-            after = " ".repeat(size / 2 - 0.5);
+            before = " ".repeat(half + 0.5);
+            after = " ".repeat(half - 0.5);
           } else {
-            before = " ".repeat(size / 2);
+            before = " ".repeat(half);
             after = before;
           }
         } else {
@@ -11811,7 +12336,7 @@ function markdownTable(table2, options) {
       if (settings.padding !== false) {
         line.push(" ");
       }
-      if (settings.delimiterEnd !== false || columnIndex !== mostCellsPerRow - 1) {
+      if (settings.delimiterEnd !== false || columnIndex !== cellsInRow - 1) {
         line.push("|");
       }
     }
@@ -11885,9 +12410,9 @@ function listInScope(stack, list4, none) {
   if (!list4 || list4.length === 0) {
     return none;
   }
-  let index2 = -1;
-  while (++index2 < list4.length) {
-    if (stack.includes(list4[index2])) {
+  let index3 = -1;
+  while (++index3 < list4.length) {
+    if (stack.includes(list4[index3])) {
       return true;
     }
   }
@@ -11896,9 +12421,9 @@ function listInScope(stack, list4, none) {
 
 // node_modules/mdast-util-to-markdown/lib/handle/break.js
 function hardBreak2(_, _1, state, info) {
-  let index2 = -1;
-  while (++index2 < state.unsafe.length) {
-    const pattern = state.unsafe[index2];
+  let index3 = -1;
+  while (++index3 < state.unsafe.length) {
+    const pattern = state.unsafe[index3];
     if (pattern.character === "\n" && !pattern.before && !pattern.after && patternInScope(state.stack, pattern)) {
       return /[\t ]/.test(info.before) ? "" : " ";
     }
@@ -11909,23 +12434,23 @@ function hardBreak2(_, _1, state, info) {
 // node_modules/longest-streak/index.js
 function longestStreak(value, substring) {
   const source = String(value);
-  let index2 = source.indexOf(substring);
-  let expected = index2;
+  let index3 = source.indexOf(substring);
+  let expected = index3;
   let count = 0;
   let max = 0;
   if (typeof substring !== "string") {
     throw new TypeError("Expected substring");
   }
-  while (index2 !== -1) {
-    if (index2 === expected) {
+  while (index3 !== -1) {
+    if (index3 === expected) {
       if (++count > max) {
         max = count;
       }
     } else {
       count = 1;
     }
-    expected = index2 + substring.length;
-    index2 = source.indexOf(substring, expected);
+    expected = index3 + substring.length;
+    index3 = source.indexOf(substring, expected);
   }
   return max;
 }
@@ -12033,8 +12558,8 @@ function definition2(node2, _, state, info) {
   subexit();
   if (
     // If there’s no url, or…
-    !node2.url || // If there are control characters or whitespace.
-    /[\0- \u007F]/.test(node2.url)
+    !node2.url || // If there are control characters, whitespace, or a leading `<`.
+    /^<|[\0- \u007F]/.test(node2.url)
   ) {
     subexit = state.enter("destinationLiteral");
     value += tracker.move("<");
@@ -12081,12 +12606,485 @@ function checkEmphasis(state) {
   return marker;
 }
 
+// node_modules/mdast-util-to-markdown/lib/util/character.js
+function firstCharacter(value) {
+  const code4 = value.codePointAt(0);
+  return code4 === void 0 ? "" : String.fromCodePoint(code4);
+}
+function lastCharacter(value) {
+  const code4 = value.codePointAt(value.length - 2);
+  return code4 !== void 0 && code4 > 65535 ? value.slice(-2) : value.slice(-1);
+}
+
+// node_modules/mdast-util-to-markdown/lib/util/encode-character-reference.js
+function encodeCharacterReference(code4) {
+  return "&#x" + code4.toString(16).toUpperCase() + ";";
+}
+
+// node_modules/mdast-util-to-markdown/lib/util/encode-info.js
+function encodeInfo(outside, inside, marker) {
+  const outsideKind = classifyCharacter(outside);
+  const insideKind = classifyCharacter(inside);
+  if (outsideKind === void 0) {
+    return insideKind === void 0 ? (
+      // Letter inside:
+      // we have to encode *both* letters for `_` as it is looser.
+      // it already forms for `*` (and GFMs `~`).
+      marker === "_" ? { inside: true, outside: true } : { inside: false, outside: false }
+    ) : insideKind === 1 ? (
+      // Whitespace inside: encode both (letter, whitespace).
+      { inside: true, outside: true }
+    ) : (
+      // Punctuation inside: encode outer (letter)
+      { inside: false, outside: true }
+    );
+  }
+  if (outsideKind === 1) {
+    return insideKind === void 0 ? (
+      // Letter inside: already forms.
+      { inside: false, outside: false }
+    ) : insideKind === 1 ? (
+      // Whitespace inside: encode both (whitespace).
+      { inside: true, outside: true }
+    ) : (
+      // Punctuation inside: already forms.
+      { inside: false, outside: false }
+    );
+  }
+  return insideKind === void 0 ? (
+    // Letter inside: already forms.
+    { inside: false, outside: false }
+  ) : insideKind === 1 ? (
+    // Whitespace inside: encode inner (whitespace).
+    { inside: true, outside: false }
+  ) : (
+    // Punctuation inside: already forms.
+    { inside: false, outside: false }
+  );
+}
+
+// node_modules/mdast-util-to-markdown/lib/util/html-kind.js
+function htmlKind(value) {
+  let index3 = 0;
+  let code4 = value.charCodeAt(index3);
+  while (code4 === 9 || code4 === 32) {
+    code4 = value.charCodeAt(++index3);
+  }
+  if (code4 !== 60) return;
+  code4 = value.charCodeAt(++index3);
+  if (code4 === 33) {
+    code4 = value.charCodeAt(++index3);
+    if (code4 === 45) return 2;
+    if (code4 === 91) return 5;
+    if (asciiAlpha(code4)) return 4;
+    return;
+  }
+  if (code4 === 63) return 3;
+  const closing = code4 === 47;
+  if (closing) code4 = value.charCodeAt(++index3);
+  if (!asciiAlpha(code4)) return;
+  const start2 = index3;
+  while (code4 === 45 || asciiAlphanumeric(code4)) {
+    code4 = value.charCodeAt(++index3);
+  }
+  const name2 = value.slice(start2, index3).toLowerCase();
+  if (!closing && code4 !== 47 && htmlRawNames.includes(name2)) {
+    return 1;
+  }
+  return htmlBlockNames.includes(name2) ? 6 : 7;
+}
+
+// node_modules/mdast-util-to-markdown/lib/util/container-phrasing.js
+var builtins = /* @__PURE__ */ new Map([
+  ["*", false],
+  ["_", true]
+]);
+function candidates(tokens, involved, runOf) {
+  const related = /* @__PURE__ */ new Set();
+  for (const token of tokens) {
+    const siblings = runOf.get(token);
+    if (siblings && token.attention && involved.some((d) => d.attention === token.attention)) {
+      for (const sibling of siblings.tokens) {
+        related.add(sibling.attention);
+      }
+    }
+  }
+  const ordered = [];
+  for (const token of tokens) {
+    if (token.attention && related.delete(token.attention)) {
+      ordered.push(token.attention);
+    }
+  }
+  ordered.reverse();
+  return ordered;
+}
+function check(tokens, before, after) {
+  const runs = [];
+  const wrong = /* @__PURE__ */ new Map();
+  const runOf = /* @__PURE__ */ new Map();
+  let index3 = 0;
+  while (index3 < tokens.length) {
+    if (!tokens[index3].attention) {
+      index3++;
+      continue;
+    }
+    const marker = tokens[index3].value.charAt(0);
+    const strict = builtins.get(marker);
+    let end = index3 + 1;
+    while (end < tokens.length && tokens[end].attention && tokens[end].value.charAt(0) === marker) {
+      end++;
+    }
+    const head = index3 ? tokens[index3 - 1].value : before;
+    const previous3 = classifyCharacter(head.charCodeAt(head.length - 1));
+    const next = classifyCharacter(
+      (end < tokens.length ? tokens[end].value : after).charCodeAt(0)
+    );
+    const open = !next || next === 2 && Boolean(previous3);
+    const close = !previous3 || previous3 === 2 && Boolean(next);
+    const run = {
+      tokens: tokens.slice(index3, end),
+      markers: [],
+      start: 0,
+      end: 0,
+      // Underscores are strict, they cannot open or close inside words.
+      open: strict ? open && (Boolean(previous3) || !close) : open,
+      close: strict ? close && (Boolean(next) || !open) : close,
+      // All builtins can split runs.
+      split: strict !== void 0
+    };
+    for (const token of run.tokens) {
+      wrong.set(token, [...run.tokens]);
+      runOf.set(token, run);
+      let size = token.value.length;
+      while (size--) run.markers.push(token);
+    }
+    run.end = run.markers.length;
+    runs.push(run);
+    index3 = end;
+  }
+  pair(runs, wrong);
+  index3 = -1;
+  while (++index3 < tokens.length) {
+    const involved = wrong.get(tokens[index3]);
+    if (involved) return { attention: candidates(tokens, involved, runOf), index: index3 };
+  }
+}
+function encode(tokens, start2) {
+  const token = tokens[start2 ? 0 : tokens.length - 1];
+  if (!token || token.attention) return;
+  const character = start2 ? firstCharacter(token.value) : lastCharacter(token.value);
+  const reference = encodeCharacterReference(
+    /** @type {number} */
+    character.codePointAt(0)
+  );
+  if (start2) {
+    token.value = reference + token.value.slice(character.length);
+  } else {
+    let value = token.value.slice(0, token.value.length - character.length);
+    let escapes = 0;
+    while (value.charCodeAt(value.length - 1 - escapes) === 92) {
+      escapes++;
+    }
+    if (escapes % 2) value += "\\";
+    token.value = value + reference;
+  }
+}
+function improve(items, chosen, mistake, before, after) {
+  for (const attention4 of mistake.attention) {
+    const current = chosen.get(attention4) || attention4.sequences[0];
+    for (const sequence of attention4.sequences) {
+      if (sequence === current) continue;
+      const trial = new Map(chosen);
+      trial.set(attention4, sequence);
+      const tokens = render(items, trial, before, after);
+      const next = check(tokens, before, after);
+      if (!next || next.index > mistake.index) {
+        return { chosen: trial, mistake: next, tokens };
+      }
+    }
+  }
+}
+function pair(runs, wrong) {
+  const openersByMarker = /* @__PURE__ */ new Map();
+  for (const closer of runs) {
+    const marker = closer.tokens[0].value.charAt(0);
+    let openers = openersByMarker.get(marker);
+    if (!openers) {
+      openers = [];
+      openersByMarker.set(marker, openers);
+    }
+    let open = closer.close ? openers.length : 0;
+    while (open-- && closer.start < closer.end) {
+      const opener = openers[open];
+      const openerSize = opener.end - opener.start;
+      const closerSize = closer.end - closer.start;
+      if (closer.split ? (
+        // The rule of 3, on the sizes that are left.
+        (opener.close || closer.open) && closerSize % 3 && !((openerSize + closerSize) % 3)
+      ) : (
+        // Others pair whole runs of the same size.
+        openerSize !== opener.markers.length || openerSize !== closerSize
+      )) {
+        continue;
+      }
+      const size = closer.split ? openerSize > 1 && closerSize > 1 ? 2 : 1 : closerSize;
+      const opening = opener.markers.slice(opener.end - size, opener.end);
+      const closing = closer.markers.slice(closer.start, closer.start + size);
+      const openToken = opening[0];
+      const closeToken = closing[0];
+      if (
+        // Whole sequences:
+        // the markers of a sequence are next to each other,
+        // so if the first and last marker are of one sequence of that size,
+        // all markers are exactly that sequence.
+        openToken === opening[size - 1] && openToken.value.length === size && closeToken === closing[size - 1] && closeToken.value.length === size && // Of the same attention, so its opening and closing sequence.
+        openToken.attention === closeToken.attention
+      ) {
+        wrong.delete(openToken);
+        wrong.delete(closeToken);
+      } else {
+        const involved = [.../* @__PURE__ */ new Set([...opening, ...closing])];
+        for (const token of involved) {
+          const list4 = wrong.get(token);
+          if (list4) list4.push(...involved);
+        }
+      }
+      opener.end -= size;
+      closer.start += size;
+      if (opener.start === opener.end) openers.splice(open, 1);
+      open = openers.length;
+    }
+    if (closer.open && closer.start < closer.end) openers.push(closer);
+  }
+}
+function attentionSequences(type, markers, sizes) {
+  if (markers.length === 0) {
+    throw new Error(
+      "Cannot serialize `" + type + "` as attention without markers, expected one or more markers"
+    );
+  }
+  if (sizes.length === 0) {
+    throw new Error(
+      "Cannot serialize `" + type + "` as attention without sizes, expected one or more sizes"
+    );
+  }
+  for (const size of sizes) {
+    if (!Number.isSafeInteger(size) || size < 1) {
+      throw new Error(
+        "Cannot serialize `" + type + "` as attention with `" + size + "` as size, expected positive integer"
+      );
+    }
+  }
+  const sequences = [];
+  for (const marker of markers) {
+    if (marker.length !== 1) {
+      throw new Error(
+        "Cannot serialize `" + type + "` as attention with `" + marker + "` as marker, expected a single ascii character"
+      );
+    }
+    if (!asciiPunctuation(marker.charCodeAt(0))) {
+      throw new Error(
+        "Cannot serialize `" + type + "` as attention with `" + marker + "` as marker, expected ascii punctuation"
+      );
+    }
+    for (const size of sizes) {
+      sequences.push(marker.repeat(size));
+    }
+  }
+  return sequences;
+}
+function phrasing2(parent, state, info) {
+  const indexStack = state.indexStack;
+  const children = parent.children || [];
+  const results = [];
+  let index3 = -1;
+  let before = info.before;
+  indexStack.push(-1);
+  let tracker = state.createTracker(info);
+  while (++index3 < children.length) {
+    const child = children[index3];
+    let after;
+    indexStack[indexStack.length - 1] = index3;
+    if (index3 + 1 < children.length) {
+      let handle3 = state.handle.handlers[children[index3 + 1].type];
+      if (handle3 && handle3.peek) handle3 = handle3.peek;
+      after = handle3 ? firstCharacter(
+        handle3(children[index3 + 1], parent, state, {
+          before: "",
+          after: "",
+          ...tracker.current()
+        })
+      ) : "";
+    } else {
+      after = info.after;
+    }
+    const previous3 = results[results.length - 1];
+    if (typeof previous3 === "string" && (before === "\r" || before === "\n") && child.type === "html" && htmlKind(child.value) !== 7) {
+      results[results.length - 1] = previous3.replace(/(\r?\n|\r)$/, " ");
+      before = " ";
+      tracker = state.createTracker(info);
+      tracker.move(serialize3(results, info.before, info.after));
+    }
+    const handle2 = state.handle.handlers[child.type];
+    if (handle2 && handle2.attention) {
+      const item = attentionItem(
+        /** @type {PhrasingParents} */
+        child,
+        handle2.attention,
+        state,
+        tracker
+      );
+      if (!item) continue;
+      results.push(item);
+      before = lastCharacter(item.sequences[0]);
+    } else {
+      const value = state.handle(child, parent, state, {
+        ...tracker.current(),
+        after,
+        before
+      });
+      if (!value) continue;
+      tracker.move(value);
+      results.push(value);
+      before = lastCharacter(value);
+    }
+  }
+  indexStack.pop();
+  return results;
+}
+function attentionItem(node2, attention4, state, tracker) {
+  const { construct, markers, sizes } = attention4(node2, state);
+  const sequences = attentionSequences(node2.type, markers, sizes);
+  const sequence = sequences[0];
+  const exit3 = state.enter(construct);
+  const inside = state.createTracker(tracker.current());
+  inside.move(sequence);
+  const children = phrasing2(node2, state, {
+    ...inside.current(),
+    before: sequence,
+    after: sequence
+  });
+  exit3();
+  if (children.length === 0) return;
+  tracker.move(sequence);
+  tracker.move(serialize3(children, sequence, sequence));
+  tracker.move(sequence);
+  return { children, sequences };
+}
+function fix(items, chosen, before, after) {
+  let tokens = render(items, chosen, before, after);
+  let mistake = check(tokens, before, after);
+  while (mistake) {
+    const next = improve(items, chosen, mistake, before, after);
+    if (!next) return;
+    chosen = next.chosen;
+    tokens = next.tokens;
+    mistake = next.mistake;
+  }
+  return tokens;
+}
+function guess(items, chosen, before, after) {
+  let previous3 = before;
+  let index3 = -1;
+  while (++index3 < items.length) {
+    const item = items[index3];
+    if (typeof item === "string") {
+      previous3 = "";
+      continue;
+    }
+    const next = index3 === items.length - 1 ? after : "";
+    const sequence = item.sequences.find(function(value) {
+      const marker = value.charAt(0);
+      return marker !== previous3.charAt(0) && marker !== next.charAt(0) || items.length === 1 && builtins.has(marker) && value.length > before.length;
+    }) || item.sequences[0];
+    if (sequence !== item.sequences[0]) chosen.set(item, sequence);
+    guess(item.children, chosen, sequence, sequence);
+    previous3 = sequence;
+  }
+}
+function render(items, chosen, before, after) {
+  const tokens = [];
+  let encodeAfter;
+  let previous3 = lastCharacter(before);
+  let index3 = -1;
+  while (++index3 < items.length) {
+    const item = items[index3];
+    if (typeof item === "string") {
+      const token = { value: item, attention: void 0 };
+      if (encodeAfter && encodeAfter === firstCharacter(item)) {
+        encode([token], true);
+      }
+      encodeAfter = void 0;
+      tokens.push(token);
+      if (token.value) previous3 = lastCharacter(token.value);
+      continue;
+    }
+    const sequence = chosen.get(item) || item.sequences[0];
+    const marker = sequence.charAt(0);
+    const next = items[index3 + 1];
+    const outsideBefore = previous3;
+    let outsideAfter = firstCharacter(
+      next === void 0 ? after : typeof next === "string" ? next : chosen.get(next) || next.sequences[0]
+    );
+    const inside = render(item.children, chosen, sequence, sequence);
+    let end = inside.length;
+    while (end && inside[end - 1].value === "\\\n") end--;
+    const breaks = inside.splice(end);
+    if (breaks.length > 0) outsideAfter = "\\";
+    if (inside.length === 0) {
+      tokens.push(...breaks);
+      previous3 = "\n";
+      continue;
+    }
+    const head = inside[0].value;
+    const open = encodeInfo(
+      outsideBefore.charCodeAt(outsideBefore.length - 1),
+      head.charCodeAt(0),
+      marker
+    );
+    if (open.inside) encode(inside, true);
+    const tail = lastCharacter(inside[inside.length - 1].value);
+    const close = encodeInfo(
+      outsideAfter.charCodeAt(0),
+      tail.charCodeAt(tail.length - 1),
+      marker
+    );
+    if (close.inside) encode(inside, false);
+    if (open.outside && outsideBefore !== "\n" && outsideBefore !== "\r") {
+      encode(tokens, false);
+    }
+    if (close.outside) encodeAfter = outsideAfter;
+    tokens.push(
+      { value: sequence, attention: item },
+      ...inside,
+      { value: sequence, attention: item },
+      ...breaks
+    );
+    previous3 = breaks.length > 0 ? "\n" : sequence.charAt(sequence.length - 1);
+  }
+  return tokens;
+}
+function serialize3(items, before, after) {
+  const guessed = /* @__PURE__ */ new Map();
+  guess(items, guessed, before, after);
+  const tokens = (
+    // Start from guesses (based on the preferred sequences).
+    (guessed.size > 0 ? fix(items, guessed, before, after) : void 0) || // If stuck, start from the preferred sequences instead.
+    fix(items, /* @__PURE__ */ new Map(), before, after) || // If stuck again, use the preferred sequences as they are.
+    render(items, /* @__PURE__ */ new Map(), before, after)
+  );
+  let result = "";
+  for (const token of tokens) result += token.value;
+  return result;
+}
+
 // node_modules/mdast-util-to-markdown/lib/handle/emphasis.js
 emphasis2.attention = attention2;
 emphasis2.peek = peek;
 function emphasis2(node2, _, state, info) {
   const exit3 = state.enter("phrasing");
-  const value = state.containerPhrasing({ type: "root", children: [node2] }, info);
+  const item = attentionItem(node2, attention2, state, state.createTracker(info));
+  const value = item ? serialize3([item], info.before, info.after) : "";
   exit3();
   return value;
 }
@@ -12100,11 +13098,6 @@ function attention2(_, state) {
 }
 function peek(_, _1, state) {
   return state.options.emphasis || "*";
-}
-
-// node_modules/mdast-util-to-markdown/lib/util/encode-character-reference.js
-function encodeCharacterReference(code4) {
-  return "&#x" + code4.toString(16).toUpperCase() + ";";
 }
 
 // node_modules/mdast-util-to-markdown/lib/util/format-heading-as-setext.js
@@ -12189,8 +13182,8 @@ function image2(node2, _, state, info) {
   subexit();
   if (
     // If there’s no url but there is a title…
-    !node2.url && node2.title || // If there are control characters or whitespace.
-    /[\0- \u007F]/.test(node2.url)
+    !node2.url && node2.title || // If there are control characters, whitespace, or a leading `<`.
+    /^<|[\0- \u007F]/.test(node2.url)
   ) {
     subexit = state.enter("destinationLiteral");
     value += tracker.move("<");
@@ -12276,15 +13269,15 @@ inlineCode2.peek = inlineCodePeek;
 function inlineCode2(node2, _, state) {
   let value = node2.value || "";
   let sequence = "`";
-  let index2 = -1;
+  let index3 = -1;
   while (new RegExp("(^|[^`])" + sequence + "([^`]|$)").test(value)) {
     sequence += "`";
   }
   if (/[^\n\r ]/.test(value) && (/^[\n\r ]/.test(value) && /[\n\r ]$/.test(value) || /^`|`$/.test(value))) {
     value = " " + value + " ";
   }
-  while (++index2 < state.unsafe.length) {
-    const pattern = state.unsafe[index2];
+  while (++index3 < state.unsafe.length) {
+    const pattern = state.unsafe[index3];
     const expression = state.compilePattern(pattern);
     if (!pattern.atBreak) continue;
     let match;
@@ -12345,19 +13338,28 @@ function link2(node2, _, state, info) {
   const exit3 = state.enter("link");
   let subexit = state.enter("label");
   let value = tracker.move("[");
-  value += tracker.move(
-    state.containerPhrasing(node2, {
-      before: value,
-      after: "](",
-      ...tracker.current()
-    })
-  );
-  value += tracker.move("](");
+  const text7 = state.containerPhrasing(node2, {
+    before: value,
+    after: "](",
+    ...tracker.current()
+  });
+  value += tracker.move(text7);
   subexit();
+  value += tracker.move("](");
+  const enclose = /^<|[\0- \u007F]/.test(node2.url);
+  const last = info.before.charAt(info.before.length - 1);
+  let title = node2.title || void 0;
+  if (!title && !enclose && (last === "\n" || last === "\r")) {
+    let index3 = 0;
+    while (index3 < text7.length && text7.charCodeAt(index3) !== 93) {
+      index3 += text7.charCodeAt(index3) === 92 ? 2 : 1;
+    }
+    if (text7.charCodeAt(index3 + 1) === 58) title = "";
+  }
   if (
     // If there’s no url but there is a title…
-    !node2.url && node2.title || // If there are control characters or whitespace.
-    /[\0- \u007F]/.test(node2.url)
+    !node2.url && typeof title === "string" || // If there are control characters or whitespace.
+    enclose
   ) {
     subexit = state.enter("destinationLiteral");
     value += tracker.move("<");
@@ -12370,17 +13372,17 @@ function link2(node2, _, state, info) {
     value += tracker.move(
       state.safe(node2.url, {
         before: value,
-        after: node2.title ? " " : ")",
+        after: typeof title === "string" ? " " : ")",
         ...tracker.current()
       })
     );
   }
   subexit();
-  if (node2.title) {
+  if (typeof title === "string") {
     subexit = state.enter(`title${suffix}`);
     value += tracker.move(" " + quote);
     value += tracker.move(
-      state.safe(node2.title, {
+      state.safe(title, {
         before: value,
         after: quote,
         ...tracker.current()
@@ -12510,9 +13512,9 @@ function list3(node2, parent, state, info) {
       useDifferentMarker = true;
     }
     if (checkRule(state) === bullet && firstListItem) {
-      let index2 = -1;
-      while (++index2 < node2.children.length) {
-        const item = node2.children[index2];
+      let index3 = -1;
+      while (++index3 < node2.children.length) {
+        const item = node2.children[index3];
         if (item && item.type === "listItem" && item.children && item.children[0] && item.children[0].type === "thematicBreak") {
           useDifferentMarker = true;
           break;
@@ -12563,8 +13565,8 @@ function listItem2(node2, parent, state, info) {
   );
   exit3();
   return value;
-  function map3(line, index2, blank) {
-    if (index2) {
+  function map3(line, index3, blank) {
+    if (index3) {
       return (blank ? "" : " ".repeat(size)) + line;
     }
     return (blank ? bullet : bullet + " ".repeat(size - bullet.length)) + line;
@@ -12609,7 +13611,8 @@ strong2.attention = attention3;
 strong2.peek = peek2;
 function strong2(node2, _, state, info) {
   const exit3 = state.enter("phrasing");
-  const value = state.containerPhrasing({ type: "root", children: [node2] }, info);
+  const item = attentionItem(node2, attention3, state, state.createTracker(info));
+  const value = item ? serialize3([item], info.before, info.after) : "";
   exit3();
   return value;
 }
@@ -12628,11 +13631,11 @@ function peek2(_, _1, state) {
 // node_modules/mdast-util-to-markdown/lib/handle/text.js
 function text5(node2, parent, state, info) {
   const siblings = parent ? parent.children : [];
-  const index2 = siblings.indexOf(node2);
+  const index3 = state.indexStack[state.indexStack.length - 1];
   return state.safe(node2.value, {
     ...info,
-    afterNode: siblings[index2 + 1],
-    beforeNode: siblings[index2 - 1]
+    afterNode: siblings[index3 + 1],
+    beforeNode: siblings[index3 - 1]
   });
 }
 
@@ -12704,7 +13707,8 @@ function enterTable(token) {
       align: align.map(function(d) {
         return d === "none" ? null : d;
       }),
-      children: []
+      children: [],
+      position: void 0
     },
     token
   );
@@ -12715,13 +13719,13 @@ function exitTable(token) {
   this.data.inTable = void 0;
 }
 function enterRow(token) {
-  this.enter({ type: "tableRow", children: [] }, token);
+  this.enter({ type: "tableRow", children: [], position: void 0 }, token);
 }
 function exit2(token) {
   this.exit(token);
 }
 function enterCell(token) {
-  this.enter({ type: "tableCell", children: [] }, token);
+  this.enter({ type: "tableCell", children: [], position: void 0 }, token);
 }
 function exitCodeText(token) {
   let value = this.resume();
@@ -12738,11 +13742,20 @@ function replace($0, $1) {
 }
 function gfmTableToMarkdown(options) {
   const settings = options || {};
-  const padding = settings.tableCellPadding;
-  const alignDelimiters = settings.tablePipeAlign;
-  const stringLength = settings.stringLength;
+  const {
+    tableCellPadding: padding,
+    tablePipeAlign: alignDelimiters,
+    stringLength
+  } = settings;
   const around = padding ? " " : "|";
   return {
+    handlers: {
+      inlineCode: inlineCodeWithTable,
+      table: handleTable,
+      tableCell: handleTableCell,
+      tableRow: handleTableRow
+    },
+    join: [joinTable],
     unsafe: [
       { character: "\r", inConstruct: "tableCell" },
       { character: "\n", inConstruct: "tableCell" },
@@ -12760,16 +13773,22 @@ function gfmTableToMarkdown(options) {
       // breaks, and setex heading underlines though:
       // <https://github.com/syntax-tree/mdast-util-to-markdown/blob/51a2038/lib/unsafe.js#L57>
       { atBreak: true, character: "-", after: "[:|-]" }
-    ],
-    handlers: {
-      inlineCode: inlineCodeWithTable,
-      table: handleTable,
-      tableCell: handleTableCell,
-      tableRow: handleTableRow
-    }
+    ]
   };
   function handleTable(node2, _, state, info) {
-    return serializeData(handleTableAsData(node2, state, info), node2.align);
+    const matrix = handleTableAsData(node2, state, info);
+    const head = matrix[0];
+    if (head) {
+      let columns = node2.align ? node2.align.length : 0;
+      let index3 = -1;
+      if (!columns) {
+        while (++index3 < matrix.length) {
+          if (matrix[index3].length > columns) columns = matrix[index3].length;
+        }
+      }
+      while (head.length < columns) head.push("");
+    }
+    return serializeData(matrix, node2.align);
   }
   function handleTableRow(node2, _, state, info) {
     const row = handleTableRowAsData(node2, state, info);
@@ -12791,43 +13810,70 @@ function gfmTableToMarkdown(options) {
   function serializeData(matrix, align) {
     return markdownTable(matrix, {
       align,
-      // @ts-expect-error: `markdown-table` types should support `null`.
       alignDelimiters,
-      // @ts-expect-error: `markdown-table` types should support `null`.
+      fillRows: false,
       padding,
-      // @ts-expect-error: `markdown-table` types should support `null`.
       stringLength
     });
   }
   function handleTableAsData(node2, state, info) {
-    const children = node2.children;
-    let index2 = -1;
+    const { children } = node2;
+    let index3 = -1;
     const result = [];
     const subexit = state.enter("table");
-    while (++index2 < children.length) {
-      result[index2] = handleTableRowAsData(children[index2], state, info);
+    while (++index3 < children.length) {
+      result[index3] = handleTableRowAsData(children[index3], state, info);
     }
     subexit();
     return result;
   }
   function handleTableRowAsData(node2, state, info) {
-    const children = node2.children;
-    let index2 = -1;
+    const { children } = node2;
+    let index3 = -1;
     const result = [];
     const subexit = state.enter("tableRow");
-    while (++index2 < children.length) {
-      result[index2] = handleTableCell(children[index2], node2, state, info);
+    while (++index3 < children.length) {
+      result[index3] = handleTableCell(children[index3], node2, state, info);
     }
     subexit();
     return result;
   }
   function inlineCodeWithTable(node2, parent, state) {
-    let value = handle.inlineCode(node2, parent, state);
-    if (state.stack.includes("tableCell")) {
-      value = value.replace(/\|/g, "\\$&");
+    const value = handle.inlineCode(node2, parent, state);
+    if (!state.stack.includes("tableCell")) return value;
+    const result = [];
+    let start2 = 0;
+    let index3 = value.indexOf("|");
+    while (index3 !== -1) {
+      let before = index3;
+      while (before > start2 && value.charCodeAt(before - 1) === 92) {
+        before--;
+      }
+      result.push(value.slice(start2, index3));
+      if ((index3 - before) % 2 === 0) result.push("\\");
+      start2 = index3;
+      index3 = value.indexOf("|", index3 + 1);
     }
-    return value;
+    result.push(value.slice(start2));
+    return result.join("");
   }
+}
+function joinTable(left, right, parent, state) {
+  if (left.type === "table" && parent.type === "listItem" && parent.spread === false && (right.type === "definition" || right.type === "heading" && formatHeadingAsSetext2(right, state) || right.type === "paragraph" || right.type === "table")) {
+    return 1;
+  }
+}
+function formatHeadingAsSetext2(node2, state) {
+  let literalWithBreak = false;
+  visit(node2, function(node3) {
+    if (node3.type === "break" || "value" in node3 && /\r?\n|\r/.test(node3.value)) {
+      literalWithBreak = true;
+      return EXIT;
+    }
+  });
+  return Boolean(
+    (!node2.depth || node2.depth < 3) && toString(node2) && (state.options.setext || literalWithBreak)
+  );
 }
 
 // node_modules/mdast-util-gfm-task-list-item/lib/index.js
@@ -12842,8 +13888,8 @@ function gfmTaskListItemFromMarkdown() {
 }
 function gfmTaskListItemToMarkdown() {
   return {
-    unsafe: [{ atBreak: true, character: "-", after: "[:|-]" }],
-    handlers: { listItem: listItemWithTaskListItem }
+    handlers: { paragraph: paragraphWithTaskListItem },
+    join: [joinDefinitionsBeforeTaskListItemParagraph]
   };
 }
 function exitCheck(token) {
@@ -12859,47 +13905,64 @@ function exitParagraphWithTaskListItem(token) {
     const head = node2.children[0];
     if (head && head.type === "text") {
       const siblings = parent.children;
-      let index2 = -1;
-      let firstParaghraph;
-      while (++index2 < siblings.length) {
-        const sibling = siblings[index2];
+      let index3 = -1;
+      let firstParagraph;
+      while (++index3 < siblings.length) {
+        const sibling = siblings[index3];
         if (sibling.type === "paragraph") {
-          firstParaghraph = sibling;
+          firstParagraph = sibling;
           break;
         }
       }
-      if (firstParaghraph === node2) {
+      if (firstParagraph === node2) {
         head.value = head.value.slice(1);
         if (head.value.length === 0) {
           node2.children.shift();
         } else if (node2.position && head.position && typeof head.position.start.offset === "number") {
           head.position.start.column++;
           head.position.start.offset++;
-          node2.position.start = Object.assign({}, head.position.start);
+          node2.position.start = { ...head.position.start };
         }
       }
     }
   }
   this.exit(token);
 }
-function listItemWithTaskListItem(node2, parent, state, info) {
-  const head = node2.children[0];
-  const checkable = typeof node2.checked === "boolean" && head && head.type === "paragraph";
-  const checkbox = "[" + (node2.checked ? "x" : " ") + "] ";
+function paragraphWithTaskListItem(node2, parent, state, info) {
+  if (!parent || parent.type !== "listItem" || taskListItemParagraph(parent) !== node2) {
+    return handle.paragraph(node2, parent, state, info);
+  }
+  const checkbox = "[" + (parent.checked ? "x" : " ") + "] ";
   const tracker = state.createTracker(info);
-  if (checkable) {
-    tracker.move(checkbox);
+  tracker.move(checkbox);
+  const value = handle.paragraph(
+    node2.children.length > 0 ? node2 : { type: "paragraph", children: [{ type: "text", value: " " }] },
+    parent,
+    state,
+    { ...info, ...tracker.current() }
+  );
+  return checkbox + value;
+}
+function joinDefinitionsBeforeTaskListItemParagraph(left, _, parent) {
+  if (!(left.type === "definition" && parent.type === "listItem")) {
+    return;
   }
-  let value = handle.listItem(node2, parent, state, {
-    ...info,
-    ...tracker.current()
-  });
-  if (checkable) {
-    value = value.replace(/^(?:[*+-]|\d+\.)([\r\n]| {1,3})/, check);
+  const paragraph3 = taskListItemParagraph(parent);
+  if (paragraph3 && parent.children.indexOf(left) < parent.children.indexOf(paragraph3)) {
+    return 0;
   }
-  return value;
-  function check($0) {
-    return $0 + checkbox;
+}
+function taskListItemParagraph(node2) {
+  if (typeof node2.checked !== "boolean") {
+    return;
+  }
+  for (const child of node2.children) {
+    if (child.type === "paragraph") {
+      return child;
+    }
+    if (child.type !== "definition") {
+      return;
+    }
   }
 }
 
@@ -13248,10 +14311,10 @@ function gfmAtext(code4) {
   return code4 === 43 || code4 === 45 || code4 === 46 || code4 === 95 || asciiAlphanumeric(code4);
 }
 function previousUnbalanced(events) {
-  let index2 = events.length;
+  let index3 = events.length;
   let result = false;
-  while (index2--) {
-    const token = events[index2][1];
+  while (index3--) {
+    const token = events[index3][1];
     if ((token.type === "labelLink" || token.type === "labelImage") && !token._balanced) {
       result = true;
       break;
@@ -13300,11 +14363,11 @@ function gfmFootnote() {
 }
 function tokenizePotentialGfmFootnoteCall(effects, ok3, nok) {
   const self2 = this;
-  let index2 = self2.events.length;
+  let index3 = self2.events.length;
   const defined = self2.parser.gfmFootnotes || (self2.parser.gfmFootnotes = []);
   let labelStart;
-  while (index2--) {
-    const token = self2.events[index2][1];
+  while (index3--) {
+    const token = self2.events[index3][1];
     if (token.type === "labelImage") {
       labelStart = token;
       break;
@@ -13332,25 +14395,25 @@ function tokenizePotentialGfmFootnoteCall(effects, ok3, nok) {
   }
 }
 function resolveToPotentialGfmFootnoteCall(events, context) {
-  let index2 = events.length;
+  let index3 = events.length;
   let labelStart;
-  while (index2--) {
-    if (events[index2][1].type === "labelImage" && events[index2][0] === "enter") {
-      labelStart = events[index2][1];
+  while (index3--) {
+    if (events[index3][1].type === "labelImage" && events[index3][0] === "enter") {
+      labelStart = events[index3][1];
       break;
     }
   }
-  events[index2 + 1][1].type = "data";
-  events[index2 + 3][1].type = "gfmFootnoteCallLabelMarker";
+  events[index3 + 1][1].type = "data";
+  events[index3 + 3][1].type = "gfmFootnoteCallLabelMarker";
   const call = {
     type: "gfmFootnoteCall",
-    start: Object.assign({}, events[index2 + 3][1].start),
+    start: Object.assign({}, events[index3 + 3][1].start),
     end: Object.assign({}, events[events.length - 1][1].end)
   };
   const marker = {
     type: "gfmFootnoteCallMarker",
-    start: Object.assign({}, events[index2 + 3][1].end),
-    end: Object.assign({}, events[index2 + 3][1].end)
+    start: Object.assign({}, events[index3 + 3][1].end),
+    end: Object.assign({}, events[index3 + 3][1].end)
   };
   marker.end.column++;
   marker.end.offset++;
@@ -13368,12 +14431,12 @@ function resolveToPotentialGfmFootnoteCall(events, context) {
   };
   const replacement = [
     // Take the `labelImageMarker` (now `data`, the `!`)
-    events[index2 + 1],
-    events[index2 + 2],
+    events[index3 + 1],
+    events[index3 + 2],
     ["enter", call, context],
     // The `[`
-    events[index2 + 3],
-    events[index2 + 4],
+    events[index3 + 3],
+    events[index3 + 4],
     // The `^`.
     ["enter", marker, context],
     ["exit", marker, context],
@@ -13387,7 +14450,7 @@ function resolveToPotentialGfmFootnoteCall(events, context) {
     events[events.length - 1],
     ["exit", call, context]
   ];
-  events.splice(index2, events.length - index2 + 1, ...replacement);
+  events.splice(index3, events.length - index3 + 1, ...replacement);
   return events;
 }
 function tokenizeGfmFootnoteCall(effects, ok3, nok) {
@@ -13566,42 +14629,42 @@ function gfmStrikethrough(options) {
     }
   };
   function resolveAllStrikethrough(events, context) {
-    let index2 = -1;
-    while (++index2 < events.length) {
-      if (events[index2][0] === "enter" && events[index2][1].type === "strikethroughSequenceTemporary" && events[index2][1]._close) {
-        let open = index2;
+    let index3 = -1;
+    while (++index3 < events.length) {
+      if (events[index3][0] === "enter" && events[index3][1].type === "strikethroughSequenceTemporary" && events[index3][1]._close) {
+        let open = index3;
         while (open--) {
           if (events[open][0] === "exit" && events[open][1].type === "strikethroughSequenceTemporary" && events[open][1]._open && // If the sizes are the same:
-          events[index2][1].end.offset - events[index2][1].start.offset === events[open][1].end.offset - events[open][1].start.offset) {
-            events[index2][1].type = "strikethroughSequence";
+          events[index3][1].end.offset - events[index3][1].start.offset === events[open][1].end.offset - events[open][1].start.offset) {
+            events[index3][1].type = "strikethroughSequence";
             events[open][1].type = "strikethroughSequence";
             const strikethrough2 = {
               type: "strikethrough",
               start: Object.assign({}, events[open][1].start),
-              end: Object.assign({}, events[index2][1].end)
+              end: Object.assign({}, events[index3][1].end)
             };
             const text7 = {
               type: "strikethroughText",
               start: Object.assign({}, events[open][1].end),
-              end: Object.assign({}, events[index2][1].start)
+              end: Object.assign({}, events[index3][1].start)
             };
             const nextEvents = [["enter", strikethrough2, context], ["enter", events[open][1], context], ["exit", events[open][1], context], ["enter", text7, context]];
             const insideSpan2 = context.parser.constructs.insideSpan.null;
             if (insideSpan2) {
-              splice(nextEvents, nextEvents.length, 0, resolveAll(insideSpan2, events.slice(open + 1, index2), context));
+              splice(nextEvents, nextEvents.length, 0, resolveAll(insideSpan2, events.slice(open + 1, index3), context));
             }
-            splice(nextEvents, nextEvents.length, 0, [["exit", text7, context], ["enter", events[index2][1], context], ["exit", events[index2][1], context], ["exit", strikethrough2, context]]);
-            splice(events, open - 1, index2 - open + 3, nextEvents);
-            index2 = open + nextEvents.length - 2;
+            splice(nextEvents, nextEvents.length, 0, [["exit", text7, context], ["enter", events[index3][1], context], ["exit", events[index3][1], context], ["exit", strikethrough2, context]]);
+            splice(events, open - 1, index3 - open + 3, nextEvents);
+            index3 = open + nextEvents.length - 2;
             break;
           }
         }
       }
     }
-    index2 = -1;
-    while (++index2 < events.length) {
-      if (events[index2][1].type === "strikethroughSequenceTemporary") {
-        events[index2][1].type = "data";
+    index3 = -1;
+    while (++index3 < events.length) {
+      if (events[index3][1].type === "strikethroughSequenceTemporary") {
+        events[index3][1].type = "data";
       }
     }
     return events;
@@ -13657,8 +14720,8 @@ var EditMap2 = class {
    * @returns {undefined}
    *   Nothing.
    */
-  add(index2, remove, add) {
-    addImplementation2(this, index2, remove, add);
+  add(index3, remove, add) {
+    addImplementation2(this, index3, remove, add);
   }
   // To do: add this when moving to `micromark`.
   // /**
@@ -13687,12 +14750,12 @@ var EditMap2 = class {
     if (this.map.length === 0) {
       return;
     }
-    let index2 = this.map.length;
+    let index3 = this.map.length;
     const vecs = [];
-    while (index2 > 0) {
-      index2 -= 1;
-      vecs.push(events.slice(this.map[index2][0] + this.map[index2][1]), this.map[index2][2]);
-      events.length = this.map[index2][0];
+    while (index3 > 0) {
+      index3 -= 1;
+      vecs.push(events.slice(this.map[index3][0] + this.map[index3][1]), this.map[index3][2]);
+      events.length = this.map[index3][0];
     }
     vecs.push(events.slice());
     events.length = 0;
@@ -13723,18 +14786,18 @@ function addImplementation2(editMap, at, remove, add) {
 }
 
 // node_modules/micromark-extension-gfm-table/lib/infer.js
-function gfmTableAlign(events, index2) {
+function gfmTableAlign(events, index3) {
   let inDelimiterRow = false;
   const align = [];
-  while (index2 < events.length) {
-    const event = events[index2];
+  while (index3 < events.length) {
+    const event = events[index3];
     if (inDelimiterRow) {
       if (event[0] === "enter") {
         if (event[1].type === "tableContent") {
-          align.push(events[index2 + 1][1].type === "tableDelimiterMarker" ? "left" : "none");
+          align.push(events[index3 + 1][1].type === "tableDelimiterMarker" ? "left" : "none");
         }
       } else if (event[1].type === "tableContent") {
-        if (events[index2 - 1][1].type === "tableDelimiterMarker") {
+        if (events[index3 - 1][1].type === "tableDelimiterMarker") {
           const alignIndex = align.length - 1;
           align[alignIndex] = align[alignIndex] === "left" ? "center" : "right";
         }
@@ -13744,7 +14807,7 @@ function gfmTableAlign(events, index2) {
     } else if (event[0] === "enter" && event[1].type === "tableDelimiterRow") {
       inDelimiterRow = true;
     }
-    index2 += 1;
+    index3 += 1;
   }
   return align;
 }
@@ -13768,19 +14831,19 @@ function tokenizeTable(effects, ok3, nok) {
   let seen;
   return start2;
   function start2(code4) {
-    let index2 = self2.events.length - 1;
-    while (index2 > -1) {
+    let index3 = self2.events.length - 1;
+    while (index3 > -1) {
       const {
         type
-      } = self2.events[index2][1];
+      } = self2.events[index3][1];
       if (type === "lineEnding" || // Note: markdown-rs uses `whitespace` instead of `linePrefix`
       type === "linePrefix") {
-        index2--;
+        index3--;
       } else {
         break;
       }
     }
-    const tail = index2 > -1 ? self2.events[index2][1].type : null;
+    const tail = index3 > -1 ? self2.events[index3][1].type : null;
     const next = tail === "tableHead" || tail === "tableRow" ? bodyRowStart : headRowBefore;
     if (next === bodyRowStart && self2.parser.lazy[self2.now().line]) {
       return nok(code4);
@@ -13982,7 +15045,7 @@ function tokenizeTable(effects, ok3, nok) {
   }
 }
 function resolveTable(events, context) {
-  let index2 = -1;
+  let index3 = -1;
   let inFirstCellAwaitingPipe = true;
   let rowKind = 0;
   let lastCell = [0, 0, 0, 0];
@@ -13993,8 +15056,8 @@ function resolveTable(events, context) {
   let currentBody;
   let currentCell;
   const map3 = new EditMap2();
-  while (++index2 < events.length) {
-    const event = events[index2];
+  while (++index3 < events.length) {
+    const event = events[index3];
     const token = event[1];
     if (event[0] === "enter") {
       if (token.type === "tableHead") {
@@ -14010,12 +15073,12 @@ function resolveTable(events, context) {
           // Note: correct end is set later.
           end: Object.assign({}, token.end)
         };
-        map3.add(index2, 0, [["enter", currentTable, context]]);
+        map3.add(index3, 0, [["enter", currentTable, context]]);
       } else if (token.type === "tableRow" || token.type === "tableDelimiterRow") {
         inFirstCellAwaitingPipe = true;
         currentCell = void 0;
         lastCell = [0, 0, 0, 0];
-        cell = [0, index2 + 1, 0, 0];
+        cell = [0, index3 + 1, 0, 0];
         if (afterHeadAwaitingFirstBodyRow) {
           afterHeadAwaitingFirstBodyRow = false;
           currentBody = {
@@ -14024,7 +15087,7 @@ function resolveTable(events, context) {
             // Note: correct end is set later.
             end: Object.assign({}, token.end)
           };
-          map3.add(index2, 0, [["enter", currentBody, context]]);
+          map3.add(index3, 0, [["enter", currentBody, context]]);
         }
         rowKind = token.type === "tableDelimiterRow" ? 2 : currentBody ? 3 : 1;
       } else if (rowKind && (token.type === "data" || token.type === "tableDelimiterMarker" || token.type === "tableDelimiterFiller")) {
@@ -14035,7 +15098,7 @@ function resolveTable(events, context) {
             currentCell = flushCell(map3, context, lastCell, rowKind, void 0, currentCell);
             lastCell = [0, 0, 0, 0];
           }
-          cell[2] = index2;
+          cell[2] = index3;
         }
       } else if (token.type === "tableCellDivider") {
         if (inFirstCellAwaitingPipe) {
@@ -14046,34 +15109,34 @@ function resolveTable(events, context) {
             currentCell = flushCell(map3, context, lastCell, rowKind, void 0, currentCell);
           }
           lastCell = cell;
-          cell = [lastCell[1], index2, 0, 0];
+          cell = [lastCell[1], index3, 0, 0];
         }
       }
     } else if (token.type === "tableHead") {
       afterHeadAwaitingFirstBodyRow = true;
-      lastTableEnd = index2;
+      lastTableEnd = index3;
     } else if (token.type === "tableRow" || token.type === "tableDelimiterRow") {
-      lastTableEnd = index2;
+      lastTableEnd = index3;
       if (lastCell[1] !== 0) {
         cell[0] = cell[1];
-        currentCell = flushCell(map3, context, lastCell, rowKind, index2, currentCell);
+        currentCell = flushCell(map3, context, lastCell, rowKind, index3, currentCell);
       } else if (cell[1] !== 0) {
-        currentCell = flushCell(map3, context, cell, rowKind, index2, currentCell);
+        currentCell = flushCell(map3, context, cell, rowKind, index3, currentCell);
       }
       rowKind = 0;
     } else if (rowKind && (token.type === "data" || token.type === "tableDelimiterMarker" || token.type === "tableDelimiterFiller")) {
-      cell[3] = index2;
+      cell[3] = index3;
     }
   }
   if (lastTableEnd !== 0) {
     flushTableEnd(map3, context, lastTableEnd, currentTable, currentBody);
   }
   map3.consume(context.events);
-  index2 = -1;
-  while (++index2 < context.events.length) {
-    const event = context.events[index2];
+  index3 = -1;
+  while (++index3 < context.events.length) {
+    const event = context.events[index3];
     if (event[0] === "enter" && event[1].type === "table") {
-      event[1]._align = gfmTableAlign(context.events, index2);
+      event[1]._align = gfmTableAlign(context.events, index3);
     }
   }
   return events;
@@ -14123,19 +15186,19 @@ function flushCell(map3, context, range, rowKind, rowEnd, previousCell) {
   }
   return previousCell;
 }
-function flushTableEnd(map3, context, index2, table2, tableBody) {
+function flushTableEnd(map3, context, index3, table2, tableBody) {
   const exits = [];
-  const related = getPoint(context.events, index2);
+  const related = getPoint(context.events, index3);
   if (tableBody) {
     tableBody.end = Object.assign({}, related);
     exits.push(["exit", tableBody, context]);
   }
   table2.end = Object.assign({}, related);
   exits.push(["exit", table2, context]);
-  map3.add(index2 + 1, 0, exits);
+  map3.add(index3 + 1, 0, exits);
 }
-function getPoint(events, index2) {
-  const event = events[index2];
+function getPoint(events, index3) {
+  const event = events[index3];
   const side = event[0] === "enter" ? "start" : "end";
   return event[1][side];
 }
@@ -14263,34 +15326,34 @@ function loadHostMarkdownText() {
 var IMAGE = /^!\[([^\]\n]*)\](?:\([^)\n]*\)|\[[^\]\n]*\])/;
 function neutralizeMarkdownImages(source, emptyAlt = "") {
   let out = "";
-  let index2 = 0;
-  while (index2 < source.length) {
-    const fence = source.startsWith("```", index2) ? "```" : source.startsWith("~~~", index2) ? "~~~" : "";
+  let index3 = 0;
+  while (index3 < source.length) {
+    const fence = source.startsWith("```", index3) ? "```" : source.startsWith("~~~", index3) ? "~~~" : "";
     if (fence) {
-      const end = source.indexOf(fence, index2 + fence.length);
-      if (end === -1) return out + source.slice(index2);
-      out += source.slice(index2, end + fence.length);
-      index2 = end + fence.length;
+      const end = source.indexOf(fence, index3 + fence.length);
+      if (end === -1) return out + source.slice(index3);
+      out += source.slice(index3, end + fence.length);
+      index3 = end + fence.length;
       continue;
     }
-    if (source[index2] === "`") {
+    if (source[index3] === "`") {
       let width = 0;
-      while (source[index2 + width] === "`") width += 1;
+      while (source[index3 + width] === "`") width += 1;
       const fence2 = "`".repeat(width);
-      const end = source.indexOf(fence2, index2 + width);
-      if (end === -1) return out + source.slice(index2);
-      out += source.slice(index2, end + width);
-      index2 = end + width;
+      const end = source.indexOf(fence2, index3 + width);
+      if (end === -1) return out + source.slice(index3);
+      out += source.slice(index3, end + width);
+      index3 = end + width;
       continue;
     }
-    const image3 = IMAGE.exec(source.slice(index2));
+    const image3 = IMAGE.exec(source.slice(index3));
     if (image3) {
       out += image3[1] || emptyAlt;
-      index2 += image3[0].length;
+      index3 += image3[0].length;
       continue;
     }
-    out += source[index2];
-    index2 += 1;
+    out += source[index3];
+    index3 += 1;
   }
   return out;
 }
@@ -14318,7 +15381,8 @@ function AnswerMarkdown({ text: text7, labels, imageLabel }) {
 }
 
 // src/client/BubbleView.tsx
-function BubbleView({ item, close, t, collapsed, onToggleCollapse }) {
+var HISTORY_POLL_MS = 5e3;
+function BubbleView({ item, close, t, collapsed, onToggleCollapse, onConfirmReply, onCancelReply }) {
   const [copied, setCopied] = (0, import_react5.useState)(false);
   const [copyError, setCopyError] = (0, import_react5.useState)(false);
   const busy = item.phase === "answering" || item.phase === "closing";
@@ -14349,19 +15413,91 @@ function BubbleView({ item, close, t, collapsed, onToggleCollapse }) {
       onClick: close
     },
     item.phase === "answering" ? /* @__PURE__ */ import_react5.default.createElement(Square, { size: 14 }) : /* @__PURE__ */ import_react5.default.createElement(X, { size: 16 })
-  ))), !collapsed && item.reference && /* @__PURE__ */ import_react5.default.createElement("details", { className: "btw-reference" }, /* @__PURE__ */ import_react5.default.createElement("summary", null, t("selection.reference")), /* @__PURE__ */ import_react5.default.createElement("blockquote", null, item.reference)), busy && /* @__PURE__ */ import_react5.default.createElement("div", { className: "btw-status", role: "status" }, /* @__PURE__ */ import_react5.default.createElement(LoaderCircle, { size: 14, className: "btw-spinner" }), t(item.phase === "closing" ? "status.closing" : "status.answering")), !collapsed && item.answer && /* @__PURE__ */ import_react5.default.createElement("div", { className: "btw-answer" }, /* @__PURE__ */ import_react5.default.createElement(AnswerMarkdown, { text: item.answer, labels, imageLabel: t("bubble.image") })), item.error && /* @__PURE__ */ import_react5.default.createElement("p", { className: "btw-error", role: "alert" }, item.closeFailed ? t("error.close", { detail: item.error }) : item.error), copyError && /* @__PURE__ */ import_react5.default.createElement("p", { className: "btw-error", role: "alert" }, t("error.copy")));
+  ))), !collapsed && item.reference && /* @__PURE__ */ import_react5.default.createElement("details", { className: "btw-reference" }, /* @__PURE__ */ import_react5.default.createElement("summary", null, t("selection.reference")), /* @__PURE__ */ import_react5.default.createElement("blockquote", null, item.reference)), busy && /* @__PURE__ */ import_react5.default.createElement("div", { className: "btw-status", role: "status" }, /* @__PURE__ */ import_react5.default.createElement(LoaderCircle, { size: 14, className: "btw-spinner" }), t(item.phase === "closing" ? "status.closing" : "status.answering")), !collapsed && item.answer && /* @__PURE__ */ import_react5.default.createElement("div", { className: "btw-answer" }, /* @__PURE__ */ import_react5.default.createElement(AnswerMarkdown, { text: item.answer, labels, imageLabel: t("bubble.image") })), !collapsed && item.pendingReply && (item.replyState === "pending" || item.replyState === "sending") && /* @__PURE__ */ import_react5.default.createElement("div", { className: "btw-reply-confirm", role: "region", "aria-label": t("reply.confirmTitle", { target: item.pendingReply.target }) }, /* @__PURE__ */ import_react5.default.createElement("div", { className: "btw-reply-confirm-title" }, t("reply.confirmTitle", { target: item.pendingReply.target })), /* @__PURE__ */ import_react5.default.createElement("pre", { className: "btw-reply-preview" }, item.pendingReply.text), /* @__PURE__ */ import_react5.default.createElement("p", { className: "btw-reply-confirm-note" }, t("reply.confirmNote")), /* @__PURE__ */ import_react5.default.createElement("div", { className: "btw-confirm-actions" }, /* @__PURE__ */ import_react5.default.createElement(import_dsh_client_ui_primitives.Button, { variant: "ghost", size: "sm", disabled: item.replyState === "sending", onClick: onCancelReply }, t("reply.cancel")), /* @__PURE__ */ import_react5.default.createElement(import_dsh_client_ui_primitives.Button, { variant: "primary", size: "sm", disabled: item.replyState === "sending", onClick: onConfirmReply }, t(item.replyState === "sending" ? "reply.sending" : "reply.confirmAction")))), !collapsed && item.replyState === "sent" && /* @__PURE__ */ import_react5.default.createElement("p", { className: "btw-reply-status", role: "status" }, t("reply.sent")), !collapsed && item.replyState === "cancelled" && /* @__PURE__ */ import_react5.default.createElement("p", { className: "btw-reply-status", role: "status" }, t("reply.cancelled")), (item.replyState === "error" || item.replyState === "unknown") && item.replyError && /* @__PURE__ */ import_react5.default.createElement("p", { className: "btw-error", role: "alert" }, item.replyError), item.error && /* @__PURE__ */ import_react5.default.createElement("p", { className: "btw-error", role: "alert" }, item.closeFailed ? t("error.close", { detail: item.error }) : item.error), copyError && /* @__PURE__ */ import_react5.default.createElement("p", { className: "btw-error", role: "alert" }, t("error.copy")));
 }
 function BubbleDock({ store, sessionId, t }) {
   const snapshot = (0, import_react5.useSyncExternalStore)(store.subscribe, store.getSnapshot, store.getSnapshot);
+  const memory = (0, import_react5.useSyncExternalStore)(store.subscribe, () => store.getMemoryStatus(sessionId), () => store.getMemoryStatus(sessionId));
   const items = snapshot.filter((item) => item.sessionId === sessionId);
   const latestId = items.at(-1)?.id;
+  const [confirmOpen, setConfirmOpen] = (0, import_react5.useState)(false);
+  const [clearing, setClearing] = (0, import_react5.useState)(false);
+  const [clearError, setClearError] = (0, import_react5.useState)("");
+  const activeSessionRef = (0, import_react5.useRef)(sessionId);
+  activeSessionRef.current = sessionId;
   const [manual, setManual] = (0, import_react5.useState)();
+  (0, import_react5.useEffect)(() => {
+    const controller = new AbortController();
+    setConfirmOpen(false);
+    setClearing(false);
+    setClearError("");
+    setManual(void 0);
+    void store.refreshHistory(sessionId, false, controller.signal);
+    const poll = () => {
+      if (typeof document === "undefined" || document.visibilityState === "visible") {
+        void store.refreshHistory(sessionId, true, controller.signal);
+      }
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") void store.refreshHistory(sessionId, true, controller.signal);
+    };
+    const onFocus = () => {
+      void store.refreshHistory(sessionId, true, controller.signal);
+    };
+    const timer = typeof setInterval === "function" ? setInterval(poll, HISTORY_POLL_MS) : void 0;
+    if (typeof document !== "undefined") document.addEventListener("visibilitychange", onVisibility);
+    if (typeof window !== "undefined") window.addEventListener("focus", onFocus);
+    return () => {
+      controller.abort();
+      if (timer !== void 0) clearInterval(timer);
+      if (typeof document !== "undefined") document.removeEventListener("visibilitychange", onVisibility);
+      if (typeof window !== "undefined") window.removeEventListener("focus", onFocus);
+    };
+  }, [store, sessionId]);
+  (0, import_react5.useEffect)(() => {
+    if (memory.count === 0 && confirmOpen && !clearing) {
+      setConfirmOpen(false);
+      setClearError("");
+    }
+  }, [memory.count, confirmOpen, clearing]);
   const hasNewlyAddedBubble = manual !== void 0 && items.some((item) => !manual.knownIds.includes(item.id));
   const currentIds = items.map((item) => item.id);
   const isPinnedValid = manual !== void 0 && !hasNewlyAddedBubble && manual.id !== null ? items.some((item) => item.id === manual.id) : false;
   const effectiveExpandedId = manual === void 0 || hasNewlyAddedBubble ? latestId : manual.id === null ? null : isPinnedValid ? manual.id : latestId;
-  if (!items.length) return null;
-  return /* @__PURE__ */ import_react5.default.createElement("div", { className: "btw-dock" }, items.map((item) => /* @__PURE__ */ import_react5.default.createElement(
+  const handleConfirmClear = async () => {
+    const targetSession = sessionId;
+    setClearing(true);
+    setClearError("");
+    try {
+      await store.clearHistory(targetSession);
+      if (activeSessionRef.current === targetSession) {
+        setConfirmOpen(false);
+      }
+    } catch (error) {
+      if (activeSessionRef.current === targetSession) {
+        setClearError(t("history.clearError", { detail: error instanceof Error ? error.message : String(error) }));
+      }
+    } finally {
+      if (activeSessionRef.current === targetSession) {
+        setClearing(false);
+      }
+    }
+  };
+  if (!items.length && memory.count === 0) return null;
+  return /* @__PURE__ */ import_react5.default.createElement("div", { className: "btw-dock" }, memory.count > 0 && /* @__PURE__ */ import_react5.default.createElement("div", { className: "btw-memory-bar", role: "region", "aria-label": t("history.label", { count: memory.count, max: memory.maxExchanges }) }, /* @__PURE__ */ import_react5.default.createElement("span", { className: "btw-memory-count" }, t("history.label", { count: memory.count, max: memory.maxExchanges })), /* @__PURE__ */ import_react5.default.createElement(
+    import_dsh_client_ui_primitives.Button,
+    {
+      variant: "ghost",
+      size: "sm",
+      disabled: clearing,
+      onClick: () => {
+        setClearError("");
+        setConfirmOpen(true);
+      }
+    },
+    /* @__PURE__ */ import_react5.default.createElement(Trash2, { size: 13 }),
+    t(clearing ? "history.clearing" : "history.clear")
+  )), clearError && !confirmOpen && /* @__PURE__ */ import_react5.default.createElement("p", { className: "btw-memory-error", role: "alert" }, clearError), items.map((item) => /* @__PURE__ */ import_react5.default.createElement(
     BubbleView,
     {
       key: item.id,
@@ -14374,9 +15510,30 @@ function BubbleDock({ store, sessionId, t }) {
       },
       close: () => {
         void store.close(item.id);
+      },
+      onConfirmReply: () => {
+        void store.confirmReply(item.id);
+      },
+      onCancelReply: () => {
+        void store.cancelReply(item.id);
       }
     }
-  )));
+  )), /* @__PURE__ */ import_react5.default.createElement(
+    import_dsh_client_ui_primitives.Modal,
+    {
+      open: confirmOpen,
+      onClose: () => {
+        if (!clearing) setConfirmOpen(false);
+      },
+      title: t("history.confirmTitle"),
+      closeLabel: t("selection.cancel"),
+      footer: /* @__PURE__ */ import_react5.default.createElement("div", { className: "btw-confirm-actions" }, /* @__PURE__ */ import_react5.default.createElement(import_dsh_client_ui_primitives.Button, { variant: "ghost", disabled: clearing, onClick: () => setConfirmOpen(false) }, t("selection.cancel")), /* @__PURE__ */ import_react5.default.createElement(import_dsh_client_ui_primitives.Button, { variant: "primary", disabled: clearing, onClick: () => {
+        void handleConfirmClear();
+      } }, t(clearing ? "history.clearing" : "history.confirmAction")))
+    },
+    /* @__PURE__ */ import_react5.default.createElement("p", { className: "btw-confirm-body" }, t("history.confirmBody", { count: memory.count })),
+    clearError && /* @__PURE__ */ import_react5.default.createElement("p", { className: "btw-error", role: "alert" }, clearError)
+  ));
 }
 
 // src/client/quotes.ts
@@ -14545,7 +15702,7 @@ function jumpToQuote(quote, scope) {
 
 // src/client/SelectionAsk.tsx
 var import_react8 = __toESM(require("react"), 1);
-var import_dsh_client_ui_primitives = require("@deepseek-ai/dsh-client-ui-primitives");
+var import_dsh_client_ui_primitives2 = require("@deepseek-ai/dsh-client-ui-primitives");
 
 // src/client/selection.ts
 function captureSelectionDetails(scope, target) {
@@ -14985,15 +16142,15 @@ ${quoteMarkdown}
     /* @__PURE__ */ import_react8.default.createElement("button", { type: "button", onClick: add }, t("selection.add")),
     /* @__PURE__ */ import_react8.default.createElement("button", { type: "button", onClick: () => setDraft({ ...draft, form: true }) }, t("selection.btw"))
   ), draft?.form && /* @__PURE__ */ import_react8.default.createElement(
-    import_dsh_client_ui_primitives.Modal,
+    import_dsh_client_ui_primitives2.Modal,
     {
       open: draft.form,
       onClose: dismiss,
       title: t("selection.ask"),
       closeLabel: t("selection.cancel"),
       className: "btw-selection-dialog btw-selection-modal",
-      footer: /* @__PURE__ */ import_react8.default.createElement("div", { className: "btw-selection-actions" }, /* @__PURE__ */ import_react8.default.createElement(import_dsh_client_ui_primitives.Button, { variant: "outline", disabled: busy, onClick: dismiss }, t("selection.cancel")), /* @__PURE__ */ import_react8.default.createElement(
-        import_dsh_client_ui_primitives.Button,
+      footer: /* @__PURE__ */ import_react8.default.createElement("div", { className: "btw-selection-actions" }, /* @__PURE__ */ import_react8.default.createElement(import_dsh_client_ui_primitives2.Button, { variant: "outline", disabled: busy, onClick: dismiss }, t("selection.cancel")), /* @__PURE__ */ import_react8.default.createElement(
+        import_dsh_client_ui_primitives2.Button,
         {
           variant: "outline",
           disabled: busy || draft.reference.length > MAX_REFERENCE_LENGTH,
@@ -15003,7 +16160,7 @@ ${quoteMarkdown}
         },
         t("selection.explain")
       ), /* @__PURE__ */ import_react8.default.createElement(
-        import_dsh_client_ui_primitives.Button,
+        import_dsh_client_ui_primitives2.Button,
         {
           variant: "primary",
           disabled: busy || !question.trim() || draft.reference.length > MAX_REFERENCE_LENGTH,
@@ -15107,6 +16264,16 @@ var CSS = `
 [data-text-interaction-surface] button.btw-native-ask-button{order:2!important;margin:0!important}
 .btw-selection-menu button:first-child{order:1!important}
 .btw-selection-menu button:last-child{order:2!important}
+.btw-memory-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 8px 2px 12px;font-size:12px;line-height:1.4;color:var(--dsw-alias-label-secondary)}
+.btw-memory-count{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.btw-memory-error{margin:0;padding:0 12px;font-size:12px;color:var(--dsw-alias-state-error-primary)}
+.btw-confirm-body{margin:0;font-size:13px;line-height:1.6;color:var(--dsw-alias-label-primary)}
+.btw-confirm-actions{display:flex;justify-content:flex-end;align-items:center;gap:8px}
+.btw-reply-confirm{margin:0 12px 10px;padding:10px 12px;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md,8px);background:var(--dsw-alias-bg-base);display:flex;flex-direction:column;gap:6px}
+.btw-reply-confirm-title{font-size:12px;font-weight:600;color:var(--dsw-alias-label-primary)}
+.btw-reply-preview{margin:0;padding:8px 10px;max-height:140px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font-family:inherit;font-size:12px;line-height:1.5;border-radius:6px;background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
+.btw-reply-confirm-note{margin:0;font-size:11px;line-height:1.5;color:var(--dsw-alias-label-secondary)}
+.btw-reply-status{margin:0;padding:0 12px 8px;font-size:12px;color:var(--dsw-alias-label-secondary)}
 `;
 
 // src/client/trigger-source.ts
@@ -15374,7 +16541,7 @@ function QuoteUserTextNode(props) {
 
 // src/client/SettingsCard.tsx
 var import_react10 = __toESM(require("react"), 1);
-var import_dsh_client_ui_primitives2 = require("@deepseek-ai/dsh-client-ui-primitives");
+var import_dsh_client_ui_primitives3 = require("@deepseek-ai/dsh-client-ui-primitives");
 
 // src/client/settings-scope.ts
 var ROW_ID = "michengai-btw";
@@ -15610,7 +16777,7 @@ function SettingsForm({ t, scope }) {
         setError(void 0);
       }
     }
-  ), /* @__PURE__ */ import_react10.default.createElement("span", { className: "btw-settings-hint" }, t("settings.promptHint"))), error !== void 0 && /* @__PURE__ */ import_react10.default.createElement("p", { className: "btw-settings-error", role: "alert" }, error), /* @__PURE__ */ import_react10.default.createElement("div", { className: "btw-settings-actions" }, /* @__PURE__ */ import_react10.default.createElement(import_dsh_client_ui_primitives2.Button, { variant: "primary", disabled: !writable || !dirty || state === "saving", onClick: () => void save() }, t(state === "saving" ? "settings.saving" : "settings.save")), /* @__PURE__ */ import_react10.default.createElement(import_dsh_client_ui_primitives2.Button, { disabled: !writable || !dirty && savedTools === "" && savedPrompt === "", onClick: reset }, t("settings.reset")), state === "saved" && /* @__PURE__ */ import_react10.default.createElement("span", { className: "btw-settings-saved", role: "status" }, t("settings.saved"))));
+  ), /* @__PURE__ */ import_react10.default.createElement("span", { className: "btw-settings-hint" }, t("settings.promptHint"))), error !== void 0 && /* @__PURE__ */ import_react10.default.createElement("p", { className: "btw-settings-error", role: "alert" }, error), /* @__PURE__ */ import_react10.default.createElement("div", { className: "btw-settings-actions" }, /* @__PURE__ */ import_react10.default.createElement(import_dsh_client_ui_primitives3.Button, { variant: "primary", disabled: !writable || !dirty || state === "saving", onClick: () => void save() }, t(state === "saving" ? "settings.saving" : "settings.save")), /* @__PURE__ */ import_react10.default.createElement(import_dsh_client_ui_primitives3.Button, { disabled: !writable || !dirty && savedTools === "" && savedPrompt === "", onClick: reset }, t("settings.reset")), state === "saved" && /* @__PURE__ */ import_react10.default.createElement("span", { className: "btw-settings-saved", role: "status" }, t("settings.saved"))));
 }
 
 // src/client/index.tsx
@@ -15716,10 +16883,12 @@ function apply(ctx) {
     if (!response.value) throw new Error(t("error.backend"));
     return { kind: response.value.result.kind, text: response.value.result.text ?? "" };
   };
+  let jobRoutesUnavailable = false;
+  let historyRouteUnavailable = false;
   const pollResult = async (session, id, signal) => {
     const startTime = Date.now();
     let delay = 50;
-    let httpAvailable = typeof window !== "undefined" && typeof window.fetch === "function";
+    let httpAvailable = !jobRoutesUnavailable && typeof window !== "undefined" && typeof window.fetch === "function";
     let commandQueryAttempts = 0;
     let consecutiveFailures = 0;
     let firstFailureTime = 0;
@@ -15737,6 +16906,7 @@ function apply(ctx) {
           const resp = await window.fetch(`${JOB_ROUTE_PATH}?session=${encodeURIComponent(session)}&id=${encodeURIComponent(id)}`, { signal });
           if (resp.status === 404 || resp.status === 401 || resp.status === 403) {
             httpAvailable = false;
+            jobRoutesUnavailable = true;
           } else if (resp.ok) {
             transportSuccess = true;
             status = await resp.json();
@@ -15788,18 +16958,95 @@ function apply(ctx) {
     }
     throw new Error(t("error.timeout"));
   };
-  const runWithRecovery = async (session, id, question, signal, reference) => {
+  const newReplyNonce = () => {
+    const bytes = crypto.getRandomValues(new Uint8Array(32));
+    return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+  };
+  const fetchPendingReply = async (session, id, replyNonce, signal) => {
     try {
-      return await execute(session, `/${RUN_COMMAND} ${JSON.stringify({ id, question, reference, locale: normalizeLocale(t("locale.id")) })}`, signal);
+      const queryRes = await execute(session, `/${QUERY_COMMAND} ${id}`, signal);
+      if (queryRes.kind !== "success" || !queryRes.text) {
+        return { previewError: t("reply.previewFailed") };
+      }
+      const status = JSON.parse(queryRes.text);
+      if (status?.state !== "done" || status.hasPendingReply !== true) {
+        return {};
+      }
+      if (typeof window === "undefined" || typeof window.fetch !== "function") {
+        return { previewError: t("reply.previewFailed") };
+      }
+      const resp = await window.fetch(PENDING_REPLY_ROUTE_PATH, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        cache: "no-store",
+        signal,
+        body: JSON.stringify({ session, id, replyNonce })
+      });
+      if (!resp.ok) return { previewError: t("reply.previewFailed") };
+      const data = await resp.json();
+      if (!data?.pendingReply) return { previewError: t("reply.previewFailed") };
+      return { pendingReply: { ...data.pendingReply, token: replyNonce } };
+    } catch {
+      if (signal.aborted) return {};
+      return { previewError: t("reply.previewFailed") };
+    }
+  };
+  const runWithRecovery = async (session, id, question, signal, reference) => {
+    const replyNonce = newReplyNonce();
+    let result;
+    try {
+      result = await execute(session, `/${RUN_COMMAND} ${JSON.stringify({ id, question, reference, locale: normalizeLocale(t("locale.id")), replyNonce })}`, signal);
     } catch (error) {
       if (signal.aborted) throw error;
       if (error instanceof SideRequestNotStartedError) throw error;
-      return await pollResult(session, id, signal);
+      result = await pollResult(session, id, signal);
     }
+    if (result.kind === "success" && !result.pendingReply && !signal.aborted) {
+      const { pendingReply, previewError } = await fetchPendingReply(session, id, replyNonce, signal);
+      if (pendingReply) return { ...result, pendingReply };
+      if (previewError) return { ...result, pendingReplyError: previewError };
+    }
+    return result;
+  };
+  const parseHistoryStatus = (result) => {
+    if (result.kind !== "success" || !result.text) throw new Error(result.text || t("error.backend"));
+    return JSON.parse(result.text);
+  };
+  const parseHistorySnapshot = (value) => {
+    if (typeof value !== "object" || value === null) return void 0;
+    const data = value;
+    if (typeof data.count !== "number" || typeof data.maxExchanges !== "number" || !Array.isArray(data.exchanges)) return void 0;
+    if (data.generation !== void 0 && typeof data.generation !== "number") return void 0;
+    if (!data.exchanges.every((item) => item && typeof item === "object" && typeof item.id === "string" && typeof item.question === "string" && typeof item.answer === "string")) return void 0;
+    return data;
+  };
+  const fetchHistory = async (session, periodic = false, signal) => {
+    if (!historyRouteUnavailable && typeof window !== "undefined" && typeof window.fetch === "function") {
+      try {
+        const resp = await window.fetch(
+          `${HISTORY_ROUTE_PATH}?session=${encodeURIComponent(session)}`,
+          signal ? { cache: "no-store", signal } : { cache: "no-store" }
+        );
+        if (resp.ok) {
+          const snapshot = parseHistorySnapshot(await resp.json());
+          if (snapshot) return snapshot;
+        } else if (resp.status === 404) {
+          historyRouteUnavailable = true;
+        }
+      } catch {
+      }
+    }
+    if (signal?.aborted) throw new Error(t("error.cancelled"));
+    if (periodic) throw new Error(t("error.network"));
+    return parseHistoryStatus(await execute(session, `/${HISTORY_COMMAND}`, signal));
   };
   const store = new BubbleStore({
     run: (session, id, question, signal, reference) => runWithRecovery(session, id, question, signal, reference),
-    close: (session, id) => execute(session, `/${CLOSE_COMMAND} ${id}`)
+    close: (session, id) => execute(session, `/${CLOSE_COMMAND} ${id}`),
+    history: (session, periodic, signal) => fetchHistory(session, periodic, signal),
+    clearHistory: async (session) => parseHistoryStatus(await execute(session, `/${CLEAR_HISTORY_COMMAND}`)),
+    confirmReply: (session, id, token) => execute(session, `/${REPLY_CONFIRM_COMMAND} ${JSON.stringify({ id, token })}`),
+    cancelReply: (session, id, token) => execute(session, `/${REPLY_CANCEL_COMMAND} ${JSON.stringify({ id, token })}`)
   }, t);
   const quoteStore = new QuoteStore();
   const claim = (sessionId) => ({ claim: {
@@ -16005,6 +17252,7 @@ lucide-react/dist/esm/icons/copy.js:
 lucide-react/dist/esm/icons/loader-circle.js:
 lucide-react/dist/esm/icons/message-circle.js:
 lucide-react/dist/esm/icons/square.js:
+lucide-react/dist/esm/icons/trash-2.js:
 lucide-react/dist/esm/icons/x.js:
 lucide-react/dist/esm/lucide-react.js:
   (**

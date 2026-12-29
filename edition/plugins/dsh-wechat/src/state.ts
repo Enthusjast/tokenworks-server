@@ -14,6 +14,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
+import { renameReplacingSync } from "./atomic-write.mjs";
 import { ensurePrivateDir, writePrivateFile } from "./utils/secure-fs.js";
 
 export interface UserState {
@@ -162,7 +163,7 @@ export class StateStore {
       // 0o600 on both the temp file and the renamed target: the state file
       // carries the WeChat↔session mapping and the queued outbound bodies.
       writePrivateFile(tempPath, JSON.stringify(this.state, null, 2));
-      fs.renameSync(tempPath, this.filePath);
+      renameReplacingSync(tempPath, this.filePath);
     } catch (err) {
       try {
         if (fs.existsSync(tempPath)) fs.unlinkSync(tempPath);

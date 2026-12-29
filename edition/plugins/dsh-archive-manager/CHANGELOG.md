@@ -1,5 +1,62 @@
 # Changelog
 
+## [1.10.3] - 2026-12-18
+
+### Bug Fixes
+
+- **Avoided misreporting or deleting subagent logs of active workspaces after folder moves** (#150):
+  - **Follow active parent workspaces for child and side sessions**: When a project directory is renamed or moved, or when a main conversation is moved to a new workspace, its historical subagent and side conversations still pointing to the old directory are no longer listed under deleted-workspace residuals or removed during default cleanup;
+  - **Preserve recovery and cleanup for independent conversations**: Unlinked independent branched (fork) and rewound conversations—as well as subagents whose parent conversation is also unlinked—continue to be detected normally for workspace history recovery and missing-directory cleanup.
+
+## [1.10.2] - 2026-12-18
+
+### Bug Fixes
+
+- **Avoided UI freeze when loading oversized composer drafts** (#149):
+  - **Reduced background DOM observation overhead**: consolidated multiple page-level DOM observers into a single shared observer, removed page-wide character-data tracking, and narrowed settings navigation observation only to active settings dialog navigation panels;
+  - **Skipped composer subtree scans**: DOM mutations originating inside the message composer editor are skipped directly rather than traversed, preventing thousands of inserted draft nodes from stalling the main thread while keeping sidebar controls, workspace menus, and settings icons responsive.
+
+## [1.10.1] - 2026-12-17
+
+- **Verified compatibility with DeepSeek Harness `0.3.0-rc.4`**:
+  - **Latest host verified**: session archiving and unarchiving, cross-workspace session moves, workspace archiving and history recovery, and native settings all work normally on DeepSeek Harness `0.3.0-rc.4`, preserving compatibility from `0.2.2-rc.1` up to before `0.4.0`;
+  - **Support matrix and documentation updated**: the verified host matrix now covers `0.2.2-rc.1`, `0.2.2-rc.5`, `0.3.0-rc.1`, `0.3.0-rc.2`, `0.3.0-rc.3`, and `0.3.0-rc.4`, with multi-language README compatibility notes updated to match.
+
+## [1.10.0] - 2026-12-17
+
+### Behavior Changes
+
+- **Migrated display preferences to DSH native settings** (#148):
+  - **Unified native configuration**: The **Entry Location** (`entryLocation`) and **Sidebar Favorite Star** (`sidebarFavoriteStar`) preferences now use DSH's built-in settings system under the `ui-workspace-archive-manager` plugin entry, sharing profile-level persistence, validation, and live reload. The standalone `$DSH_HOME/archive-manager/settings.json` file and legacy settings HTTP endpoints have been removed (while opening workspace folders in the system file explorer remains available).
+  - **No automatic migration of legacy `settings.json`**: Upgrading does not automatically import or delete an existing `settings.json`. Users who previously customized either preference will start with the default values (**Settings only** / `settings` for entry location, and **Show all** / `all` for sidebar favorite stars) and can readjust them in **Plugins → Archive Manager** inside DSH.
+  - **Refresh existing browser tabs after upgrading**: Unrefreshed browser tabs kept open from before the upgrade will receive `404` if they trigger the removed legacy settings endpoints; refresh the page after restarting DSH.
+
+## [1.9.1] - 2026-12-16
+
+- **Verified compatibility with DeepSeek Harness `0.3.0-rc.3`**:
+  - **Latest host verified**: session archiving and unarchiving, cross-workspace session moves, workspace archiving and history recovery, and the settings UI all work normally on DeepSeek Harness `0.3.0-rc.3`, preserving compatibility from `0.2.2-rc.1` up to before `0.4.0`;
+  - **Support matrix and documentation updated**: the verified host matrix now covers `0.2.2-rc.1`, `0.2.2-rc.5`, `0.3.0-rc.1`, `0.3.0-rc.2`, and `0.3.0-rc.3`, with multi-language README compatibility notes updated to match.
+
+## [1.9.0] - 2026-12-16
+
+### Features
+
+- **Workspace archiving (hide from sidebar & restore)**: Added workspace-level archiving in the sidebar workspace context menu so you can hide a workspace from the sidebar without deleting host records or altering the ownership or archive state of its conversations. If any task in the workspace (including child agents) is still running or awaiting confirmation, a confirmation dialog warns that background work will continue. Archiving clears the main view when it is displaying a conversation from that workspace, and re-adding the same folder or opening any unarchived conversation in **Settings → Archived sessions** automatically unarchives and restores the workspace to the sidebar (#138).
+- **New "Workspaces" tab & history recovery under Settings → Archived sessions**: Added a **Workspaces** tab alongside **Archived** and **Unarchived** with search by workspace name or folder path (#138):
+  - **Archived workspaces**: Lists hidden workspaces with folder path, session count, and archive timestamp, with a one-click **Restore workspace** action.
+  - **Unlinked workspace history**: Collects historical sessions whose folder is still on disk after a workspace was removed or re-added separately. When the workspace already exists in the sidebar, click **Reattach sessions** to relink its historical unarchived and archived chats; when the workspace was deleted while its local directory remains on disk, click **Restore workspace** (available both on the **Workspaces** tab and in the organizer's deleted-workspaces card) to recreate the workspace and recover historical sessions, with clear counts if any individual chat fails to attach.
+
+### Behavior Changes
+
+- **Split workspace context menu actions**: In hosts without a built-in batch archive action, the existing action that archives all unarchived conversations inside a workspace is now labeled **Archive all conversations**, while **Archive workspace** now hides the workspace itself without archiving its chats. On newer hosts that already provide a native batch archive action, the plugin shows **Archive workspace** alongside folder path actions without duplicating the batch-chat item (#138).
+
+## [1.8.3] - 2026-12-15
+
+### Features
+
+- **Verification baseline moved to DeepSeek Harness `0.3.0-rc.2`**: the plugin is now developed and verified against the newest `0.3.0` release candidate. The supported host range (`>=0.2.2-rc.1 <0.4.0-0`) and behavior on all supported hosts remain unchanged.
+- **Support matrix streamlined**: compatibility is now verified on `0.2.2-rc.1`, `0.2.2-rc.5`, `0.3.0-rc.1`, and `0.3.0-rc.2`, dropping intermediate alpha releases, with multi-language README compatibility notes updated to match.
+
 ## [1.8.2] - 2026-12-13
 
 ### Bug Fixes

@@ -6,10 +6,10 @@ import {RESTORE_WINDOW_MS,rememberRowState,summary,undoRequest} from './memory-r
 
 const NS='tokenworks.memoryRow'
 const messages={
-  zh:{running:'正在记住…',saved:'已记住',merged:'已更新一条记忆',refused:'没有记住',undo:'撤销',undone:'已撤销，这条不会再自动记住',
+  zh:{searching:'正在检索历史对话…',indexing:'正在更新历史对话索引',searched:'已检索历史对话',searchFailed:'历史对话检索未完成',running:'正在记住…',saved:'已记住',merged:'已更新一条记忆',refused:'没有记住',undo:'撤销',undone:'已撤销，这条不会再自动记住',
     restore:'恢复',restored:'已恢复',gone:'这条记忆已经不在了',busy:'处理中…',failed:'操作没有完成，请到「设置 → 记忆」里处理',
     mergedHint:'合并进了已有的记忆，可在「设置 → 记忆」里修改或删除',undoneExplicit:'已撤销'},
-  en:{running:'Remembering…',saved:'Remembered',merged:'Updated a memory',refused:'Not remembered',undo:'Undo',undone:'Undone. This will not be remembered automatically again',
+  en:{searching:'Searching past chats…',indexing:'Updating conversation index',searched:'Searched past chats',searchFailed:'Conversation search did not complete',running:'Remembering…',saved:'Remembered',merged:'Updated a memory',refused:'Not remembered',undo:'Undo',undone:'Undone. This will not be remembered automatically again',
     restore:'Restore',restored:'Restored',gone:'This memory no longer exists',busy:'Working…',failed:'Could not complete. Use Settings → Memory instead',
     mergedHint:'Merged into an existing memory; edit or delete it in Settings → Memory',undoneExplicit:'Undone'},
 }
@@ -70,9 +70,37 @@ function MemoryRememberRow(props){
 /** 在记忆插件的远程服务可用时，为 memory_remember 注册对话行。 */
 export function registerMemoryRememberRow(ctx){
   ctx.effect(()=>ctx.locale.register(NS,messages))
+  ctx.inject(['remote.localMemories','remote.tokenworksHistoryIndex'],scope=>{
+    scope.slots.inject('tool.call.toolview',()=>scope.slots.register(
+      {name:'tool.call.toolview',key:'memory_search_threads',locale:NS,inject:()=>({progressService:scope.remote.tokenworksHistoryIndex})},MemorySearchRow))
+  })
   ctx.inject(['remote.localMemories'],scope=>{
     const service=scope.remote.localMemories
     scope.slots.inject('tool.call.toolview',()=>scope.slots.register(
       {name:'tool.call.toolview',key:'memory_remember',locale:NS,inject:()=>({service})},MemoryRememberRow))
   })
+}
+
+function MemorySearchRow({phase,block,callId,t,progressService,inspect}) {
+  const [progress,setProgress]=useState(null)
+  useEffect(()=>{
+    setProgress(null)
+    if(phase!=='start')return
+    let stopped=false,timer
+    async function poll(){
+      try{
+        const result=await value(progressService.progress(callId))
+        if(!stopped)setProgress(result)
+      }catch{return}
+      if(!stopped)timer=setTimeout(poll,500)
+    }
+    timer=setTimeout(poll,350)
+    return ()=>{stopped=true;clearTimeout(timer)}
+  },[phase,callId,progressService])
+  const done=phase==='result'
+  const title=done?t(block.isError||block.error?'searchFailed':'searched')
+    :progress?.total>0&&progress.processed<progress.total
+      ?t('indexing')+' '+progress.processed+' / '+progress.total:t('searching')
+  return h(DisclosureRow,{title,icon:h(IconSparkleRegular,{size:14}),open:false,
+    expandable:!!inspect,onToggle:inspect??noop,running:!done})
 }

@@ -1,6 +1,6 @@
 Patch-Id: archive-lifecycle-cleanup-v1
 Package: @michengai/dsh-archive-manager
-Version: 1.8.2
+Version: 1.10.3
 File: lib/session-lifecycle.js
 Before-SHA256: a2ba05f8097d20d567b5ec04bee4e2c5b1156f4033787b364af3a3262e99b29b
 After-SHA256: f55fcc4be1696950709224482cf9125a624c4c4503a7f7c0d4a3579783479133

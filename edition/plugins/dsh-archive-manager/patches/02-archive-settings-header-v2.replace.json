@@ -1,7 +1,7 @@
 {
   "id": "archive-settings-header-v2",
   "package": "@michengai/dsh-archive-manager",
-  "version": "1.8.2",
+  "version": "1.10.3",
   "description": [
     "设置页规范：页面不写大标题（左侧导航已经是标题），页首说明用 13px 的次要文字。标题留给读屏软件。",
     "1.3.5 起页首包了一层卡片；标题和外链都已隐藏，卡片里只剩一句说明，按规范去掉卡片外框。",
@@ -10,8 +10,8 @@
   "files": [
     {
       "file": "lib/client.js",
-      "beforeSHA256": "9c22408f73a1c0208a0f2d46a174a617593b72c4919e83320e791099c8790f46",
-      "afterSHA256": "27d717279ed8de9d786df1bf7be22d154794ecac8df043a3239e65b45fb044a3",
+      "beforeSHA256": "ec1ddcd5e13c84c778743f3bc202a17e2d85f2e096471fefe627b792ae60e15c",
+      "afterSHA256": "2ffb4621a0d61e748a1315a291512c8fff549c77024d1f134b2e024d35a99a6a",
       "replace": [
         {
           "find": ".dsham_settings h2{margin:0;font-size:24px;line-height:32px;font-weight:600;letter-spacing:-.4px;white-space:nowrap}",

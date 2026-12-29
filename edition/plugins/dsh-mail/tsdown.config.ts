@@ -1,6 +1,6 @@
 import { defineConfig } from 'tsdown'
 
-const external = (specifier: string): boolean => specifier === 'react' || specifier.startsWith('react/')
+const external = (specifier: string): boolean => specifier === '@deepseek-ai/dsh-client-ui-primitives' || specifier === 'react' || specifier.startsWith('react/')
 
 export default defineConfig({
   entry: { client: 'src/client/index.tsx' },

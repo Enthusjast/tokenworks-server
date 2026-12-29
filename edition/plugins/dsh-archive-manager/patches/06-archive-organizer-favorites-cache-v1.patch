@@ -1,6 +1,6 @@
 Patch-Id: archive-organizer-favorites-cache-v1
 Package: @michengai/dsh-archive-manager
-Version: 1.8.2
+Version: 1.10.3
 File: lib/archive-organizer.js
 Before-SHA256: ed3f463894998ffbdc3ded03c57483751ffd01abb7ab4166f6811fcdb00ede6b
 After-SHA256: d0e31b55201b7b59443c853864161f8364ca16d6aa85de4f583ee168aaa04ca4

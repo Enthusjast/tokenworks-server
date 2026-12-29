@@ -1,8 +1,8 @@
 diff --git a/THIRD_PARTY_NOTICES.md b/THIRD_PARTY_NOTICES.md
-index 647602e083..570f0d2d45 100644
+index 647602e083..5e90a93784 100644
 --- a/THIRD_PARTY_NOTICES.md
 +++ b/THIRD_PARTY_NOTICES.md
-@@ -347,7 +347,7 @@ The [shared runtime lock](scripts/primary-runtime/lock.json) records each distri
+@@ -347,12 +347,12 @@ The [shared runtime lock](scripts/primary-runtime/lock.json) records each distri
  | Distribution | Locked version | Project license |
  | --- | --- | --- |
  | [`et-xmlfile`](https://foss.heptapod.net/openpyxl/et_xmlfile) | 2.0.0 | MIT |
@@ -11,6 +11,12 @@ index 647602e083..570f0d2d45 100644
  | [`numpy`](https://github.com/numpy/numpy) | 2.3.5 | BSD-3-Clause |
  | [`openpyxl`](https://foss.heptapod.net/openpyxl/openpyxl) | 3.1.5 | MIT |
  | [`pandas`](https://github.com/pandas-dev/pandas) | 3.0.1 | BSD-3-Clause |
+ | [`pillow`](https://github.com/python-pillow/Pillow) | 12.3.0 | MIT-CMU |
+-| [`pypdf`](https://github.com/py-pdf/pypdf) | 6.21.4 | BSD-3-Clause |
++| [`pypdf`](https://github.com/py-pdf/pypdf) | 7.4.2 | BSD-3-Clause |
+ | [`python-dateutil`](https://github.com/dateutil/dateutil) | 2.9.0.post0 | Apache-2.0 OR BSD-3-Clause |
+ | [`python-docx`](https://github.com/python-openxml/python-docx) | 1.2.0 | MIT |
+ | [`python-pptx`](https://github.com/scanny/python-pptx) | 1.0.2 | MIT |
 diff --git a/apps/desktop-host/src/index.ts b/apps/desktop-host/src/index.ts
 index 5e6fea219f..7465da93e8 100644
 --- a/apps/desktop-host/src/index.ts
@@ -332,10 +338,10 @@ index 0000000000..269d1f9e12
 +}
 diff --git a/apps/desktop-host/src/shadowed-packages.ts b/apps/desktop-host/src/shadowed-packages.ts
 new file mode 100644
-index 0000000000..4e5674e165
+index 0000000000..c3f082eae0
 --- /dev/null
 +++ b/apps/desktop-host/src/shadowed-packages.ts
-@@ -0,0 +1,251 @@
+@@ -0,0 +1,257 @@
 +/**
 + * TokenWorks: release profile packages that shadow the packages the product bundles.
 + *
@@ -378,12 +384,15 @@ index 0000000000..4e5674e165
 +  '@deepseek-ai/dsh-agent-loop',
 +  '@deepseek-ai/dsh-agent-preset-registry',
 +  '@deepseek-ai/dsh-api-remotes',
++  '@deepseek-ai/dsh-api-settings-controller',
 +  '@deepseek-ai/dsh-app-boot',
 +  '@deepseek-ai/dsh-app-cast',
 +  '@deepseek-ai/dsh-client-modules',
 +  '@deepseek-ai/dsh-client-ui-agent-preset',
++  '@deepseek-ai/dsh-client-ui-connectors',
 +  '@deepseek-ai/dsh-client-ui-conversation',
 +  '@deepseek-ai/dsh-client-ui-entry-customization',
++  '@deepseek-ai/dsh-client-ui-model-selection',
 +  '@deepseek-ai/dsh-client-ui-permission-presets',
 +  '@deepseek-ai/dsh-client-ui-plugin-manager',
 +  '@deepseek-ai/dsh-client-ui-primitives',
@@ -393,7 +402,9 @@ index 0000000000..4e5674e165
 +  '@deepseek-ai/dsh-client-ui-workspace',
 +  '@deepseek-ai/dsh-cordis-host-runner',
 +  '@deepseek-ai/dsh-cua-macos',
++  '@deepseek-ai/dsh-experimental-session-search',
 +  '@deepseek-ai/dsh-host-authentication-token',
++  '@deepseek-ai/dsh-llm',
 +  '@deepseek-ai/dsh-office-kit',
 +  '@deepseek-ai/dsh-permission-presets',
 +  '@deepseek-ai/dsh-plugin-manager',
@@ -401,6 +412,7 @@ index 0000000000..4e5674e165
 +  '@deepseek-ai/dsh-sandbox-local',
 +  '@deepseek-ai/dsh-sandbox-windows-acl',
 +  '@deepseek-ai/dsh-session-persistence-jsonl',
++  '@deepseek-ai/dsh-session-query-sqlite',
 +  '@deepseek-ai/dsh-system-prompt',
 +  '@deepseek-ai/dsh-terminal',
 +  '@deepseek-ai/dsh-tool-bash-persistent',
@@ -1524,7 +1536,7 @@ index d19ea79921..b98fa24db6 100644
      HWND image = CreateWindowW(L"STATIC", L"", style | SS_ICON, 0,0,0,0, window,
          reinterpret_cast<HMENU>(restart_banner::iconId), instance, nullptr);
 diff --git a/apps/desktop/package.json b/apps/desktop/package.json
-index 4bf445a9bf..cb770e326e 100644
+index 0af3bef0df..d6fd3d55ed 100644
 --- a/apps/desktop/package.json
 +++ b/apps/desktop/package.json
 @@ -83,7 +83,7 @@
@@ -8613,7 +8625,7 @@ index 12b25bb017..438faff22b 100644
      "build": "pnpm build:ts",
      "build:ts": "tsc-compat -b",
 diff --git a/package.json b/package.json
-index cad7cd5ba2..7b1cb28ab7 100644
+index b84d713376..d740bd691a 100644
 --- a/package.json
 +++ b/package.json
 @@ -4,7 +4,7 @@
@@ -8676,7 +8688,7 @@ index 76a27248fb..4649fc272f 100644
  监听器签名不在此处重写。名单内每条事件的 Cordis `Events` 声明都住在其 owner 包 client-safe 的 `./types` 导出，本包两个 face 都把那些声明纳入编译面。Host face 还会把每个条目断言给 `TypertForwardableEventEntry`：`emit` 条目必须是已声明的单向事件，`waterfall` 条目则必须是已声明的 agent-scoped waterfall，且其最后一个参数是返回相同结果类型的 `next()` 回调。
  
 diff --git a/packages/api/remotes/package.json b/packages/api/remotes/package.json
-index 72f16e5511..badbbec854 100644
+index 515c857bbc..40286772d3 100644
 --- a/packages/api/remotes/package.json
 +++ b/packages/api/remotes/package.json
 @@ -107,6 +107,7 @@
@@ -8766,6 +8778,32 @@ index 46ad4a0f24..21af9da9a1 100644
      }
    ]
  }
+diff --git a/packages/api/settings-controller/src/models.ts b/packages/api/settings-controller/src/models.ts
+index 137ccb93b9..182549c8a8 100644
+--- a/packages/api/settings-controller/src/models.ts
++++ b/packages/api/settings-controller/src/models.ts
+@@ -48,7 +48,7 @@ async function buildModelCatalog(ctx: Context): Promise<ModelCatalog> {
+       }))
+       return {
+         kind: 'group' as const,
+-        group: { id: provider.id, name: provider.name, models: entries },
++        group: { id: provider.id, name: provider.name, ...(provider.note === undefined ? {} : { note: provider.note }), models: entries },
+       }
+     } catch (error) {
+       return {
+diff --git a/packages/api/settings-controller/src/types.ts b/packages/api/settings-controller/src/types.ts
+index 08fb953628..706f8606f5 100644
+--- a/packages/api/settings-controller/src/types.ts
++++ b/packages/api/settings-controller/src/types.ts
+@@ -66,6 +66,8 @@ export interface ModelCatalogModel {
+ export interface ModelProviderGroup {
+   readonly id: string
+   readonly name: string
++  /** Adapter-authored lines and optional link a selector shows under the provider name. */
++  readonly note?: { readonly lines: readonly string[]; readonly link?: { readonly label: string; readonly url: string } }
+   readonly models: readonly ModelCatalogModel[]
+ }
+ 
 diff --git a/packages/boot/app-boot/src/profile-context.ts b/packages/boot/app-boot/src/profile-context.ts
 index 32e94426fa..a615dbfa27 100644
 --- a/packages/boot/app-boot/src/profile-context.ts
@@ -9106,10 +9144,10 @@ index e5cfd67c39..9c8efcd44e 100644
  
 diff --git a/packages/boot/plugin-manager/src/tokenworks-guard.ts b/packages/boot/plugin-manager/src/tokenworks-guard.ts
 new file mode 100644
-index 0000000000..403174b386
+index 0000000000..ac17b28117
 --- /dev/null
 +++ b/packages/boot/plugin-manager/src/tokenworks-guard.ts
-@@ -0,0 +1,157 @@
+@@ -0,0 +1,164 @@
 +/**
 + * TokenWorks: installation checks for user plugins in the school edition.
 + *
@@ -9144,6 +9182,7 @@ index 0000000000..403174b386
 + */
 +export const PATCHED_OFFICIAL_PACKAGES: ReadonlyArray<readonly [source: string, name: string]> = [
 +  ['packages/api/remotes', '@deepseek-ai/dsh-api-remotes'],
++  ['packages/api/settings-controller', '@deepseek-ai/dsh-api-settings-controller'],
 +  ['packages/boot/app-boot', '@deepseek-ai/dsh-app-boot'],
 +  ['packages/boot/plugin-manager', '@deepseek-ai/dsh-plugin-manager'],
 +  ['packages/bundle/web-app', '@deepseek-ai/dsh-web-app'],
@@ -9151,6 +9190,7 @@ index 0000000000..403174b386
 +  ['packages/client/ui-agent-preset', '@deepseek-ai/dsh-client-ui-agent-preset'],
 +  ['packages/client/ui-conversation', '@deepseek-ai/dsh-client-ui-conversation'],
 +  ['packages/client/ui-entry-customization', '@deepseek-ai/dsh-client-ui-entry-customization'],
++  ['packages/client/ui-model-selection', '@deepseek-ai/dsh-client-ui-model-selection'],
 +  ['packages/client/ui-permission-presets', '@deepseek-ai/dsh-client-ui-permission-presets'],
 +  ['packages/client/ui-plugin-manager', '@deepseek-ai/dsh-client-ui-plugin-manager'],
 +  ['packages/client/ui-primitives', '@deepseek-ai/dsh-client-ui-primitives'],
@@ -9164,19 +9204,24 @@ index 0000000000..403174b386
 +  ['packages/core/agent-loop', '@deepseek-ai/dsh-agent-loop'],
 +  ['packages/core/system-prompt', '@deepseek-ai/dsh-system-prompt'],
 +  ['packages/document/office-kit', '@deepseek-ai/dsh-office-kit'],
++  ['packages/experimental/client-ui-connectors', '@deepseek-ai/dsh-client-ui-connectors'],
++  ['packages/experimental/session-search', '@deepseek-ai/dsh-experimental-session-search'],
 +  ['packages/extensions/cordis-host-runner', '@deepseek-ai/dsh-cordis-host-runner'],
 +  ['packages/host/authentication-token', '@deepseek-ai/dsh-host-authentication-token'],
 +  ['packages/interaction/permission-presets', '@deepseek-ai/dsh-permission-presets'],
++  ['packages/llm/llm', '@deepseek-ai/dsh-llm'],
 +  ['packages/preset/agent-preset-registry', '@deepseek-ai/dsh-agent-preset-registry'],
 +  ['packages/sandbox/sandbox', '@deepseek-ai/dsh-sandbox'],
 +  ['packages/sandbox/sandbox-local', '@deepseek-ai/dsh-sandbox-local'],
 +  ['packages/sandbox/sandbox-windows-acl', '@deepseek-ai/dsh-sandbox-windows-acl'],
++  ['packages/session-query/session-query-sqlite', '@deepseek-ai/dsh-session-query-sqlite'],
 +  ['packages/session/session-persistence-jsonl', '@deepseek-ai/dsh-session-persistence-jsonl'],
 +  ['packages/session/working-directory', '@deepseek-ai/dsh-working-directory'],
 +  ['packages/shell/tool-bash-persistent', '@deepseek-ai/dsh-tool-bash-persistent'],
 +  ['packages/shell/tool-pwsh-persistent', '@deepseek-ai/dsh-tool-pwsh-persistent'],
 +  ['packages/terminal/terminal', '@deepseek-ai/dsh-terminal'],
 +  ['packages/todo/tool-todo', '@deepseek-ai/dsh-tool-todo'],
++  ['packages/util/official-bundles', '@deepseek-ai/dsh-official-bundles'],
 +  ['packages/workspace/workspace', '@deepseek-ai/dsh-workspace'],
 +  ['patches/@deepseek-ai__libreoffice-kit@0.2.5.patch', '@deepseek-ai/libreoffice-kit'],
 +  ['vendor/cordis', '@deepseek-ai/cordis'],
@@ -10166,10 +10211,18 @@ index b5213b130c..13c16a7f06 100644
    view({ rows: [{ id: 'standard', isDefault: true }] })
    expect(screen.getByRole('heading', { name: en.builtInGroup })).toBeTruthy()
 diff --git a/packages/client/ui-conversation/src/client/apply.ts b/packages/client/ui-conversation/src/client/apply.ts
-index fb8b1a587b..44cfb544b1 100644
+index fb8b1a587b..43a865c538 100644
 --- a/packages/client/ui-conversation/src/client/apply.ts
 +++ b/packages/client/ui-conversation/src/client/apply.ts
-@@ -301,6 +301,12 @@ export function apply(ctx: Context, config: SyncedConfig<ConversationConfig>): v
+@@ -113,6 +113,7 @@ function hostPathBridge(): HostPathBridge | undefined {
+ }
+ 
+ interface WorkspaceNavigation {
++  dismissUngroupedBlank(sessionId: SessionId): void
+   openSession(sessionId: SessionId): void
+   openWorkspace(
+     workspaceId: Parameters<ConversationShellInjected['openWorkspace']>[0],
+@@ -301,6 +302,12 @@ export function apply(ctx: Context, config: SyncedConfig<ConversationConfig>): v
  
    const inputHub = new InputHub(ctx, t)
    const composerBlocks = new ComposerBlockRegistry()
@@ -10182,7 +10235,7 @@ index fb8b1a587b..44cfb544b1 100644
  
    ctx.inject(['commandUi'], (scope) => {
      const commands = scope.get('commandUi') as FileCommandRegistry
-@@ -367,32 +373,9 @@ export function apply(ctx: Context, config: SyncedConfig<ConversationConfig>): v
+@@ -367,32 +374,9 @@ export function apply(ctx: Context, config: SyncedConfig<ConversationConfig>): v
        hooks: {
          composerBlock: sessionId === undefined ? ABSENT_BLOCK : composerBlocks.storeFor(sessionId),
        },
@@ -10218,6 +10271,14 @@ index fb8b1a587b..44cfb544b1 100644
      }),
    }, ConversationContent)
  
+@@ -507,6 +491,7 @@ export function apply(ctx: Context, config: SyncedConfig<ConversationConfig>): v
+       return {
+         registerFileIntake: fileIntake,
+         keyboard: shell,
++        dismissUngroupedBlank: () => workspaceNavigation.dismissUngroupedBlank(sessionId),
+         addFiles: (files, directories = new Set()) => {
+           if (sessions.binding(sessionId) === undefined) return t('file.sessionUnavailable')
+           const { phase } = shell.snapshot
 diff --git a/packages/client/ui-conversation/src/client/contract/input.ts b/packages/client/ui-conversation/src/client/contract/input.ts
 index 302ba2192a..12a2761a6b 100644
 --- a/packages/client/ui-conversation/src/client/contract/input.ts
@@ -10239,6 +10300,19 @@ index 302ba2192a..12a2761a6b 100644
  }
  
  /** Initial text for a target Session; attachments remain under their existing owner. */
+diff --git a/packages/client/ui-conversation/src/client/contract/slots.ts b/packages/client/ui-conversation/src/client/contract/slots.ts
+index ea9c71386e..21e168632f 100644
+--- a/packages/client/ui-conversation/src/client/contract/slots.ts
++++ b/packages/client/ui-conversation/src/client/contract/slots.ts
+@@ -624,6 +624,8 @@ export type ComposerFileIntake = (target: ComposerFileIntakeTarget) => () => voi
+ 
+ /** Package-private operations injected into the resident composer bar. */
+ export interface ComposerBarInjected {
++  /** Deselect this ungrouped blank once the confirmed discard has cleared the draft. */
++  dismissUngroupedBlank?: () => void
+   /** Document paste routing across mounted composers. */
+   registerFileIntake: ComposerFileIntake
+   keyboard: ComposerKeyboard | undefined
 diff --git a/packages/client/ui-conversation/src/client/input/hub.ts b/packages/client/ui-conversation/src/client/input/hub.ts
 index 397a90b7a4..c1df87c080 100644
 --- a/packages/client/ui-conversation/src/client/input/hub.ts
@@ -10356,10 +10430,20 @@ index 397a90b7a4..c1df87c080 100644
    }
  
 diff --git a/packages/client/ui-conversation/src/client/locales.ts b/packages/client/ui-conversation/src/client/locales.ts
-index 7781523d7c..8b77a54198 100644
+index 7781523d7c..807645affb 100644
 --- a/packages/client/ui-conversation/src/client/locales.ts
 +++ b/packages/client/ui-conversation/src/client/locales.ts
-@@ -77,7 +77,8 @@ export const zh = {
+@@ -22,6 +22,9 @@ export const zh = {
+   'placeholder.unavailable': '会话不可用',
+   'placeholder.hero': '描述你想要构建的内容, / 调用指令, @ 文件或对话',
+   'placeholder.workspace': '选择一个工作区开始',
++  'draft.ungrouped': '此草稿没有工作区。可复制到新会话继续编辑。',
++  'draft.discard': '丢弃草稿',
++  'draft.confirmDiscard': '确定删除这条草稿及其附件？此操作无法撤销。',
+   'placeholder.steerQueue': 'Cmd/Ctrl+Enter 插话发送全部排队消息',
+   'input.commands': '添加文件或调用指令',
+   'input.file': '文件',
+@@ -77,7 +80,8 @@ export const zh = {
    'settings.enter.description': '智能体运行时 Enter 键和发送按钮的行为；Cmd/Ctrl+Enter 使用另一行为',
    'settings.enter.queue': '排队发送',
    'settings.enter.steer': '插话发送',
@@ -10369,6 +10453,206 @@ index 7781523d7c..8b77a54198 100644
    'hero.preview': '预览版',
    'hero.chooseWorkspace': '选择工作区',
    'header.more': '更多操作',
+@@ -447,6 +451,9 @@ export const en = {
+   'placeholder.unavailable': 'Session unavailable',
+   'placeholder.hero': 'Describe what you want to build, / commands, @ files or sessions',
+   'placeholder.workspace': 'Choose a workspace to start',
++  'draft.ungrouped': 'This draft has no workspace. Copy it into a new session to continue editing.',
++  'draft.discard': 'Discard draft',
++  'draft.confirmDiscard': 'Delete this draft and its attachments? This cannot be undone.',
+   'placeholder.steerQueue': 'Cmd/Ctrl+Enter steers all queued messages',
+   'input.commands': 'Add files or run commands',
+   'input.file': 'File',
+@@ -871,6 +878,9 @@ export const ja = {
+   'placeholder.unavailable': 'セッションを利用できません',
+   'placeholder.hero': '作りたいものを説明してください。/ コマンド、@ ファイルやセッション',
+   'placeholder.workspace': '開始するワークスペースを選択',
++  'draft.ungrouped': 'ワークスペースがありません。新しいセッションにコピーして編集を続けられます。',
++  'draft.discard': '下書きを破棄',
++  'draft.confirmDiscard': '下書きと添付ファイルを削除しますか？元に戻せません。',
+   'placeholder.steerQueue': 'Cmd/Ctrl+Enterでキュー内のすべてのメッセージを実行中の指示に追加',
+   'input.commands': 'ファイルを追加またはコマンドを実行',
+   'input.file': 'ファイル',
+@@ -1293,6 +1303,9 @@ export const es = {
+   'placeholder.unavailable': 'Sesión no disponible',
+   'placeholder.hero': 'Describe lo que quieres construir, / comandos, @ archivos o sesiones',
+   'placeholder.workspace': 'Elija un espacio de trabajo para comenzar',
++  'draft.ungrouped': 'Este borrador no tiene espacio de trabajo. Cópialo en una sesión nueva para seguir editándolo.',
++  'draft.discard': 'Descartar borrador',
++  'draft.confirmDiscard': '¿Eliminar el borrador y sus adjuntos? No se puede deshacer.',
+   'placeholder.steerQueue': 'Cmd/Ctrl+Enter dirige todos los mensajes en cola',
+   'input.commands': 'Agregar archivos o ejecutar comandos',
+   'input.file': 'Archivo',
+@@ -1717,6 +1730,9 @@ export const fr = {
+   'placeholder.unavailable': 'Séance indisponible',
+   'placeholder.hero': 'Décrivez ce que vous souhaitez construire, / commandes, @ fichiers ou sessions',
+   'placeholder.workspace': 'Choisissez un espace de travail pour commencer',
++  'draft.ungrouped': 'Ce brouillon n’a pas d’espace de travail. Copiez-le dans une nouvelle session pour le modifier.',
++  'draft.discard': 'Supprimer le brouillon',
++  'draft.confirmDiscard': 'Supprimer ce brouillon et ses pièces jointes ? Cette action est irréversible.',
+   'placeholder.steerQueue': "Cmd/Ctrl+Entrée dirige tous les messages en file d'attente",
+   'input.commands': 'Ajouter des fichiers ou exécuter des commandes',
+   'input.file': 'Fichier',
+@@ -2141,6 +2157,9 @@ export const de = {
+   'placeholder.unavailable': 'Sitzung nicht verfügbar',
+   'placeholder.hero': 'Beschreiben Sie, was Sie erstellen möchten: /-Befehle, @-Dateien oder Sitzungen',
+   'placeholder.workspace': 'Wählen Sie einen Arbeitsbereich zum Starten aus',
++  'draft.ungrouped': 'Dieser Entwurf hat keinen Arbeitsbereich. Zum Bearbeiten in eine neue Sitzung kopieren.',
++  'draft.discard': 'Entwurf verwerfen',
++  'draft.confirmDiscard': 'Entwurf und Anhänge unwiderruflich löschen?',
+   'placeholder.steerQueue': 'Cmd/Strg+Enter steuert alle Nachrichten in der Warteschlange',
+   'input.commands': 'Fügen Sie Dateien hinzu oder führen Sie Befehle aus',
+   'input.file': 'Datei',
+@@ -2565,6 +2584,9 @@ export const ru = {
+   'placeholder.unavailable': 'Сеанс недоступен',
+   'placeholder.hero': 'Опишите, что вы хотите построить: /команды, @файлы или сеансы.',
+   'placeholder.workspace': 'Выберите рабочее пространство для начала',
++  'draft.ungrouped': 'У черновика нет рабочей области. Для редактирования скопируйте его в новый сеанс.',
++  'draft.discard': 'Удалить черновик',
++  'draft.confirmDiscard': 'Удалить черновик и вложения? Отменить это действие нельзя.',
+   'placeholder.steerQueue': 'Cmd/Ctrl+Enter управляет всеми сообщениями в очереди.',
+   'input.commands': 'Добавляйте файлы или запускайте команды',
+   'input.file': 'Файл',
+@@ -2989,6 +3011,9 @@ export const pt = {
+   'placeholder.unavailable': 'Sessão indisponível',
+   'placeholder.hero': 'Descreva o que você deseja construir, / comandos, @ arquivos ou sessões',
+   'placeholder.workspace': 'Escolha um espaço de trabalho para começar',
++  'draft.ungrouped': 'Este rascunho não tem espaço de trabalho. Copie-o para uma nova sessão para continuar a editar.',
++  'draft.discard': 'Descartar rascunho',
++  'draft.confirmDiscard': 'Eliminar este rascunho e os anexos? Esta ação é irreversível.',
+   'placeholder.steerQueue': 'Cmd/Ctrl+Enter direciona todas as mensagens na fila',
+   'input.commands': 'Adicione arquivos ou execute comandos',
+   'input.file': 'Arquivo',
+diff --git a/packages/client/ui-conversation/src/client/skeleton/ConversationContent.tsx b/packages/client/ui-conversation/src/client/skeleton/ConversationContent.tsx
+index 9ba7c151c0..ed66b5e81a 100644
+--- a/packages/client/ui-conversation/src/client/skeleton/ConversationContent.tsx
++++ b/packages/client/ui-conversation/src/client/skeleton/ConversationContent.tsx
+@@ -164,7 +164,9 @@ export function ConversationContent(props: ConversationContentProps) {
+   // blank session whose workspace vanished (deleted from the sidebar). The
+   // bar is ONE session-maybe slot rendered unconditionally — inert is a prop,
+   // not a different tree, so the textarea DOM survives the transition.
+-  const inert = sessionId === undefined || (hero && chipTitle === undefined)
++  // A pending pick changes the label before navigation. It cannot authorize the old Session.
++  const inert = sessionId === undefined || (hero && (chipTitle === undefined
++    || (workspaces.phase === 'ready' && sessionWorkspace === undefined)))
+   // A raised block is the same inert posture with the blocker's own reason:
+   // one disabled textarea, never a second tree. The no-workspace state wins
+   // when both hold — picking a workspace is the earlier prerequisite.
+diff --git a/packages/client/ui-conversation/src/client/skeleton/InputBar.module.css b/packages/client/ui-conversation/src/client/skeleton/InputBar.module.css
+index fc64245a0a..84c242a025 100644
+--- a/packages/client/ui-conversation/src/client/skeleton/InputBar.module.css
++++ b/packages/client/ui-conversation/src/client/skeleton/InputBar.module.css
+@@ -51,6 +51,18 @@
+   line-height: 18px;
+ }
+ 
++.draftActions {
++  box-sizing: border-box;
++  display: flex;
++  align-items: center;
++  flex-wrap: wrap;
++  gap: 4px;
++}
++
++.draftActions > span {
++  flex: 1 1 180px;
++}
++
+ .card {
+   box-sizing: border-box;
+   position: relative; /* overlay anchor positioning context */
+diff --git a/packages/client/ui-conversation/src/client/skeleton/InputBar.tsx b/packages/client/ui-conversation/src/client/skeleton/InputBar.tsx
+index 9ccf870eed..c79024e160 100644
+--- a/packages/client/ui-conversation/src/client/skeleton/InputBar.tsx
++++ b/packages/client/ui-conversation/src/client/skeleton/InputBar.tsx
+@@ -17,7 +17,7 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
+ import type { ChangeEvent, KeyboardEvent, MouseEvent } from 'react'
+ import clsx from 'clsx'
+ import {
+-  focusWithoutRing, IconPlusOutlineMedium, IconTriangleRightFillRegular, IconWarningOutlineRegular, Toast, Tooltip,
++  Button, useClipboardCopy, focusWithoutRing, IconPlusOutlineMedium, IconTriangleRightFillRegular, IconWarningOutlineRegular, Toast, Tooltip,
+ } from '@deepseek-ai/dsh-client-ui-primitives/client'
+ // Type-only: the `useMobile` standard prop merge.
+ import type {} from '@deepseek-ai/dsh-client-ui-responsive/client'
+@@ -45,9 +45,35 @@ import css from './InputBar.module.css'
+ 
+ export type InputBarProps = ComposerBarProps<keyof typeof inputBarChildren>
+ 
++// The Session still owns the draft even when its Workspace registration is gone.
++function UngroupedDraftActions({ text, t, discard }: {
++  text: string
++  t: InputBarProps['t']
++  discard: () => void
++}) {
++  const [confirming, setConfirming] = useState(false)
++  const { copied, onCopy } = useClipboardCopy(text)
++  return (
++    <div className={clsx(css.notice, css.draftActions)}>
++      <span role="status">{confirming ? t('draft.confirmDiscard') : t('draft.ungrouped')}</span>
++      {confirming ? (
++        <>
++          <Button size="sm" variant="outline" onClick={discard}>{t('delete')}</Button>
++          <Button size="sm" onClick={() => setConfirming(false)}>{t('cancel')}</Button>
++        </>
++      ) : (
++        <>
++          {text !== '' && <Button size="sm" onClick={onCopy}>{copied ? t('copied') : t('copy')}</Button>}
++          <Button size="sm" variant="outline" onClick={() => setConfirming(true)}>{t('draft.discard')}</Button>
++        </>
++      )}
++    </div>
++  )
++}
++
+ export const InputBar = memo(function InputBar({
+   useSession, useInput, inputActions, keyboard, addFiles, removeAttachment, resolveDraftAttachments,
+-  retryFileUpload, registerFileIntake,
++  retryFileUpload, registerFileIntake, dismissUngroupedBlank,
+   toggleCommandMenu, stop, retry, t,
+   renderSlot, renderSlotChain, useBusyEnter, useFileUploads, useNotices, useLexicon, useMenuLauncher, useStopShortcut,
+   useAccess, useMobile, useDocumentPortal,
+@@ -170,8 +196,11 @@ export const InputBar = memo(function InputBar({
+   // existing picker trigger. Message controls stay locked until a Session
+   // exists; the trigger itself is read-only rather than disabled so pointer
+   // and keyboard users can reach the recovery action.
+-  const workspaceTrigger = inert && !removed && onRequestWorkspace !== undefined
+-  const editorDisabled = removed || (locked && !workspaceTrigger)
++  const needsWorkspace = inert && !removed && onRequestWorkspace !== undefined
++  // The picker trigger detaches Lexical. Keep a populated editor bound, but read-only.
++  const ungroupedDraft = needsWorkspace && sessionId !== undefined && live && !empty
++  const workspaceTrigger = needsWorkspace && !ungroupedDraft
++  const editorDisabled = removed || (locked && !needsWorkspace)
+   const editable = live && !locked && !machineBusy
+   const steeringAvailable = subagent === null || subagent.address.mode === 'continuable'
+   const canSteerQueue = !locked && !machineBusy && !commandMenuOpen && empty && running && steeringAvailable
+@@ -453,6 +482,18 @@ export const InputBar = memo(function InputBar({
+           {notice.text}
+         </div>
+       )}
++      {ungroupedDraft && !machineBusy && (
++        <UngroupedDraftActions
++          key={JSON.stringify([sessionId, input.draftRev, input.attachmentIds])}
++          text={draft}
++          t={t}
++          discard={() => {
++            for (const id of input.attachmentIds) removeAttachment?.(id)
++            inputActions.setDraft('')
++            dismissUngroupedBlank?.()
++          }}
++        />
++      )}
+       {/* Trigger clicks land on the card, not the editor: the toolbar row's
+           disabled controls swallow clicks otherwise (the CSS state disarms
+           their pointer events), so the WHOLE capsule is the pick target.
+@@ -499,7 +540,7 @@ export const InputBar = memo(function InputBar({
+           placeholderText={placeholderText}
+           placeholderSessionId={editable && !canSteerQueue ? sessionId : undefined}
+           renderSlotChain={renderSlotChain}
+-          ariaLabel={workspaceTrigger ? t('hero.chooseWorkspace') : placeholderText}
++          ariaLabel={ungroupedDraft ? t('draft.ungrouped') : workspaceTrigger ? t('hero.chooseWorkspace') : placeholderText}
+           workspaceTrigger={workspaceTrigger}
+           workspacePickerOpen={workspacePickerOpen}
+           onWorkspaceKeyDown={onWorkspaceKeyDown}
 diff --git a/packages/client/ui-conversation/src/client/stores.ts b/packages/client/ui-conversation/src/client/stores.ts
 index a6c354dcf4..8594aed898 100644
 --- a/packages/client/ui-conversation/src/client/stores.ts
@@ -10548,11 +10832,101 @@ index e1c1b5e3fe..020c3104c5 100644
 +  const b = await storedSession(`  \n  ${longLine}\nsecond line`)
 +  expect(b.hub.draftPreviews.getSnapshot().get(b.id)).toBe('a'.repeat(200))
 +})
+diff --git a/packages/client/ui-conversation/tests/input-bar.client.spec.tsx b/packages/client/ui-conversation/tests/input-bar.client.spec.tsx
+index e21852bf6e..97cb06e1fd 100644
+--- a/packages/client/ui-conversation/tests/input-bar.client.spec.tsx
++++ b/packages/client/ui-conversation/tests/input-bar.client.spec.tsx
+@@ -1829,6 +1829,21 @@ describe('running and lock semantics', () => {
+     expect(custom.placeholder).toBe('Custom placeholder')
+   })
+ 
++  it('only releases ungrouped draft attachments after confirmation', () => {
++    const id = 'orphan' as DraftAttachmentId
++    const b = bench({
++      inert: true, onRequestWorkspace: vi.fn(), draft: 'unsent',
++      attachments: [{ kind: 'image', id, file: new File([], 'x.png'), previewUrl: 'blob:test' }],
++    })
++    fireEvent.click(b.view.getByText('丢弃草稿'))
++    expect(b.removeAttachment).not.toHaveBeenCalled()
++    fireEvent.click(b.view.getByText('删除'))
++    expect(b.removeAttachment).toHaveBeenCalledWith(id)
++    expect(b.shell.snapshot.attachmentIds).toHaveLength(0)
++    expect(b.shell.snapshot.draft).toBe('')
++    expect(b.sink).not.toHaveBeenCalled()
++  })
++
+   it('the inert textarea opens the Workspace picker by pointer or keyboard', () => {
+     const onRequestWorkspace = vi.fn()
+     const { view, textarea } = bench({
 diff --git a/packages/client/ui-conversation/tests/skeleton.client.spec.tsx b/packages/client/ui-conversation/tests/skeleton.client.spec.tsx
-index 61660ba22e..7990999ef1 100644
+index 61660ba22e..1e84e95df9 100644
 --- a/packages/client/ui-conversation/tests/skeleton.client.spec.tsx
 +++ b/packages/client/ui-conversation/tests/skeleton.client.spec.tsx
-@@ -619,7 +619,7 @@ describe('ConversationRoot resident composer', () => {
+@@ -504,6 +504,54 @@ describe('ConversationRoot resident composer', () => {
+     expect(seat('conversation.input.plan')).toEqual({ locked: true })
+   })
+ 
++  it('shows the whole ungrouped draft read-only, confirms discard and persists the empty draft', async () => {
++    const b = mount(sessionSnapshotOf({ blank: true }), [], undefined, { summaryBlank: true })
++    const draft = 'first line\n' + 'x'.repeat(220) + ' last line'
++    act(() => { b.wiring.setDraft(draft) })
++    const box = b.view.getByRole('textbox')
++    expect(box.textContent).toContain('last line')
++    expect(box.getAttribute('contenteditable')).toBe('false')
++    fireEvent.click(box)
++    fireEvent.keyDown(box, { key: 'Enter' })
++    expect(b.sink).not.toHaveBeenCalled()
++    expect((b.pickerOwner() as { open: boolean }).open).toBe(false)
++    const writeText = vi.fn(async (_text: string) => {})
++    const original = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
++    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })
++    try {
++      await act(async () => { fireEvent.click(b.view.getByText('复制')) })
++      expect(writeText).toHaveBeenCalledWith(draft)
++    } finally {
++      if (original) Object.defineProperty(navigator, 'clipboard', original)
++      else Reflect.deleteProperty(navigator, 'clipboard')
++    }
++    fireEvent.click(b.view.getByText('丢弃草稿'))
++    fireEvent.click(b.view.getByText('取消'))
++    expect(b.wiring.snapshot.draft).toBe(draft)
++    fireEvent.click(b.view.getByText('丢弃草稿'))
++    act(() => { b.wiring.setDraft('newer') })
++    expect(b.view.queryByText('删除')).toBeNull()
++    fireEvent.click(b.view.getByText('丢弃草稿'))
++    fireEvent.click(b.view.getByText('删除'))
++    expect(b.store.store.getSnapshot().draft).toEqual({ text: '', references: [] })
++    expect(box.getAttribute('aria-haspopup')).toBe('menu')
++    expect(box.textContent).toBe('')
++    expect(b.view.queryByText('丢弃草稿')).toBeNull()
++  })
++
++  it('keeps an ungrouped draft locked while the picked workspace is pending', () => {
++    const b = mount(sessionSnapshotOf({ blank: true }), [workspace('second')], undefined, { summaryBlank: true })
++    act(() => { b.wiring.setDraft('keep me') })
++    fireEvent.click(b.view.getByRole('button', { name: '选择工作区' }))
++    const owner = b.pickerOwner() as { onPick(id: WorkspaceId): void }
++    act(() => { owner.onPick(wid('second')) })
++    const box = b.view.getByRole('textbox')
++    expect(box.getAttribute('contenteditable')).toBe('false')
++    fireEvent.keyDown(box, { key: 'Enter' })
++    expect(b.sink).not.toHaveBeenCalled()
++    expect(b.wiring.snapshot.draft).toBe('keep me')
++  })
++
+   it('lets the no-workspace posture win over a block', () => {
+     // Picking a workspace is the earlier prerequisite; naming a model first
+     // would send the user somewhere they cannot act yet.
+@@ -511,6 +559,8 @@ describe('ConversationRoot resident composer', () => {
+       summaryBlank: true,
+       composerBlock: { reason: 'select a model first' },
+     })
++    expect(b.view.getByText('丢弃草稿')).toBeTruthy()
++    act(() => { b.wiring.setDraft('') })
+     const box = b.view.getByRole('textbox')
+     expect(box.getAttribute('aria-disabled')).not.toBe('true')
+     expect(box.getAttribute('contenteditable')).not.toBe('true')
+@@ -619,7 +669,7 @@ describe('ConversationRoot resident composer', () => {
      expect(b.slotCalls).not.toContain('conversation.session.header.utilities')
      expect(b.headerFactory).not.toHaveBeenCalled()
      expect(b.slotCalls).not.toContain('conversation.session.header.actions')
@@ -10561,7 +10935,7 @@ index 61660ba22e..7990999ef1 100644
      expect(b.view.getByText('预览版')).toBeTruthy()
      expect(b.view.queryByTestId('view-chat')).toBeNull()
      // The same machine-backed textarea is live in the hero, and the
-@@ -653,7 +653,7 @@ describe('ConversationRoot resident composer', () => {
+@@ -653,7 +703,7 @@ describe('ConversationRoot resident composer', () => {
      expect(conversationPhase(failed, EMPTY_CONVERSATION_SNAPSHOT)).toBe('engaging')
      const b = mount(failed, undefined, undefined, { summaryBlank: true })
      expect(b.view.container.querySelector('[data-phase]')?.getAttribute('data-phase')).toBe('active')
@@ -10570,7 +10944,7 @@ index 61660ba22e..7990999ef1 100644
    })
  
    it('settling phase: a summary that does not prove the session blank hides the composer while it opens', () => {
-@@ -685,7 +685,7 @@ describe('ConversationRoot resident composer', () => {
+@@ -685,7 +735,7 @@ describe('ConversationRoot resident composer', () => {
      // blank the column for the history round-trip.
      const root = b.view.container.querySelector('[data-phase]')
      expect(root?.getAttribute('data-phase')).toBe('hero')
@@ -10665,6 +11039,86 @@ index 8a4c18a70b..b567f71935 100644
    it.each(['sidebar', 'rightbar'] as const)('keeps only creation in %s without plugin navigation', (region) => {
      const b = content({ region, entries: [], usePluginNavigation: select => select(false) })
      expect(b.view.getAllByRole('menuitem').map(row => row.textContent)).toEqual(['Create your plugin'])
+diff --git a/packages/client/ui-model-selection/src/client/ModelSelect.module.css b/packages/client/ui-model-selection/src/client/ModelSelect.module.css
+index 5f31baa6bb..036cdd612e 100644
+--- a/packages/client/ui-model-selection/src/client/ModelSelect.module.css
++++ b/packages/client/ui-model-selection/src/client/ModelSelect.module.css
+@@ -392,3 +392,24 @@
+   height: 12px;
+   color: var(--dsw-alias-label-tertiary);
+ }
++
++.providerNote {
++  display: flex;
++  flex-direction: column;
++  gap: 2px;
++  margin-top: 2px;
++  font-weight: 400;
++}
++
++.providerNoteLine {
++  color: var(--dsw-alias-label-tertiary);
++  font-size: 11px;
++  line-height: 16px;
++}
++
++.providerNoteLink {
++  align-self: flex-start;
++  color: var(--dsw-alias-link);
++  font-size: 11px;
++  line-height: 16px;
++}
+diff --git a/packages/client/ui-model-selection/src/client/ModelSelect.tsx b/packages/client/ui-model-selection/src/client/ModelSelect.tsx
+index 3cb84c2e13..ff9f1da476 100644
+--- a/packages/client/ui-model-selection/src/client/ModelSelect.tsx
++++ b/packages/client/ui-model-selection/src/client/ModelSelect.tsx
+@@ -30,11 +30,11 @@
+ import { MenuGroup, MenuSurface, observeStickyMenuGroups } from '@deepseek-ai/dsh-client-ui-primitives/client'
+ import {
+   useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore,
+-  type ChangeEvent, type CSSProperties, type KeyboardEvent, type FocusEvent,
++  type ChangeEvent, type CSSProperties, type KeyboardEvent, type FocusEvent, type ReactNode,
+ } from 'react'
+ import clsx from 'clsx'
+ import type { ModelSelection } from '@deepseek-ai/dsh-api-remotes/client'
+-import type { ModelReasoningEffort } from '@deepseek-ai/dsh-api-settings-controller/types'
++import type { ModelProviderGroup, ModelReasoningEffort } from '@deepseek-ai/dsh-api-settings-controller/types'
+ import {
+   IconCheckOutlineRegular, IconChevronDownOutlineRegular, IconChevronRightOutlineRegular, IconCloseFillRegular,
+   IconDataOutlineRegular, IconWarningOutlineRegular, Input, StateDot, Tag, Toast,
+@@ -72,6 +72,23 @@ interface EffortChoice {
+   label: string
+ }
+ 
++/**
++ * Render an adapter's secondary lines and optional link under a provider name.
++ * @param props - the provider group's note, when it has one.
++ * @returns the lines and link, or nothing when the group carries no note.
++ */
++function ProviderNote({ note }: { note: ModelProviderGroup['note'] }): ReactNode {
++  if (note === undefined) return null
++  return (
++    <span className={css.providerNote}>
++      {note.lines.map((line, index) => <span key={index} className={css.providerNoteLine}>{line}</span>)}
++      {note.link === undefined ? null : (
++        <a className={css.providerNoteLink} href={note.link.url} target="_blank" rel="noopener noreferrer">{note.link.label}</a>
++      )}
++    </span>
++  )
++}
++
+ /**
+  * Render the composer model seat.
+  * @param props - owner share (locked) + injected face (shared directory
+@@ -637,7 +654,7 @@ export function ModelSelect(
+               >
+                 {filteredGroups.map((group) => {
+                   return (
+-                    <MenuGroup key={group.id} label={group.provider.name}>
++                    <MenuGroup key={group.id} label={group.provider.name} note={<ProviderNote note={group.note} />}>
+                       {group.models.map((model) => {
+                         const index = modelIndex++
+                         const selected = state.current?.provider === group.id && state.current.model === model.id
 diff --git a/packages/client/ui-permission-presets/src/client/PermissionSelect.tsx b/packages/client/ui-permission-presets/src/client/PermissionSelect.tsx
 index af232b11fb..068b986b70 100644
 --- a/packages/client/ui-permission-presets/src/client/PermissionSelect.tsx
@@ -11410,6 +11864,33 @@ index d87d8c6a71..8a3a0cfaae 100644
  复选框保留原生输入语义，使用统一圆角，勾选图形定位于输入包装框；强制颜色模式使用原生控件。空输入框的图标与占位文字使用相同的辅助颜色。触摸输入条件下，文本输入字号不低于 16px。分段标签沿用统一的键盘焦点描边，并保留选中指示。选中和禁用的标签在悬停时保留状态底色。
  
  `Toast` 在浅色和深色模式下均使用主题的系统提示背景与文字颜色。`Menu` 数据条目与 `MenuItemButton` 组件条目接收功能 owner 提供的有效快捷键，并在末端以无背景的浅灰色文字对齐显示，子菜单也采用同一呈现。菜单行的分割线与该行内容区的左右边缘对齐。主指针为粗指针（`pointer: coarse`）且未使用[键盘导航](#input-modality)时，菜单隐藏这些提示。键盘导航会显示提示，直到下一次指针按下；快捷键绑定始终生效。`ShortcutKeys` 默认以无方块的按键文字显示菜单和行内提示。`tooltip` 变体在深色气泡上使用稍浅的键帽，以加号连接的组合则共用一个填充色块。`Tooltip.shortcutKeys` 将键帽与可选的本地化操作文本垂直居中排列，标签为空时只显示按键。可选的 `className` 供调用方设置交互状态样式。`Modal` 使用框架共享的浮层起点，视口边距至少为 24px。其遮罩不绘制 Windows 顶栏区域，覆盖整个视口的模态层仍阻挡背景点击。`Modal` 与设置外壳通过 `useModalLayer` 共用顶层 Esc 和 Tab 处理，关闭时恢复先前焦点。关闭后保留在 DOM 中的弹窗仅恢复仍停留于内部的焦点，不覆盖已经移到其他位置的焦点。`closeTopModal(document)` 请求前台弹窗当前的关闭操作；上层菜单或未注册的对话框会阻止关闭其后方弹窗。组件通过 `isBehindModal` 避免将焦点移到嵌套弹窗后方。菜单先消费自己的 Esc，再由模态层处理关闭。 `observeComposition` 为局部弹层和录键处理提供相同的 composition-end 与旧版 IME 保护；调用方随交互生命周期释放其 document 监听。
+diff --git a/packages/client/ui-primitives/src/client/MenuGroup.tsx b/packages/client/ui-primitives/src/client/MenuGroup.tsx
+index bd26bc0249..db57984b52 100644
+--- a/packages/client/ui-primitives/src/client/MenuGroup.tsx
++++ b/packages/client/ui-primitives/src/client/MenuGroup.tsx
+@@ -4,15 +4,18 @@ import css from './MenuGroup.module.css'
+ 
+ /**
+  * Render a named group with an instance-owned heading id and an inaccessible position sentinel.
+- * @param props - Caller-localized label and optional menu rows.
+- * @returns A section named by its direct heading, followed by the supplied children.
++ * @param props - Caller-localized label, optional secondary content under it, and optional menu rows.
++ * @returns A section named by its label, followed by the supplied children.
+  */
+-export function MenuGroup({ label, children }: { label: string; children?: ReactNode }) {
++export function MenuGroup({ label, note, children }: { label: string; note?: ReactNode; children?: ReactNode }) {
+   const headingId = useId()
+   return (
+     <section role="group" aria-labelledby={headingId} data-menu-group="" className={css.group}>
+       <span aria-hidden="true" data-menu-group-start="" className={css.start} />
+-      <div id={headingId} data-menu-group-heading="" className={css.heading}>{label}</div>
++      <div data-menu-group-heading="" className={css.heading}>
++        <span id={headingId}>{label}</span>
++        {note}
++      </div>
+       {children}
+     </section>
+   )
 diff --git a/packages/client/ui-primitives/src/client/index.ts b/packages/client/ui-primitives/src/client/index.ts
 index 3972af8732..5eb22397e0 100644
 --- a/packages/client/ui-primitives/src/client/index.ts
@@ -11979,7 +12460,7 @@ index f1a6ea5b93..0e589f2db3 100644
  
  <a id="dev-note"></a>
 diff --git a/packages/client/ui-skill/package.json b/packages/client/ui-skill/package.json
-index 150c94eb3b..1c91518e33 100644
+index 90b6892110..9c64aeabeb 100644
 --- a/packages/client/ui-skill/package.json
 +++ b/packages/client/ui-skill/package.json
 @@ -50,27 +50,28 @@
@@ -12362,10 +12843,19 @@ index f47ef9770e..c470c42ea8 100644
    'toast.openForkSource': 'Abrir sessão original',
    'sessions.count.one': '{n} sessão',
 diff --git a/packages/client/ui-workspace/src/client/navigation.ts b/packages/client/ui-workspace/src/client/navigation.ts
-index 4a7051e1ce..44b1c493e2 100644
+index 4a7051e1ce..fc5ade56e3 100644
 --- a/packages/client/ui-workspace/src/client/navigation.ts
 +++ b/packages/client/ui-workspace/src/client/navigation.ts
-@@ -254,7 +254,7 @@ class UiWorkspaceService extends Service implements UiWorkspace {
+@@ -45,6 +45,8 @@ export interface UiWorkspace {
+    * @param target - known Session identity or durable direct-parent subagent address to display.
+    */
+   openSession(target: SessionTarget): void
++  /** Release a discarded blank without selecting or creating another Workspace's Session. */
++  dismissUngroupedBlank(sessionId: SessionId): void
+   /**
+    * Connect a Workspace and open its Session unless a later navigation supersedes it.
+    * @param workspaceId - target Workspace.
+@@ -254,7 +256,7 @@ class UiWorkspaceService extends Service implements UiWorkspace {
      const blank = sessions.ids.find((id) => {
        const summary = sessions.byId[id]
        const listed = summary?.projectionValues?.agentPreset
@@ -12374,7 +12864,7 @@ index 4a7051e1ce..44b1c493e2 100644
          && workspace.sessionIds.includes(id) && !archived.includes(id)
          && (options.agentPreset === undefined || typeof listed !== 'string' || listed === options.agentPreset)
      })
-@@ -330,7 +330,10 @@ class UiWorkspaceService extends Service implements UiWorkspace {
+@@ -330,7 +332,10 @@ class UiWorkspaceService extends Service implements UiWorkspace {
      } catch (error: unknown) {
        // Reported here, not in connectWorkspace: startup restoration calls that
        // directly and stays console-only.
@@ -12386,7 +12876,7 @@ index 4a7051e1ce..44b1c493e2 100644
        throw error
      }
      if (navigation.aborted) return
-@@ -378,7 +381,7 @@ class UiWorkspaceService extends Service implements UiWorkspace {
+@@ -378,7 +383,7 @@ class UiWorkspaceService extends Service implements UiWorkspace {
      const workspace = this.workspaces.list.getSnapshot()
      const sessions = this.sessions.list.getSnapshot()
      const current = this.mainReference?.sessionId
@@ -12395,7 +12885,7 @@ index 4a7051e1ce..44b1c493e2 100644
        ? undefined
        : workspace.items.find(item => item.sessionIds.includes(current))?.workspaceId
      const recent = workspace.phase === 'ready' && sessions.phase === 'ready'
-@@ -511,7 +514,9 @@ class UiWorkspaceService extends Service implements UiWorkspace {
+@@ -511,7 +516,9 @@ class UiWorkspaceService extends Service implements UiWorkspace {
        this.replaceMain(saved.subagentAddress, this.lifetime.signal, 'preserve')
        return
      }
@@ -12406,7 +12896,21 @@ index 4a7051e1ce..44b1c493e2 100644
      const workspace = summary === undefined ? undefined
        : workspaces.items.find(item => item.sessionIds.includes(summary.id))
      if (summary !== undefined && (!summary.blank || workspace === undefined)) {
-@@ -630,7 +635,7 @@ function recentWorkspace(
+@@ -555,6 +562,13 @@ class UiWorkspaceService extends Service implements UiWorkspace {
+     return true
+   }
+ 
++  dismissUngroupedBlank(sessionId: SessionId): void {
++    const workspaces = this.workspaces.list.getSnapshot()
++    if (this.mainReference?.sessionId !== sessionId || !this.sessions.list.getSnapshot().byId[sessionId]?.blank
++      || workspaces.phase !== 'ready' || workspaces.items.some(item => item.sessionIds.includes(sessionId))) return
++    this.clearMain()
++  }
++
+   private clearMain(): void {
+     const previous = this.mainReference
+     this.mainReference = undefined
+@@ -630,7 +644,7 @@ function recentWorkspace(
      let latest = Number.NEGATIVE_INFINITY
      for (const sessionId of workspace.sessionIds) {
        const session = sessions[sessionId]
@@ -13024,7 +13528,7 @@ index 85366a4432..532265808b 100644
 +  })
  })
 diff --git a/packages/client/ui-workspace/tests/workspaces-service.client.spec.ts b/packages/client/ui-workspace/tests/workspaces-service.client.spec.ts
-index c39ebfc4e4..df3b79bd25 100644
+index c39ebfc4e4..c222b7201c 100644
 --- a/packages/client/ui-workspace/tests/workspaces-service.client.spec.ts
 +++ b/packages/client/ui-workspace/tests/workspaces-service.client.spec.ts
 @@ -940,6 +940,53 @@ describe('UiWorkspaceService', () => {
@@ -13095,6 +13599,27 @@ index c39ebfc4e4..df3b79bd25 100644
    })
  
    it('uses only an explicit Workspace or the recent-Workspace policy for new Sessions', async () => {
+@@ -1296,6 +1350,20 @@ describe('UiWorkspaceService', () => {
+     expect(b.sessions.create).not.toHaveBeenCalled()
+   })
+ 
++  it('dismisses only the selected ungrouped blank after discard', () => {
++    persistSelection({ sessionId: sid('saved') })
++    const b = bench({
++      sessions: sessionState([summary('saved', { blank: true })]),
++      workspaces: workspaceState(),
++    })
++    const release = b.sessions.retained[0]!.release
++    b.uiWorkspace.dismissUngroupedBlank(sid('elsewhere'))
++    expect(release).not.toHaveBeenCalled()
++    b.uiWorkspace.dismissUngroupedBlank(sid('saved'))
++    expect(release).toHaveBeenCalledOnce()
++    expect(b.sessions.create).not.toHaveBeenCalled()
++  })
++
+   it('reclaims the saved blank before opening history, even when another blank is listed first', async () => {
+     persistSelection({ sessionId: sid('saved') })
+     const acquired = Promise.withResolvers<SessionId>()
 diff --git a/packages/computer-use/app-cast/native/macos/Protocol.swift b/packages/computer-use/app-cast/native/macos/Protocol.swift
 index 72804e9247..a24084d10e 100644
 --- a/packages/computer-use/app-cast/native/macos/Protocol.swift
@@ -13581,7 +14106,7 @@ index af5633dc7f..9fea3cf901 100644
      settingsMessage: '请手动打开系统设置 > 隐私与安全性 > 辅助功能',
    }, expect.any(AbortSignal))
 diff --git a/packages/connector/upstream-skills/package.json b/packages/connector/upstream-skills/package.json
-index 3d8f147f18..305b0d9a9d 100644
+index b2ebe6e6bb..78e9b11b17 100644
 --- a/packages/connector/upstream-skills/package.json
 +++ b/packages/connector/upstream-skills/package.json
 @@ -38,7 +38,7 @@
@@ -13685,6 +14210,38 @@ index aaed15defc..9d205b0351 100644
    for (const entry of entries) {
      const content = Buffer.from(entry.content ?? '')
      const header = new Header({
+diff --git a/packages/context/working-directory-context/tests/loader-composition.spec.ts b/packages/context/working-directory-context/tests/loader-composition.spec.ts
+index 7c8f807b35..506c7fa015 100644
+--- a/packages/context/working-directory-context/tests/loader-composition.spec.ts
++++ b/packages/context/working-directory-context/tests/loader-composition.spec.ts
+@@ -95,6 +95,27 @@ function runtimeContext(request: GenerateOptions | undefined): string | undefine
+ }
+ 
+ describe('working-directory context through real Loader composition', () => {
++  it('blocks a turn while the project is offline and retries in place after reconnection', async () => {
++    const { ctx, moved } = await boot()
++    const adapter = new MockAdapter([textResponse('Back.'), textResponse('Done.')])
++    ctx.llm.registerAdapter(['mock'], adapter)
++    const agent = await ctx.agentLoop.create(brandString<SessionId>('offline'), { provider: 'mock', model: 'mock' }, { cwd: moved })
++    await rm(moved, { recursive: true })
++    await turn(ctx, agent, 'Offline')
++    expect(adapter.requests).toHaveLength(0)
++    expect(ctx.workingDirectory.get(agent.session)).toBe(moved)
++    expect(agent.session.snapshotEvents().find(event => event.type === 'turn/end')?.data.reason).toMatchObject({
++      kind: 'error', error: { message: expect.stringContaining('请检查磁盘连接') as string },
++    })
++    await mkdir(moved)
++    // The failed turn returned the original input to the inbox. A follow-up wakes both turns.
++    await turn(ctx, agent, 'Continue')
++    expect(adapter.requests).toHaveLength(2)
++    for (const request of adapter.requests) {
++      expect(runtimeContext(request)).toContain(`Current working directory: ${JSON.stringify(moved)}.`)
++    }
++  }, 60_000)
++
+   it('names the Session directory in every request, including after a Host move', async () => {
+     const { ctx, local, moved } = await boot()
+     const adapter = new MockAdapter([textResponse('Here.'), textResponse('Moved.')])
 diff --git a/packages/core/agent-loop/README.i18n.yaml b/packages/core/agent-loop/README.i18n.yaml
 index 9e1514ad58..edf2d25612 100644
 --- a/packages/core/agent-loop/README.i18n.yaml
@@ -14255,6 +14812,37 @@ index 827ecfe4e6..dc13636e60 100644
          )
          if (installed) throw new Error(`Installed LibreOfficeKit package is incomplete: ${name}. Reinstall the package.`, { cause: error })
        }
+diff --git a/packages/experimental/client-ui-connectors/src/client/connectors.ts b/packages/experimental/client-ui-connectors/src/client/connectors.ts
+index a8bd4905b0..1707106970 100644
+--- a/packages/experimental/client-ui-connectors/src/client/connectors.ts
++++ b/packages/experimental/client-ui-connectors/src/client/connectors.ts
+@@ -13,11 +13,9 @@ export interface Connector {
+ 
+ /** Every official connector, in display order. */
+ export const CONNECTORS: readonly Connector[] = [
+-  { id: 'feishu', packageName: '@deepseek-ai/dsh-feishu' },
+-  { id: 'wecom', packageName: '@deepseek-ai/dsh-wecom' },
+-  { id: 'dingtalk', packageName: '@deepseek-ai/dsh-dingtalk' },
++  // TokenWorks (owner 2026-12-18): offer only the three connectors the school accepts;
++  // this list drives the Connectors tab, so it must match CONNECTOR_BUNDLES in official-bundles.
+   { id: 'tencent-meeting', packageName: '@deepseek-ai/dsh-tencent-meeting' },
+   { id: 'notion', packageName: '@deepseek-ai/dsh-notion' },
+   { id: 'tencent-docs', packageName: '@deepseek-ai/dsh-tencent-docs' },
+-  { id: 'linear', packageName: '@deepseek-ai/dsh-linear' },
+ ]
+diff --git a/packages/experimental/session-search/package.json b/packages/experimental/session-search/package.json
+index dad6d861ee..619361d936 100644
+--- a/packages/experimental/session-search/package.json
++++ b/packages/experimental/session-search/package.json
+@@ -39,7 +39,7 @@
+   "dsh": {
+     "bundle": {
+       "patch": "./cordis.patch.yml",
+-      "listedByDefault": false
++      "listedByDefault": true
+     }
+   },
+   "dependencies": {
 diff --git a/packages/extensions/cordis-host-runner/src/api-catalog.ts b/packages/extensions/cordis-host-runner/src/api-catalog.ts
 index 72f831bd0b..b4ddd1f4cd 100644
 --- a/packages/extensions/cordis-host-runner/src/api-catalog.ts
@@ -14598,7 +15186,7 @@ index 3e5924f9c3..dcd2f148d2 100644
      const auth = await BrowserAuth.create(ctx, ctx.credentials, 30)
      return fetch(auth.authenticatedUrl(origin()), { redirect: 'manual' })
 diff --git a/packages/interaction/permission-presets/package.json b/packages/interaction/permission-presets/package.json
-index c6766c7c41..157e5daaff 100644
+index 5049a7206d..d667896fcc 100644
 --- a/packages/interaction/permission-presets/package.json
 +++ b/packages/interaction/permission-presets/package.json
 @@ -57,10 +57,12 @@
@@ -15282,6 +15870,78 @@ index 84c897a83f..dd357982b5 100644
      {
        "path": "../../sandbox/sandbox"
      },
+diff --git a/packages/llm/llm/src/index.ts b/packages/llm/llm/src/index.ts
+index eab0253348..3273641bd0 100644
+--- a/packages/llm/llm/src/index.ts
++++ b/packages/llm/llm/src/index.ts
+@@ -428,12 +428,13 @@ export class LlmRuntime extends TypertRemoteService {
+       if (typeof info.id !== 'string' || info.id !== provider || typeof info.name !== 'string' || info.name.length === 0) {
+         throw new LlmError(`adapter metadata for provider "${provider}" must preserve its id and have a non-empty name`, 'INVALID_ADAPTER')
+       }
++      const note = checkedProviderNote(info.note, provider)
+       unique.add(provider)
+       const retryPolicy = adapter.providerRetryPolicy(provider)
+         ?? resolveRetryPolicy(undefined, `llm: provider "${provider}" retryPolicy`)
+       registrations.push({
+         adapter,
+-        provider: { id: info.id, name: info.name },
++        provider: { id: info.id, name: info.name, ...(note === undefined ? {} : { note }) },
+         retryPolicy,
+       })
+     }
+@@ -1180,6 +1181,25 @@ export class LlmRuntime extends TypertRemoteService {
+ }
+ 
+ /** Convert one adapter throw into the stream protocol's terminal outcome. */
++/**
++ * Validate one adapter's provider note and copy it, so a selector never renders
++ * unbounded text or a link that is not an https address.
++ */
++function checkedProviderNote(note: LlmProviderInfo['note'], provider: string): LlmProviderInfo['note'] {
++  if (note === undefined) return undefined
++  const bad = (what: string) => new LlmError(`adapter note for provider "${provider}" ${what}`, 'INVALID_ADAPTER')
++  if (!Array.isArray(note.lines) || note.lines.length === 0 || note.lines.length > 5) throw bad('must have between 1 and 5 lines')
++  if (note.lines.some(line => typeof line !== 'string' || line.length === 0 || line.length > 200)) {
++    throw bad('lines must be non-empty strings of at most 200 characters')
++  }
++  const link = note.link
++  if (link !== undefined) {
++    if (typeof link.label !== 'string' || link.label.length === 0 || link.label.length > 40) throw bad('link label must be a non-empty string of at most 40 characters')
++    if (typeof link.url !== 'string' || link.url.length > 500 || !link.url.startsWith('https://')) throw bad('link url must be an https address')
++  }
++  return { lines: [...note.lines], ...(link === undefined ? {} : { link: { label: link.label, url: link.url } }) }
++}
++
+ function adapterFailureChunk(error: unknown, signal?: AbortSignal): StreamChunk {
+   const failure = normalizeLlmFailure(error)
+   return {
+diff --git a/packages/llm/llm/src/types.ts b/packages/llm/llm/src/types.ts
+index 75beaf5e7f..5460726397 100644
+--- a/packages/llm/llm/src/types.ts
++++ b/packages/llm/llm/src/types.ts
+@@ -226,12 +226,22 @@ export interface LlmImageRequestPricing {
+   priceImages(images: readonly ImageBlock[]): readonly LlmImageRequestPrice[]
+ }
+ 
++/** Secondary lines a selector shows under one provider name, with an optional link. */
++export interface LlmProviderNote {
++  /** Plain-text lines, shown in order under the provider name. */
++  lines: readonly string[]
++  /** Optional link shown after the lines. */
++  link?: { label: string; url: string }
++}
++
+ /** Display metadata for one registered provider route. */
+ export interface LlmProviderInfo {
+   /** Provider route key used by {@link GenerateOptions.provider}. */
+   id: string
+   /** Human-readable provider name for selectors and diagnostics. */
+   name: string
++  /** Optional secondary lines and link shown under the name in selectors. */
++  note?: LlmProviderNote
+ }
+ 
+ /** Merge-extensible provider model modality vocabulary. */
 diff --git a/packages/preset/agent-preset-registry/src/index.ts b/packages/preset/agent-preset-registry/src/index.ts
 index e74ade0afc..43a16d8c5f 100644
 --- a/packages/preset/agent-preset-registry/src/index.ts
@@ -15826,6 +16486,1100 @@ index d0892e2cf2..cb55ce5966 100644
 +    expect(SANDBOX_PREPARATION_ERROR_CODES).toEqual(['SANDBOX_PREPARATION_FAILED', 'SANDBOX_INVALID_TEMP_ROOT', 'SANDBOX_PROTECTED_WORKSPACE'])
    })
  })
+diff --git a/packages/session-query/session-query-sqlite/package.json b/packages/session-query/session-query-sqlite/package.json
+index 4b1202c01a..875c865fac 100644
+--- a/packages/session-query/session-query-sqlite/package.json
++++ b/packages/session-query/session-query-sqlite/package.json
+@@ -25,6 +25,7 @@
+   "files": [
+     "locale/*.json",
+     "lib/index.js",
++    "lib/worker.cjs",
+     "lib/types/**/*.d.ts",
+     "lib/types/**/*.d.ts.map",
+     "lib/**/*.js.map",
+diff --git a/packages/session-query/session-query-sqlite/src/connection.ts b/packages/session-query/session-query-sqlite/src/connection.ts
+new file mode 100644
+index 0000000000..0de5d0298e
+--- /dev/null
++++ b/packages/session-query/session-query-sqlite/src/connection.ts
+@@ -0,0 +1,89 @@
++/** Host end of one derived-index connection. The search serializer permits one in-flight operation. */
++import type { SQLInputValue } from 'node:sqlite'
++import { Worker } from 'node:worker_threads'
++import type { Command, Write } from './worker.ts'
++import type { JournalMode } from './schema.ts'
++
++export class SearchConnection {
++  private readonly worker: Worker
++  private pending: PromiseWithResolvers<unknown> | undefined
++  private failure: Error | undefined
++
++  private constructor() {
++    // Source tests run on Node 24 with type stripping. The shipped worker has only Node builtin imports.
++    const entry = new URL(import.meta.url.endsWith('.ts') ? './worker.ts' : './worker.cjs', import.meta.url)
++    this.worker = new Worker(entry, { execArgv: [] })
++    this.worker.on('error', error => this.fail(error))
++    this.worker.on('exit', code => this.fail(new Error(`session search worker exited (${code})`)))
++    this.worker.on('message', (result: unknown) => {
++      const pending = this.pending
++      if (!pending || !result || typeof result !== 'object' || !('ok' in result)) {
++        this.fail(new Error('invalid session search worker response'))
++        return
++      }
++      this.pending = undefined
++      this.worker.unref()
++      if (result.ok === true && 'value' in result) pending.resolve(result.value)
++      else if (result.ok === false && 'error' in result && typeof result.error === 'string') {
++        const code = 'code' in result && typeof result.code === 'string' ? result.code : undefined
++        pending.reject(Object.assign(new Error(result.error), { code }))
++      } else pending.reject(new Error('malformed session search worker result'))
++    })
++  }
++
++  static async open(path: string, journalMode: JournalMode): Promise<SearchConnection> {
++    const connection = new SearchConnection()
++    try {
++      await connection.request({ op: 'open', path, journalMode })
++      return connection
++    } catch (error: unknown) {
++      await connection.worker.terminate()
++      throw error
++    }
++  }
++
++  private fail(error: Error): void {
++    this.failure ??= error
++    this.pending?.reject(this.failure)
++    this.pending = undefined
++  }
++
++  private async request(command: Command): Promise<unknown> {
++    if (this.failure) throw this.failure
++    if (this.pending) throw new Error('overlapping session search operations')
++    const pending = Promise.withResolvers<unknown>()
++    this.worker.ref()
++    try {
++      this.worker.postMessage(command)
++      this.pending = pending
++    } catch (error: unknown) {
++      this.worker.unref()
++      throw error
++    }
++    return pending.promise
++  }
++
++  async exec(sql: string): Promise<void> {
++    await this.request({ op: 'exec', sql })
++  }
++
++  async write(entries: Write[]): Promise<void> {
++    await this.request({ op: 'write', entries })
++  }
++
++  async all<Row>(sql: string, ...params: SQLInputValue[]): Promise<Row[]> {
++    return await this.request({ op: 'all', sql, params }) as Row[]
++  }
++
++  async get<Row>(sql: string, ...params: SQLInputValue[]): Promise<Row | undefined> {
++    return await this.request({ op: 'get', sql, params }) as Row | undefined
++  }
++
++  async close(): Promise<void> {
++    try {
++      if (!this.failure) await this.request({ op: 'close' })
++    } finally {
++      await this.worker.terminate()
++    }
++  }
++}
+diff --git a/packages/session-query/session-query-sqlite/src/index.ts b/packages/session-query/session-query-sqlite/src/index.ts
+index 7b22a21b36..08174ada8c 100644
+--- a/packages/session-query/session-query-sqlite/src/index.ts
++++ b/packages/session-query/session-query-sqlite/src/index.ts
+@@ -6,7 +6,7 @@
+ 
+ import { createHash, randomUUID } from 'node:crypto'
+ import { SESSION_FORMAT_VERSION, SessionSeq } from '@deepseek-ai/dsh-session'
+-import type { DatabaseSync } from 'node:sqlite'
++import { setImmediate as yieldToHost } from 'node:timers/promises'
+ import { Context, Service, type Fiber } from '@deepseek-ai/cordis'
+ import { brandString } from '@deepseek-ai/dsh-brand'
+ import z from '@deepseek-ai/schemastery'
+@@ -37,10 +37,9 @@ import type {
+   SessionSearchPage,
+   SessionSearchRequest,
+ } from '@deepseek-ai/dsh-session-query'
+-import {
+-  type JournalMode,
+-  openSearchDatabase,
+-} from './schema.ts'
++import type { JournalMode } from './schema.ts'
++import { SearchConnection } from './connection.ts'
++import type { Write } from './worker.ts'
+ import {
+   type NormalizedEventRequest,
+   type NormalizedSessionRequest,
+@@ -55,7 +54,6 @@ import {
+   normalizeSessionRequest,
+   quoteFtsData,
+   requestFingerprint,
+-  sanitizeFtsText,
+   SQLITE_MAX_PAGE_LIMIT,
+ } from './query.ts'
+ 
+@@ -118,6 +116,11 @@ export interface Config extends SessionQueryConfig {
+   preparedSessionCacheSize?: number
+ }
+ 
++interface IndexContext extends SessionSearchExecContext {
++  /** Aggregate persisted-log counts only. No ids, titles, events or matching text. */
++  onIndexProgress?: (counts: { processed: number; total: number }) => void
++}
++
+ interface ResolvedConfig {
+   path: string
+   openAt: OpenAt
+@@ -141,6 +144,7 @@ interface ObservedPersistedSession {
+   header: SessionHeader
+   revision: SessionPersistenceRevision
+   loaded?: ObservedSession
++  unreadable?: boolean
+ }
+ 
+ interface PersistenceBinding {
+@@ -228,7 +232,7 @@ export class SqliteSessionQueryEngine extends SessionQueryEngine {
+ 
+   private readonly _instance = randomUUID()
+   private _ready: Promise<void> | undefined
+-  private _db: DatabaseSync | undefined
++  private _db: SearchConnection | undefined
+   private _persistenceBinding: PersistenceBinding = { identity: Symbol() }
+   private _lastPersistenceIdentity: symbol | undefined
+   private _persistenceEpoch = 0
+@@ -236,6 +240,9 @@ export class SqliteSessionQueryEngine extends SessionQueryEngine {
+   private _localGeneration = 0
+   private _tail: Promise<void> = Promise.resolve()
+   private _closed = false
++  private _searched = false
++  private _foreground = 0
++  private _background: AbortController | undefined
+   private _closePromise: Promise<void> | undefined
+   private readonly _optionalPersistenceFiber: Fiber
+ 
+@@ -268,21 +275,22 @@ export class SqliteSessionQueryEngine extends SessionQueryEngine {
+ 
+   override async searchSessions(
+     request: SessionSearchRequest,
+-    exec?: SessionSearchExecContext,
++    exec?: IndexContext,
+   ): Promise<SessionSearchPage<SessionSearchHit>> {
+     this._assertSearchEnabled()
+     const normalized = normalizeSessionRequest(request, this.config)
+     const signal = exec?.signal
+-    return this._serialized(signal, async () => {
++    return this._search(signal, async () => {
+       await this._ensureReady(signal)
+-      const persistenceBinding = await this._reconcile(signal)
++      const persistenceBinding = await this._reconcile(signal, exec?.onIndexProgress)
+       assertNotAborted(signal)
+       const generation = String(this._globalGeneration)
+       const fingerprint = requestFingerprint(normalized)
+       const offset = normalized.cursor === undefined
+         ? 0
+         : decodeCursor(normalized.cursor, this._instance, 'sessions', fingerprint, generation)
+-      const rows = this._querySessions(normalized, offset, persistenceBinding)
++      const rows = await this._querySessions(normalized, offset, persistenceBinding)
++      assertNotAborted(signal)
+       return page(rows, normalized.limit, row => this._sessionHit(row), cursorOffset => encodeCursor({
+         version: 1,
+         instance: this._instance,
+@@ -296,21 +304,23 @@ export class SqliteSessionQueryEngine extends SessionQueryEngine {
+ 
+   override async searchEvents(
+     request: SessionEventSearchRequest,
+-    exec?: SessionSearchExecContext,
++    exec?: IndexContext,
+   ): Promise<SessionEventSearchPage> {
+     this._assertSearchEnabled()
+     const normalized = normalizeEventRequest(request, this.config)
+     const signal = exec?.signal
+-    return this._serialized(signal, async () => {
++    return this._search(signal, async () => {
+       await this._ensureReady(signal)
+-      const persistenceBinding = await this._reconcile(signal)
++      const persistenceBinding = await this._reconcile(signal, exec?.onIndexProgress)
++      assertNotAborted(signal)
++      const target = await this._targetObservation(normalized.sessionId, persistenceBinding)
+       assertNotAborted(signal)
+-      const target = this._targetObservation(normalized.sessionId, persistenceBinding)
+       const fingerprint = requestFingerprint(normalized)
+       const offset = normalized.cursor === undefined
+         ? 0
+         : decodeCursor(normalized.cursor, this._instance, 'events', fingerprint, target.generation)
+-      const rows = this._queryEvents(normalized, offset, persistenceBinding)
++      const rows = await this._queryEvents(normalized, offset, persistenceBinding)
++      assertNotAborted(signal)
+       return {
+         session: target.header,
+         ...page(rows, normalized.limit, row => this._eventHit(row), cursorOffset => encodeCursor({
+@@ -325,6 +335,42 @@ export class SqliteSessionQueryEngine extends SessionQueryEngine {
+     })
+   }
+ 
++  /**
++   * Refresh an already-used index on a caller-owned idle signal. An idle hint never queues
++   * behind a search or opts a first-search deployment into accessing unrequested history.
++   * @param exec - the caller cancels on policy changes, new activity or disposal.
++   * @returns whether a refresh completed.
++   */
++  async warmIndex(exec: SessionSearchExecContext): Promise<boolean> {
++    if (!this._searched || this._closed || this._foreground || this._background || exec.signal?.aborted) return false
++    const controller = new AbortController()
++    this._background = controller
++    const signal = exec.signal ? AbortSignal.any([controller.signal, exec.signal]) : controller.signal
++    try {
++      return await this._serialized(signal, async () => {
++        await this._reconcile(signal)
++        return true
++      })
++    } catch (error: unknown) {
++      if (isAbort(error) || signal.aborted) return false
++      throw error
++    } finally {
++      this._background = undefined
++    }
++  }
++
++  private async _search<T>(signal: AbortSignal | undefined, operation: () => Promise<T>): Promise<T> {
++    this._foreground++
++    this._background?.abort()
++    try {
++      const result = await this._serialized(signal, operation)
++      this._searched = true
++      return result
++    } finally {
++      this._foreground--
++    }
++  }
++
+   /** Close the database after every accepted operation reaches quiescence. */
+   close(): Promise<void> {
+     this._closePromise ??= this._close()
+@@ -346,6 +392,7 @@ export class SqliteSessionQueryEngine extends SessionQueryEngine {
+ 
+   private async _close(): Promise<void> {
+     this._closed = true
++    this._background?.abort()
+     await this._tail
+     if (this._ready !== undefined) {
+       try {
+@@ -354,17 +401,14 @@ export class SqliteSessionQueryEngine extends SessionQueryEngine {
+         // Opening already closed a partially-created handle; disposal only waits.
+       }
+     }
+-    this._db?.close()
++    await this._db?.close()
+     this._db = undefined
+   }
+ 
+   private async _open(): Promise<void> {
+-    this._db = await openSearchDatabase(this.config.path, this.config.journalMode)
+-    const state = this._db.prepare(
+-      'SELECT global_generation FROM search_state WHERE singleton = 1',
+-    ).get() as { global_generation: number }
+-    this._globalGeneration = state.global_generation
+-    this._localGeneration = state.global_generation
++    this._db = await SearchConnection.open(this.config.path, this.config.journalMode)
++    this._globalGeneration = await this._mainGeneration()
++    this._localGeneration = this._globalGeneration
+   }
+ 
+   private async _ensureReady(signal: AbortSignal | undefined): Promise<void> {
+@@ -405,25 +449,31 @@ export class SqliteSessionQueryEngine extends SessionQueryEngine {
+     }
+   }
+ 
+-  private async _reconcile(signal: AbortSignal | undefined): Promise<PersistenceBinding> {
++  private async _reconcile(
++    signal: AbortSignal | undefined,
++    progress?: IndexContext['onIndexProgress'],
++  ): Promise<PersistenceBinding> {
+     assertNotAborted(signal)
+     const db = this._requireDb()
+-    const persistedRows = db.prepare(
++    const persistedRows = await db.all<IndexedPersistedRow>(
+       'SELECT id, revision, generation FROM persisted_sessions',
+-    ).all() as unknown as IndexedPersistedRow[]
+-    const liveRows = db.prepare(
++    )
++    const liveRows = await db.all<IndexedLiveRow>(
+       'SELECT id, fingerprint, persisted, generation FROM temp.live_sessions',
+-    ).all() as unknown as IndexedLiveRow[]
++    )
+     const persistedById = new Map(persistedRows.map(row => [row.id as SessionId, row]))
+     const liveById = new Map(liveRows.map(row => [row.id as SessionId, row]))
+-    const observation = await this._observeStable(persistedById, signal)
++    const observation = await this._observeStable(persistedById, signal, progress)
+     assertNotAborted(signal)
+     const persistentChanges = observation.persistenceBinding.service === undefined
+       ? []
+       : [...observation.persisted.values()].filter(entry => entry.loaded !== undefined)
+     const persistentDeletes = observation.persistenceBinding.service === undefined
+       ? []
+-      : persistedRows.filter(row => !observation.persisted.has(row.id as SessionId))
++      : persistedRows.filter(row => {
++        const entry = observation.persisted.get(row.id as SessionId)
++        return !entry || entry.unreadable
++      })
+     const liveChanges = [...observation.live.values()].filter((entry) => {
+       const indexed = liveById.get(entry.header.id)
+       const persisted = observation.persisted.has(entry.header.id) ? 1 : 0
+@@ -437,7 +487,7 @@ export class SqliteSessionQueryEngine extends SessionQueryEngine {
+       || liveChanges.length > 0
+       || liveDeletes.length > 0
+ 
+-    let nextMainGeneration = this._mainGeneration()
++    let nextMainGeneration = await this._mainGeneration()
+     let nextLocalGeneration = this._localGeneration
+     if (persistentChanges.length > 0 || persistentDeletes.length > 0) nextMainGeneration += 1
+     const liveReplacements = liveChanges.map((entry) => {
+@@ -452,32 +502,44 @@ export class SqliteSessionQueryEngine extends SessionQueryEngine {
+     if (hasWrites) {
+       let began = false
+       try {
+-        db.exec('BEGIN IMMEDIATE')
++        assertNotAborted(signal)
++        await db.exec('BEGIN IMMEDIATE')
+         began = true
+-        for (const row of persistentDeletes) this._deleteSession('persisted', row.id as SessionId)
+-        for (const entry of persistentChanges) {
+-          /* v8 ignore next -- observation loads every entry whose revision differs */
+-          if (entry.loaded === undefined) throw new Error(`missing loaded revision for session "${entry.header.id}"`)
+-          this._replacePersistedSession(entry.loaded, entry.revision, nextMainGeneration)
+-        }
+-        if (persistentChanges.length > 0 || persistentDeletes.length > 0) {
+-          db.prepare('UPDATE search_state SET global_generation = ? WHERE singleton = 1').run(nextMainGeneration)
+-        }
+-        for (const row of liveDeletes) this._deleteSession('live', row.id as SessionId)
+-        for (const { entry, generation, persisted } of liveReplacements) {
+-          this._replaceLiveSession(entry, generation, persisted)
++        // Bound structured clones and keep cancellation responsive, including a single large log.
++        // A new id has no old FTS documents. Skipping that full scan avoids quadratic rebuilds.
++        const writes = indexWrites(persistentDeletes, persistentChanges, persistedById, nextMainGeneration,
++          liveDeletes, liveReplacements, liveById)
++        let pending: Write[] = []
++        let documents = 0
++        let chars = 0
++        for (const entry of writes) {
++          pending.push(entry)
++          if ('documents' in entry) {
++            documents += entry.documents.length
++            for (const document of entry.documents) chars += document.text.length
++          }
++          if (pending.length >= 64 || documents >= 256 || chars >= 256 * 1024) {
++            assertNotAborted(signal)
++            await db.write(pending)
++            pending = []
++            documents = 0
++            chars = 0
++          }
+         }
+-        db.exec('COMMIT')
++        if (pending.length) await db.write(pending)
++        assertNotAborted(signal)
++        await db.exec('COMMIT')
+       } catch (error: unknown) {
+         /* v8 ignore next -- a BEGIN failure has no transaction to roll back; the common wrapper still reports it. */
+         if (began) {
+           /* v8 ignore next 5 -- ROLLBACK failure requires a SQLite double fault; the original failure remains actionable. */
+           try {
+-            db.exec('ROLLBACK')
++            await db.exec('ROLLBACK')
+           } catch (_rollbackFailed) {
+             // The original SQLite failure remains the actionable cause.
+           }
+         }
++        if (isAbort(error)) throw error
+         throw new SessionQueryError(
+           `session-search reconciliation failed: ${errorMessage(error)}`,
+           'SESSION_QUERY_INDEX_FAILED',
+@@ -490,12 +552,16 @@ export class SqliteSessionQueryEngine extends SessionQueryEngine {
+     if (pointerChanged) this._persistenceEpoch += 1
+     this._localGeneration = nextLocalGeneration
+     this._lastPersistenceIdentity = observation.persistenceBinding.identity
++    if (progress && observation.persisted.size && !signal?.aborted) {
++      reportProgress(progress, observation.persisted.size, observation.persisted.size)
++    }
+     return observation.persistenceBinding
+   }
+ 
+   private async _observeStable(
+     indexed: ReadonlyMap<SessionId, IndexedPersistedRow>,
+     signal: AbortSignal | undefined,
++    progress?: IndexContext['onIndexProgress'],
+   ): Promise<Observation> {
+     for (let attempt = 0; attempt < STABLE_OBSERVATION_ATTEMPTS; attempt += 1) {
+       assertNotAborted(signal)
+@@ -511,7 +577,22 @@ export class SqliteSessionQueryEngine extends SessionQueryEngine {
+           const before = await persistence.list(listOptions)
+           assertNotAborted(signal)
+           persisted = materializePersistenceSnapshots(before)
++          let yieldAt = performance.now() + 8
++          let unreadable = 0
++          let processed = 0
++          let reportAt = 0
+           for (const entry of persisted.values()) {
++            if (progress && performance.now() >= reportAt) {
++              reportProgress(progress, processed, persisted.size)
++              assertNotAborted(signal)
++              reportAt = performance.now() + 200
++            }
++            processed++
++            if (performance.now() >= yieldAt) {
++              await yieldToHost()
++              assertNotAborted(signal)
++              yieldAt = performance.now() + 8
++            }
+             if (canReuseIndexed && indexed.get(entry.header.id)?.revision === entry.revision) continue
+             // Skip work already shadowed by a live owner. The cold read is
+             // non-mutating (interrupted turns are balanced in memory only), so
+@@ -520,11 +601,29 @@ export class SqliteSessionQueryEngine extends SessionQueryEngine {
+             // live-preferred.
+             if (initiallyLive.has(entry.header.id) || this.ctx.sessions.get(entry.header.id) !== undefined) continue
+             assertNotAborted(signal)
+-            const loaded = await readColdSessionLog(persistence, entry.header.id, signal)
+-            assertNotAborted(signal)
+-            assertSessionHeadersCompatible(entry.header, loaded.header)
+-            entry.loaded = observeSession(loaded.header, loaded.inheritedEventCount, loaded.events)
++            try {
++              const loaded = await readColdSessionLog(persistence, entry.header.id, signal)
++              assertNotAborted(signal)
++              assertSessionHeadersCompatible(entry.header, loaded.header)
++              // Cold revisions already identify changes. Avoid hashing and copying the entire raw log.
++              entry.loaded = {
++                header: entry.header,
++                inheritedEventCount: loaded.inheritedEventCount,
++                documents: buildSessionEventSearchDocuments(entry.header.id, loaded.events),
++                fingerprint: entry.revision,
++              }
++            } catch (error: unknown) {
++              assertNotAborted(signal)
++              // Only isolate typed log damage or migration refusals. Never swallow store failures.
++              if (!(error instanceof Error && (
++                error.name === 'SessionPersistenceCorruptionError' || error.name === 'SessionFormatUnsupportedError'
++                || (error instanceof SessionQueryError && error.code === 'SESSION_QUERY_INVALID_SURFACE')
++              ))) throw error
++              entry.unreadable = true
++              unreadable++
++            }
+           }
++          if (unreadable) this.ctx.logger.warn(`Session search skipped ${unreadable} unreadable stored logs.`)
+           assertNotAborted(signal)
+           const afterSnapshots = await persistence.list(listOptions)
+           assertNotAborted(signal)
+@@ -562,94 +661,19 @@ export class SqliteSessionQueryEngine extends SessionQueryEngine {
+     )
+   }
+ 
+-  private _mainGeneration(): number {
+-    const row = this._requireDb().prepare(
++  private async _mainGeneration(): Promise<number> {
++    const row = await this._requireDb().get<{ global_generation: number }>(
+       'SELECT global_generation FROM search_state WHERE singleton = 1',
+-    ).get() as { global_generation: number }
+-    return row.global_generation
+-  }
+-
+-  private _deleteSession(source: 'persisted' | 'live', id: SessionId): void {
+-    const db = this._requireDb()
+-    if (source === 'persisted') {
+-      db.prepare('DELETE FROM persisted_docs WHERE session_id = ?').run(id)
+-      db.prepare('DELETE FROM persisted_sessions WHERE id = ?').run(id)
+-    } else {
+-      db.prepare('DELETE FROM temp.live_docs WHERE session_id = ?').run(id)
+-      db.prepare('DELETE FROM temp.live_sessions WHERE id = ?').run(id)
+-    }
+-  }
+-
+-  private _replacePersistedSession(
+-    entry: ObservedSession,
+-    revision: SessionPersistenceRevision,
+-    generation: number,
+-  ): void {
+-    this._deleteSession('persisted', entry.header.id)
+-    const db = this._requireDb()
+-    db.prepare(`
+-      INSERT INTO persisted_sessions
+-        (id, version, created_at, cwd, parent_session, seed_length, delegation_depth, agent_preset, revision, generation)
+-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+-    `).run(
+-      ...headerBindings(entry.header, entry.inheritedEventCount),
+-      revision,
+-      generation,
+-    )
+-    const insert = db.prepare(`
+-      INSERT INTO persisted_docs (text, session_id, seq, type, time, surface, codepoint_length)
+-      VALUES (?, ?, ?, ?, ?, ?, ?)
+-    `)
+-    for (const document of entry.documents) {
+-      const text = sanitizeFtsText(document.text)
+-      insert.run(
+-        text,
+-        document.sessionId,
+-        document.seq,
+-        document.type,
+-        document.time,
+-        document.surface,
+-        Array.from(text).length,
+-      )
+-    }
+-  }
+-
+-  private _replaceLiveSession(entry: ObservedSession, generation: number, persisted: boolean): void {
+-    this._deleteSession('live', entry.header.id)
+-    const db = this._requireDb()
+-    db.prepare(`
+-      INSERT INTO temp.live_sessions
+-        (id, version, created_at, cwd, parent_session, seed_length, delegation_depth, agent_preset, fingerprint, persisted, generation)
+-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+-    `).run(
+-      ...headerBindings(entry.header, entry.inheritedEventCount),
+-      entry.fingerprint,
+-      persisted ? 1 : 0,
+-      generation,
+     )
+-    const insert = db.prepare(`
+-      INSERT INTO temp.live_docs (text, session_id, seq, type, time, surface, codepoint_length)
+-      VALUES (?, ?, ?, ?, ?, ?, ?)
+-    `)
+-    for (const document of entry.documents) {
+-      const text = sanitizeFtsText(document.text)
+-      insert.run(
+-        text,
+-        document.sessionId,
+-        document.seq,
+-        document.type,
+-        document.time,
+-        document.surface,
+-        Array.from(text).length,
+-      )
+-    }
++    if (!row) throw indexClosed()
++    return row.global_generation
+   }
+ 
+-  private _querySessions(
++  private async _querySessions(
+     request: NormalizedSessionRequest,
+     offset: number,
+     persistenceBinding: PersistenceBinding,
+-  ): SearchRow[] {
++  ): Promise<SearchRow[]> {
+     const selected = selectedDocumentsSql()
+     const sessionWhere = buildSessionWhere(request.sessionFilters)
+     const eventWhere = buildEventWhere(request.eventFilters)
+@@ -663,7 +687,7 @@ export class SqliteSessionQueryEngine extends SessionQueryEngine {
+       offset,
+     ]
+     assertPortableBindingCount(bindings.length)
+-    return this._requireDb().prepare(`
++    return this._requireDb().all<SearchRow>(`
+       ${selected.sql},
+       filtered AS (
+         SELECT * FROM matched ${where.length === 0 ? '' : `WHERE ${where}`}
+@@ -679,14 +703,14 @@ export class SqliteSessionQueryEngine extends SessionQueryEngine {
+       WHERE event_rank = 1
+       ORDER BY match_count DESC, document_length ASC, time DESC, session_id ASC, seq DESC
+       LIMIT ? OFFSET ?
+-    `).all(...bindings) as unknown as SearchRow[]
++    `, ...bindings)
+   }
+ 
+-  private _queryEvents(
++  private async _queryEvents(
+     request: NormalizedEventRequest,
+     offset: number,
+     persistenceBinding: PersistenceBinding,
+-  ): SearchRow[] {
++  ): Promise<SearchRow[]> {
+     const selected = selectedDocumentsSql()
+     const eventWhere = buildEventWhere(request.filters)
+     assertFts5OuterPredicateCount(1 + eventWhere.predicateCount)
+@@ -699,36 +723,34 @@ export class SqliteSessionQueryEngine extends SessionQueryEngine {
+       offset,
+     ]
+     assertPortableBindingCount(bindings.length)
+-    return this._requireDb().prepare(`
++    return this._requireDb().all<SearchRow>(`
+       ${selected.sql}
+       SELECT * FROM matched
+       WHERE ${where}
+       ORDER BY match_count DESC, document_length ASC, time DESC, seq DESC
+       LIMIT ? OFFSET ?
+-    `).all(...bindings) as unknown as SearchRow[]
++    `, ...bindings)
+   }
+ 
+-  private _targetObservation(
++  private async _targetObservation(
+     sessionId: SessionId,
+     persistenceBinding: PersistenceBinding,
+-  ): { header: SessionHeader; generation: string } {
++  ): Promise<{ header: SessionHeader; generation: string }> {
+     const db = this._requireDb()
+-    const live = db.prepare(
++    const live = await db.get<SessionHeaderRow & { generation: number }>(
+       `SELECT
+         id AS session_id, version, created_at, cwd, parent_session, seed_length, delegation_depth, agent_preset, generation
+       FROM temp.live_sessions
+-      WHERE id = ?`,
+-    ).get(sessionId) as (SessionHeaderRow & { generation: number }) | undefined
++      WHERE id = ?`, sessionId)
+     if (live !== undefined) {
+       return { header: rowHeader(live), generation: `live:${live.generation}` }
+     }
+     if (persistenceBinding.service !== undefined) {
+-      const persisted = db.prepare(
++      const persisted = await db.get<SessionHeaderRow & { generation: number }>(
+         `SELECT
+           id AS session_id, version, created_at, cwd, parent_session, seed_length, delegation_depth, agent_preset, generation
+         FROM persisted_sessions
+-        WHERE id = ?`,
+-      ).get(sessionId) as (SessionHeaderRow & { generation: number }) | undefined
++        WHERE id = ?`, sessionId)
+       if (persisted !== undefined) {
+         return {
+           header: rowHeader(persisted),
+@@ -762,7 +784,7 @@ export class SqliteSessionQueryEngine extends SessionQueryEngine {
+     }
+   }
+ 
+-  private _requireDb(): DatabaseSync {
++  private _requireDb(): SearchConnection {
+     /* v8 ignore next -- callers await `_ready`; this guards lifecycle misuse */
+     if (this._db === undefined) throw indexClosed()
+     return this._db
+@@ -795,6 +817,74 @@ function headerBindings(
+   ]
+ }
+ 
++/** Progress is advisory and cannot invalidate a stable observation or roll back a committed generation. */
++function reportProgress(report: NonNullable<IndexContext['onIndexProgress']>, processed: number, total: number): void {
++  try {
++    void Promise.resolve(report({ processed, total })).catch(() => undefined)
++  } catch (_reportFailed) {
++    // The caller may already have closed its progress sink.
++  }
++}
++
++/** Produce ordered, bounded writes for one atomic reconciliation. */
++function* indexWrites(
++  persistentDeletes: IndexedPersistedRow[],
++  persistentChanges: ObservedPersistedSession[],
++  persistedById: ReadonlyMap<SessionId, IndexedPersistedRow>,
++  generation: number,
++  liveDeletes: IndexedLiveRow[],
++  liveReplacements: { entry: ObservedSession; generation: number; persisted: boolean }[],
++  liveById: ReadonlyMap<SessionId, IndexedLiveRow>,
++): Generator<Write> {
++  for (const { id } of persistentDeletes) {
++    yield { sql: 'DELETE FROM persisted_docs WHERE session_id = ?', params: [id] }
++    yield { sql: 'DELETE FROM persisted_sessions WHERE id = ?', params: [id] }
++  }
++  for (const { loaded, revision } of persistentChanges) {
++    if (!loaded) throw new Error('unexpected missing session observation')
++    const { header, inheritedEventCount, documents } = loaded
++    if (persistedById.has(header.id)) yield { sql: 'DELETE FROM persisted_docs WHERE session_id = ?', params: [header.id] }
++    yield {
++      sql: `INSERT OR REPLACE INTO persisted_sessions
++        (id, version, created_at, cwd, parent_session, seed_length, delegation_depth, agent_preset, revision, generation)
++        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
++      params: [...headerBindings(header, inheritedEventCount), revision, generation],
++    }
++    yield* documentWrites('persisted_docs', documents)
++  }
++  if (persistentChanges.length || persistentDeletes.length) {
++    yield { sql: 'UPDATE search_state SET global_generation = ? WHERE singleton = 1', params: [generation] }
++  }
++  for (const { id } of liveDeletes) {
++    yield { sql: 'DELETE FROM temp.live_docs WHERE session_id = ?', params: [id] }
++    yield { sql: 'DELETE FROM temp.live_sessions WHERE id = ?', params: [id] }
++  }
++  for (const { entry, generation: local, persisted } of liveReplacements) {
++    const { header, inheritedEventCount, documents } = entry
++    if (liveById.has(header.id)) yield { sql: 'DELETE FROM temp.live_docs WHERE session_id = ?', params: [header.id] }
++    yield {
++      sql: `INSERT OR REPLACE INTO temp.live_sessions
++        (id, version, created_at, cwd, parent_session, seed_length, delegation_depth, agent_preset, fingerprint, persisted, generation)
++        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
++      params: [...headerBindings(header, inheritedEventCount), entry.fingerprint, persisted ? 1 : 0, local],
++    }
++    yield* documentWrites('temp.live_docs', documents)
++  }
++}
++
++function* documentWrites(table: 'persisted_docs' | 'temp.live_docs', documents: SessionEventSearchDocument[]): Generator<Write> {
++  let start = 0
++  while (start < documents.length) {
++    let end = start
++    let chars = 0
++    while (end < documents.length && end - start < 256 && chars < 256 * 1024) {
++      chars += documents[end++]!.text.length
++    }
++    yield { table, documents: documents.slice(start, end) }
++    start = end
++  }
++}
++
+ function selectedDocumentsSql(): { sql: string } {
+   return {
+     sql: `WITH candidates AS (
+diff --git a/packages/session-query/session-query-sqlite/src/markers.ts b/packages/session-query/session-query-sqlite/src/markers.ts
+new file mode 100644
+index 0000000000..64c6d4bba1
+--- /dev/null
++++ b/packages/session-query/session-query-sqlite/src/markers.ts
+@@ -0,0 +1,16 @@
++/** Collision-free marker inserted before an FTS5 match by `highlight()`. */
++export const FTS_HIGHLIGHT_START = '\uFDD0'
++/** Collision-free marker inserted after an FTS5 match by `highlight()`. */
++export const FTS_HIGHLIGHT_END = '\uFDD1'
++
++/**
++ * Remove reserved marker collisions before text enters FTS5 or MATCH.
++ * @param text - extracted document text or normalized caller query.
++ * @returns text with reserved noncharacters mapped to replacement characters.
++ */
++export function sanitizeFtsText(text: string): string {
++  return text
++    .replaceAll('\0', '\uFFFD')
++    .replaceAll(FTS_HIGHLIGHT_START, '\uFFFD')
++    .replaceAll(FTS_HIGHLIGHT_END, '\uFFFD')
++}
+diff --git a/packages/session-query/session-query-sqlite/src/query.ts b/packages/session-query/session-query-sqlite/src/query.ts
+index 5a67653911..dbe36b1f61 100644
+--- a/packages/session-query/session-query-sqlite/src/query.ts
++++ b/packages/session-query/session-query-sqlite/src/query.ts
+@@ -15,10 +15,8 @@ import type {
+   SessionSearchRequest,
+ } from '@deepseek-ai/dsh-session-query'
+ 
+-/** Collision-free marker inserted before an FTS5 match by `highlight()`. */
+-export const FTS_HIGHLIGHT_START = '\uFDD0'
+-/** Collision-free marker inserted after an FTS5 match by `highlight()`. */
+-export const FTS_HIGHLIGHT_END = '\uFDD1'
++import { FTS_HIGHLIGHT_START, FTS_HIGHLIGHT_END, sanitizeFtsText } from './markers.ts'
++export { FTS_HIGHLIGHT_START, FTS_HIGHLIGHT_END, sanitizeFtsText } from './markers.ts'
+ 
+ /** Largest page size whose internal lookahead remains an exact SQLite integer binding. */
+ export const SQLITE_MAX_PAGE_LIMIT = Number.MAX_SAFE_INTEGER - 1
+@@ -224,18 +222,6 @@ export function quoteFtsData(query: string): string {
+   return `"${query.replaceAll('"', '""')}"`
+ }
+ 
+-/**
+- * Remove reserved marker collisions before text enters FTS5 or MATCH.
+- * @param text - extracted document text or normalized caller query.
+- * @returns text with reserved noncharacters mapped to replacement characters.
+- */
+-export function sanitizeFtsText(text: string): string {
+-  return text
+-    .replaceAll('\0', '\uFFFD')
+-    .replaceAll(FTS_HIGHLIGHT_START, '\uFFFD')
+-    .replaceAll(FTS_HIGHLIGHT_END, '\uFFFD')
+-}
+-
+ /**
+  * Build the stable normalized request identity stored in opaque cursors.
+  * @param request - normalized request whose filter ordering is canonicalized.
+diff --git a/packages/session-query/session-query-sqlite/src/worker.ts b/packages/session-query/session-query-sqlite/src/worker.ts
+new file mode 100644
+index 0000000000..4b1078d539
+--- /dev/null
++++ b/packages/session-query/session-query-sqlite/src/worker.ts
+@@ -0,0 +1,65 @@
++/** Private single-connection FTS worker. No access to the Host's session or persistence services. */
++import { parentPort } from 'node:worker_threads'
++import type { DatabaseSync, SQLInputValue } from 'node:sqlite'
++import { openSearchDatabase, type JournalMode } from './schema.ts'
++import { sanitizeFtsText } from './markers.ts'
++import type { SessionEventSearchDocument } from '@deepseek-ai/dsh-session-query'
++
++export type Write =
++  | { sql: string; params: SQLInputValue[] }
++  | { table: 'persisted_docs' | 'temp.live_docs'; documents: SessionEventSearchDocument[] }
++
++export type Command =
++  | { op: 'open'; path: string; journalMode: JournalMode }
++  | { op: 'exec'; sql: string }
++  | { op: 'all' | 'get'; sql: string; params: SQLInputValue[] }
++  | { op: 'write'; entries: Write[] }
++  | { op: 'close' }
++
++let db: DatabaseSync | undefined
++
++async function execute(command: Command): Promise<unknown> {
++  if (command.op === 'open') {
++    db = await openSearchDatabase(command.path, command.journalMode)
++    return
++  }
++  if (!db) throw new Error('session search index is not open')
++  switch (command.op) {
++    case 'close':
++      db.close()
++      db = undefined
++      return
++    case 'exec':
++      db.exec(command.sql)
++      return
++    case 'get':
++      return db.prepare(command.sql).get(...command.params)
++    case 'all':
++      return db.prepare(command.sql).all(...command.params)
++    case 'write':
++      for (const entry of command.entries) {
++        if ('sql' in entry) {
++          db.prepare(entry.sql).run(...entry.params)
++          continue
++        }
++        const insert = db.prepare(`INSERT INTO ${entry.table}
++          (text, session_id, seq, type, time, surface, codepoint_length) VALUES (?, ?, ?, ?, ?, ?, ?)`)
++        for (const doc of entry.documents) {
++          const text = sanitizeFtsText(doc.text)
++          insert.run(text, doc.sessionId, doc.seq, doc.type, doc.time, doc.surface, Array.from(text).length)
++        }
++      }
++  }
++}
++
++const port = parentPort
++if (!port) throw new Error('session search requires a Worker')
++port.on('message', (command: Command) => {
++  void execute(command).then(
++    value => port.postMessage({ ok: true, value }),
++    (error: unknown) => {
++      const code = error instanceof Error && 'code' in error && typeof error.code === 'string' ? error.code : undefined
++      port.postMessage({ ok: false, code, error: error instanceof Error ? error.message : 'SQLite operation failed' })
++    },
++  )
++})
+diff --git a/packages/session-query/session-query-sqlite/tests/sqlite.spec.ts b/packages/session-query/session-query-sqlite/tests/sqlite.spec.ts
+index 7dfcf53abd..0e7571a5f1 100644
+--- a/packages/session-query/session-query-sqlite/tests/sqlite.spec.ts
++++ b/packages/session-query/session-query-sqlite/tests/sqlite.spec.ts
+@@ -4,6 +4,7 @@ import type { ContextFormed } from '@deepseek-ai/dsh-llm'
+ import { afterEach, describe, expect, it, vi } from 'vitest'
+ import { Context, type Fiber } from '@deepseek-ai/cordis'
+ import { brandString } from '@deepseek-ai/dsh-brand'
++import type { SearchConnection } from '../src/connection.ts'
+ import { DatabaseSync } from 'node:sqlite'
+ import { chmod, mkdtemp, rm, stat, writeFile } from 'node:fs/promises'
+ import { tmpdir } from 'node:os'
+@@ -15,6 +16,8 @@ import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
+ import type { Session, SessionEvent, SessionHeader, SessionId as SessionIdType } from '@deepseek-ai/dsh-session'
+ import SessionPersistence, {
+   SessionPersistenceNotFoundError,
++  SessionPersistenceCorruptionError,
++  SessionFormatUnsupportedError,
+   type SessionPersistenceRevision,
+   SessionReadOnlyError,
+ } from '@deepseek-ai/dsh-session-persistence'
+@@ -46,8 +49,10 @@ declare module '@deepseek-ai/dsh-llm' {
+ }
+ 
+ const temporaryDirectories: string[] = []
++const searchServices: SqliteSessionQueryEngine[] = []
+ 
+ afterEach(async () => {
++  await Promise.all(searchServices.splice(0).map(service => service.close()))
+   for (const directory of temporaryDirectories.splice(0)) {
+     await rm(directory, { recursive: true, force: true })
+   }
+@@ -213,6 +218,7 @@ async function liveContext(config: ConstructorParameters<typeof SqliteSessionQue
+   await ctx.plugin(PersistedSessionDataService)
+   await ctx.plugin(SessionProjectionRegistry)
+   await ctx.plugin(SqliteSessionQueryEngine, config)
++  searchServices.push(ctx.sessionQuery as SqliteSessionQueryEngine)
+   return ctx
+ }
+ 
+@@ -1337,6 +1343,97 @@ describe('SQLite reconciliation and source lifecycle', () => {
+     await persistence.dispose()
+   })
+ 
++  it.each([
++    new SessionPersistenceCorruptionError('unreadable', {}),
++    new SessionFormatUnsupportedError('migration refused'),
++  ])('isolates an unreadable revision, removes stale hits and retries the repaired log (%s)', async (error) => {
++    const broken = header('broken')
++    const healthy = header('healthy')
++    TestPersistence.reset([{ meta: broken, events: messageEvents('old needle') }])
++    const ctx = await liveContext()
++    await ctx.plugin(TestPersistence)
++    await ctx.sessionQuery.searchSessions({ query: 'needle' })
++    TestPersistence.set({ meta: broken, events: messageEvents('new needle') })
++    TestPersistence.set({ meta: healthy, events: messageEvents('healthy needle') })
++    TestPersistence.readEffect = entry => {
++      if (entry.meta.id === broken.id) throw error
++    }
++    await expect(ctx.sessionQuery.searchSessions({ query: 'needle' }))
++      .resolves.toMatchObject({ items: [{ header: healthy }] })
++    TestPersistence.readEffect = undefined
++    await expect(ctx.sessionQuery.searchSessions({ query: 'new' }))
++      .resolves.toMatchObject({ items: [{ header: broken }] })
++    expect(TestPersistence.reads.get(healthy.id)).toBe(1)
++  })
++
++  it('only warms a searched index and reports aggregate counts without affecting search correctness', async () => {
++    const durable = header('existing')
++    TestPersistence.reset([{ meta: durable, events: messageEvents('old needle') }])
++    const ctx = await liveContext({ path: ':memory:', openAt: 'first-search' })
++    await ctx.plugin(TestPersistence)
++    const service = ctx.sessionQuery as SqliteSessionQueryEngine
++    expect(await service.warmIndex({})).toBe(false)
++    expect(TestPersistence.listSignals).toHaveLength(0)
++    const progress = vi.fn(() => { throw new Error('progress sink disposed') })
++    await expect(service.searchSessions({ query: 'needle' }, { onIndexProgress: progress }))
++      .resolves.toMatchObject({ items: [{ header: durable }] })
++    expect(progress).toHaveBeenNthCalledWith(1, { processed: 0, total: 1 })
++    expect(progress).toHaveBeenLastCalledWith({ processed: 1, total: 1 })
++    const recent = header('recent')
++    TestPersistence.set({ meta: recent, events: messageEvents('new needle') })
++    expect(await service.warmIndex({})).toBe(true)
++    expect(TestPersistence.reads.get(recent.id)).toBe(1)
++    await expect(service.searchSessions({ query: 'new' })).resolves.toMatchObject({ items: [{ header: recent }] })
++    expect(TestPersistence.reads.get(recent.id)).toBe(1)
++    expect(TestPersistence.reads.get(durable.id)).toBe(1)
++  })
++
++  it('preempts idle work for a foreground query, declines overlaps and honors policy revocation', async () => {
++    TestPersistence.reset()
++    const ctx = await liveContext()
++    await ctx.plugin(TestPersistence)
++    const service = ctx.sessionQuery as SqliteSessionQueryEngine
++    await service.searchSessions({ query: 'needle' })
++    const controller = new AbortController()
++    controller.abort()
++    expect(await service.warmIndex({ signal: controller.signal })).toBe(false)
++    const started = Promise.withResolvers<void>()
++    const release = Promise.withResolvers<void>()
++    TestPersistence.listStarted = () => { started.resolve() }
++    TestPersistence.listGate = release.promise
++    const warm = service.warmIndex({})
++    await started.promise
++    expect(await service.warmIndex({})).toBe(false)
++    const search = service.searchSessions({ query: 'needle' })
++    expect(TestPersistence.listSignals.at(-1)?.aborted).toBe(true)
++    expect(await service.warmIndex({})).toBe(false)
++    release.resolve()
++    await expect(warm).resolves.toBe(false)
++    await expect(search).resolves.toEqual({ items: [] })
++  })
++
++  it('cancels between worker batches, rolls back the whole generation, and keeps the connection usable', async () => {
++    TestPersistence.reset(Array.from({ length: 160 }, (_, i) => ({
++      meta: header(`batch-${i}`), events: messageEvents('batch needle'),
++    })))
++    const ctx = await liveContext()
++    await ctx.plugin(TestPersistence)
++    const db = (ctx.sessionQuery as unknown as { _db: SearchConnection })._db
++    const controller = new AbortController()
++    const write = db.write.bind(db)
++    const spy = vi.spyOn(db, 'write').mockImplementationOnce(async entries => {
++      await write(entries)
++      controller.abort()
++    })
++    await expect(ctx.sessionQuery.searchSessions({ query: 'needle' }, { signal: controller.signal }))
++      .rejects.toThrow(expectCode('SESSION_QUERY_ABORTED'))
++    expect(spy).toHaveBeenCalledTimes(1)
++    expect(await db.get('SELECT COUNT(*) AS count FROM persisted_sessions')).toEqual({ count: 0 })
++    const page = await ctx.sessionQuery.searchSessions({ query: 'needle' })
++    expect(page.items).toHaveLength(20)
++    expect(spy.mock.calls.length).toBeGreaterThan(2)
++  })
++
+   it('recovers on the next search after source and SQLite transaction failures', async () => {
+     TestPersistence.reset([{ meta: header('durable'), events: messageEvents('durable needle') }])
+     const ctx = await liveContext()
+@@ -1355,14 +1452,14 @@ describe('SQLite reconciliation and source lifecycle', () => {
+ 
+     const live = await createLiveSession(ctx, { id: brandString<SessionId>('live'), seed: messageEvents('base') })
+     await ctx.sessionQuery.searchEvents({ sessionId: live.id, query: 'base' })
+-    const db = (ctx.sessionQuery as unknown as { _db: DatabaseSync })._db
+-    db.exec('PRAGMA query_only = ON')
++    const db = (ctx.sessionQuery as unknown as { _db: SearchConnection })._db
++    await db.exec('PRAGMA query_only = ON')
+     live.append('user/message', createUserMessage({
+       content: [{ type: 'text', text: 'retry needle' }], source: { kind: 'user' },
+     }), { surfaceOp: 'append' })
+     await expect(ctx.sessionQuery.searchEvents({ sessionId: live.id, query: 'needle' }))
+       .rejects.toThrow(expectCode('SESSION_QUERY_INDEX_FAILED'))
+-    db.exec('PRAGMA query_only = OFF')
++    await db.exec('PRAGMA query_only = OFF')
+     // seq 2: one-event seed, end-seed, then the live message.
+     await expect(ctx.sessionQuery.searchEvents({ sessionId: live.id, query: 'needle' }))
+       .resolves.toMatchObject({ items: [{ seq: SessionSeq(2) }] })
+@@ -1811,8 +1908,8 @@ describe('SQLite schema, cancellation, and real persistence integration', () =>
+     releaseActive()
+     await expect(active).rejects.toThrow(expectCode('SESSION_QUERY_ABORTED'))
+ 
+-    const db = (ctx.sessionQuery as unknown as { _db: DatabaseSync })._db
+-    expect(db.prepare('SELECT COUNT(*) AS count FROM persisted_sessions').get()).toEqual({ count: 0 })
++    const db = (ctx.sessionQuery as unknown as { _db: SearchConnection })._db
++    expect(await db.get('SELECT COUNT(*) AS count FROM persisted_sessions')).toEqual({ count: 0 })
+     await expect(ctx.sessionQuery.searchSessions({ query: 'needle' }))
+       .resolves.toMatchObject({ items: [{ header: { id: brandString<SessionId>('uncommitted') } }] })
+   })
+@@ -1839,7 +1936,7 @@ describe('SQLite schema, cancellation, and real persistence integration', () =>
+     TestPersistence.reset()
+     const ctx = await liveContext()
+     const internals = ctx.sessionQuery as unknown as {
+-      _db: DatabaseSync
++      _db: SearchConnection
+       _ready: Promise<void>
+       _ensureReady(signal: AbortSignal | undefined): Promise<void>
+     }
+@@ -1852,7 +1949,7 @@ describe('SQLite schema, cancellation, and real persistence integration', () =>
+       readyWaitStarted.resolve(undefined)
+       return pending
+     })
+-    const prepare = vi.spyOn(internals._db, 'prepare')
++    const prepare = vi.spyOn(internals._db, 'all')
+     const reason = new Error('cancelled after readiness')
+     const controller = new AbortController()
+     const pending = ctx.sessionQuery.searchSessions({ query: 'needle' }, { signal: controller.signal })
+diff --git a/packages/session-query/session-query-sqlite/tsdown.config.ts b/packages/session-query/session-query-sqlite/tsdown.config.ts
+new file mode 100644
+index 0000000000..75000c3ced
+--- /dev/null
++++ b/packages/session-query/session-query-sqlite/tsdown.config.ts
+@@ -0,0 +1,25 @@
++import { defineConfig } from 'tsdown'
++
++/** Build the service and its path-loaded SQLite Worker as separate bundles. */
++export default defineConfig(({ env }) => env?.DSH_BUILD_FACE === 'client' ? [] : [
++  {
++    entry: ['lib/types/index.js'],
++    outDir: 'lib',
++    format: ['esm'],
++    platform: 'node',
++    target: 'es2024',
++    fixedExtension: false,
++    dts: false,
++    clean: false,
++  },
++  {
++    entry: ['lib/types/worker.js'],
++    outDir: 'lib',
++    format: ['cjs'],
++    platform: 'node',
++    target: 'es2024',
++    fixedExtension: false,
++    dts: false,
++    clean: false,
++  },
++])
 diff --git a/packages/session/session-persistence-jsonl/src/index.ts b/packages/session/session-persistence-jsonl/src/index.ts
 index d96acb8114..a6b771f6d4 100644
 --- a/packages/session/session-persistence-jsonl/src/index.ts
@@ -15945,292 +17699,310 @@ index faef07e3f2..31a4468fbd 100644
  
    it('create rejects an id already on disk under a different project directory', async () => {
 diff --git a/packages/session/working-directory/README.i18n.yaml b/packages/session/working-directory/README.i18n.yaml
-index 204d89c811..262381de17 100644
+index 204d89c811..7558697ac8 100644
 --- a/packages/session/working-directory/README.i18n.yaml
 +++ b/packages/session/working-directory/README.i18n.yaml
-@@ -3,14 +3,14 @@
- # After editing either side, bring the other along and re-record with:
- #   pnpm run verify-translation-pairing --write packages/session/working-directory/README.md
- /:
--  en: 3c5e9c43149f762a
--  zh: 2c4dfa00b49c5c4b
-+  en: 29874180e65769d4
-+  zh: ed48e072c5cf7d5f
- /deepseek-ai-dsh-working-directory:
-   en: 95a830627ed07991
-   zh: 91d15dd147bc21ab
- /deepseek-ai-dsh-working-directory/summary:
--  en: 2f4bef19644925fe
--  zh: 8f4bb681703ffa04
-+  en: bcf8d6a82edd968a
-+  zh: bbf290bcc922f8b6
- /deepseek-ai-dsh-working-directory/table-of-contents:
-   en: d152484eb41ac6b4
-   zh: 87d7d2dbd7777429
 @@ -39,8 +39,8 @@
    en: a835733e2e717407
    zh: 976c4e24be0ef861
  /deepseek-ai-dsh-working-directory/known-limitations-and-deferred-work:
 -  en: a0ec18f894fae207
 -  zh: a38b9c5cc49c3540
-+  en: 4f6dba7d5e338bd5
-+  zh: 197de5e8358ca2f9
++  en: aed6741720db0232
++  zh: 8d4fd5fc60aed36b
  /deepseek-ai-dsh-working-directory/known-limitations-and-deferred-work/dev-note:
    en: e67f633dc6fe7773
    zh: a4b126f9a4eaca6f
 diff --git a/packages/session/working-directory/README.md b/packages/session/working-directory/README.md
-index 11066652c5..aadd949836 100644
+index 11066652c5..b37a75ce2a 100644
 --- a/packages/session/working-directory/README.md
 +++ b/packages/session/working-directory/README.md
-@@ -1,5 +1,5 @@
- ---
--description: "Change one Session’s working directory while existing processes retain theirs. The selected directory survives replay, and each change queues a notice for the model. A missing directory restores the original project when it remains available."
-+description: "Change one Session’s working directory while existing processes retain theirs. The selected directory survives replay, and each change queues a notice for the model. A missing directory restores the original project, then a configured default directory, then the home directory (a `词元工坊` subfolder of it on Windows)."
- kind: "package-reference"
- ---
+@@ -83,6 +83,7 @@ Append-only: a notice follows retained history and leaves the stable system-prom
  
-@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
- 
- ## Summary
- 
--Change one Session’s working directory while existing processes retain theirs. The selected directory survives replay, and each change queues a notice for the model. A missing directory restores the original project when it remains available.
-+Change one Session’s working directory while existing processes retain theirs. The selected directory survives replay, and each change queues a notice for the model. A missing directory restores the original project, then a configured default directory, then the home directory (a `词元工坊` subfolder of it on Windows).
- 
- ## Table of Contents
- 
-@@ -84,7 +84,7 @@ Append-only: a notice follows retained history and leaves the stable system-prom
  <a id="known-limitations-and-deferred-work"></a>
  
++- **Legacy automatic fallback** — When a local move away from the original project is immediately followed by its matching Host recovery notice, replay uses the original project. Manual moves and unconfirmed changes remain in effect. Reconnect an offline drive and retry in the same Session.
  - **Stored directory changes** — a Session stored by an earlier release resumes in its original project, even when it had entered a worktree or its model had changed directory. `enter_worktree` or another Host move returns it to the worktree.
--- **Missing original project** — when the current directory and the original project are both unavailable, `ensure` rejects; `dsh-working-directory-context` calls it before every prompt assembly, so every model turn fails, including chat-only turns. The service does not choose or recreate a repository. Restore the original directory, or use SDK `setWorkingDirectory` (`set_working_directory` in Python) or `ctx.workingDirectory.set` to select an existing absolute directory before retrying. Existing shells retain their process-local directories.
-+- **Missing original project** — when the current directory and the original project are both unavailable, the Session moves to a configured `defaultDirectory`, then to the user's home directory (a `词元工坊` subfolder of it on Windows), and injects the recovery notice; prompt assembly rejects model turns only when all of them are unavailable. An omitted `defaultDirectory` is the launch directory and is never a recovery target. The service does not recreate a repository. Existing shells retain their process-local directories.
+ - **Missing original project** — when the current directory and the original project are both unavailable, `ensure` rejects; `dsh-working-directory-context` calls it before every prompt assembly, so every model turn fails, including chat-only turns. The service does not choose or recreate a repository. Restore the original directory, or use SDK `setWorkingDirectory` (`set_working_directory` in Python) or `ctx.workingDirectory.set` to select an existing absolute directory before retrying. Existing shells retain their process-local directories.
  
- <a id="dev-note"></a>
- ### Dev Note
 diff --git a/packages/session/working-directory/README.zh.md b/packages/session/working-directory/README.zh.md
-index 497b68cc17..53f6207fcc 100644
+index 497b68cc17..d5ae73dda9 100644
 --- a/packages/session/working-directory/README.zh.md
 +++ b/packages/session/working-directory/README.zh.md
-@@ -1,5 +1,5 @@
- ---
--description: "改变一个 Session 的工作目录，同时保留已有进程各自的目录。所选目录可通过回放恢复，且每次变更都会为模型排入一条通知。当前目录消失时，只要原始项目仍然存在，就恢复到原始项目。"
-+description: "改变一个 Session 的工作目录，同时保留已有进程各自的目录。所选目录可通过回放恢复，且每次变更都会为模型排入一条通知。当前目录消失时，依次恢复到原始项目、已配置的默认目录、用户主目录（Windows 上是其中的 `词元工坊` 子文件夹）。"
- kind: "package-reference"
- ---
+@@ -83,6 +83,7 @@ Session 投影拥有当前目录，并通过 Session observation 暴露它，因
  
-@@ -9,7 +9,7 @@ kind: "package-reference"
- 
- ## 概述
- 
--改变一个 Session 的工作目录，同时保留已有进程各自的目录。所选目录可通过回放恢复，且每次变更都会为模型排入一条通知。当前目录消失时，只要原始项目仍然存在，就恢复到原始项目。
-+改变一个 Session 的工作目录，同时保留已有进程各自的目录。所选目录可通过回放恢复，且每次变更都会为模型排入一条通知。当前目录消失时，依次恢复到原始项目、已配置的默认目录、用户主目录（Windows 上是其中的 `词元工坊` 子文件夹）。
- 
- ## 目录
- 
-@@ -84,7 +84,7 @@ Session 投影拥有当前目录，并通过 Session observation 暴露它，因
  <a id="known-limitations-and-deferred-work"></a>
  
++- **旧版自动回退** — 如果从原项目切换到其他本地目录后紧接着有匹配的宿主自动恢复通知，重放时使用会话的原始项目。手动切换与无法确认的变更保持原样。磁盘重新连接后，在原会话重试即可。
  - **已存储的目录变更** — 早期版本存储的 Session 在原始项目中恢复，即使它进入过工作树或模型切换过目录。`enter_worktree` 或其他 Host 移动可以让它回到工作树。
--- **原始项目缺失** — 当前目录与原始项目均不可用时，`ensure` 会拒绝；`dsh-working-directory-context` 在每次提示词组装之前调用它，因此每个模型轮次都会失败，包括纯聊天轮次。服务不会另选或重建仓库。请先恢复原始目录，或通过 SDK 的 `setWorkingDirectory`（Python 中为 `set_working_directory`）或 `ctx.workingDirectory.set` 选择现有的绝对目录，再重试。已有 shell 保留各自进程的目录。
-+- **原始项目缺失** — 当前目录与原始项目均不可用时，Session 依次换到已配置的 `defaultDirectory`、用户主目录（Windows 上是其中的 `词元工坊` 子文件夹），并注入恢复提示；都不可用时，提示词组装才拒绝模型轮次。未配置 `defaultDirectory` 时它是启动目录，不作为恢复目标。服务不会重建仓库。已有 shell 保留各自进程的工作目录。
+ - **原始项目缺失** — 当前目录与原始项目均不可用时，`ensure` 会拒绝；`dsh-working-directory-context` 在每次提示词组装之前调用它，因此每个模型轮次都会失败，包括纯聊天轮次。服务不会另选或重建仓库。请先恢复原始目录，或通过 SDK 的 `setWorkingDirectory`（Python 中为 `set_working_directory`）或 `ctx.workingDirectory.set` 选择现有的绝对目录，再重试。已有 shell 保留各自进程的目录。
  
- <a id="dev-note"></a>
- ### 开发备注
-diff --git a/packages/session/working-directory/src/fallback.ts b/packages/session/working-directory/src/fallback.ts
-new file mode 100644
-index 0000000000..1568411a04
---- /dev/null
-+++ b/packages/session/working-directory/src/fallback.ts
-@@ -0,0 +1,36 @@
-+/**
-+ * TokenWorks: the directory a Session recovers into when its project is gone.
-+ * @module @deepseek-ai/dsh-working-directory/fallback
-+ */
-+
-+import { win32 } from 'node:path'
-+
-+/**
-+ * TokenWorks: recovery folder created under the home directory on Windows. It matches
-+ * `CAMPUS_WORKSPACE_SUBFOLDER` in the desktop app's `campus-workspace-folder.ts`, so choosing a
-+ * protected folder and losing a project directory send the user to the same place.
-+ */
-+export const WINDOWS_HOME_FALLBACK_FOLDER = '词元工坊'
-+
-+/** The home-directory recovery target, and whether it has to be created first. */
-+export interface HomeRecovery {
-+  /** Absolute directory used when the original project and any configured default are gone. */
-+  readonly path: string
-+  /** Whether the directory may be missing on first use. */
-+  readonly create: boolean
-+}
-+
-+/**
-+ * Resolve the home-directory recovery target for a platform.
-+ * Windows recovers into a subfolder because its sandbox refuses a workspace that is, or contains,
-+ * the home directory (`SANDBOX_PROTECTED_WORKSPACE`): the standing inheritable low-integrity label
-+ * would blank shortcut icons and lower the rights of programs started from there. Other platforms
-+ * recover into the home directory itself.
-+ * @param platform - platform whose recovery directory is resolved.
-+ * @param home - absolute home directory.
-+ * @returns the recovery directory and whether it may have to be created.
-+ */
-+export function homeRecovery(platform: NodeJS.Platform, home: string): HomeRecovery {
-+  if (platform !== 'win32') return { path: home, create: false }
-+  return { path: win32.join(home, WINDOWS_HOME_FALLBACK_FOLDER), create: true }
-+}
 diff --git a/packages/session/working-directory/src/index.ts b/packages/session/working-directory/src/index.ts
-index ee8ac4dcfc..95111c4461 100644
+index ee8ac4dcfc..e4dd8c6f1a 100644
 --- a/packages/session/working-directory/src/index.ts
 +++ b/packages/session/working-directory/src/index.ts
-@@ -3,6 +3,8 @@
-  * @module @deepseek-ai/dsh-working-directory
-  */
- 
-+import { mkdir } from 'node:fs/promises'
-+import { homedir } from 'node:os'
- import { isAbsolute } from 'node:path'
- import { Context, Service } from '@deepseek-ai/cordis'
- import z from '@deepseek-ai/schemastery'
-@@ -13,6 +15,7 @@ import { createUserMessage } from '@deepseek-ai/dsh-llm'
- import type { Session } from '@deepseek-ai/dsh-session'
+@@ -10,7 +10,7 @@ import { z as zod } from 'zod'
+ import type { Agent } from '@deepseek-ai/dsh-agent'
+ import type {} from '@deepseek-ai/dsh-fs'
+ import { createUserMessage } from '@deepseek-ai/dsh-llm'
+-import type { Session } from '@deepseek-ai/dsh-session'
++import type { Session, SessionEvent } from '@deepseek-ai/dsh-session'
  import type { ProjectionHandle } from '@deepseek-ai/dsh-session-projection'
  import { WorkingDirectoryError } from './error.ts'
-+import { homeRecovery } from './fallback.ts'
  
- export type * from './types.ts'
- export { WorkingDirectoryError, type WorkingDirectoryErrorCode } from './error.ts'
-@@ -107,6 +110,8 @@ export class WorkingDirectoryService extends Service {
+@@ -84,6 +84,42 @@ declare module '@deepseek-ai/dsh-session/types' {
+   }
+ }
+ 
++const directorySchema = zod.string().min(1).refine(isAbsolute).nullable()
++const directoryState = zod.object({ origin: directorySchema, cwd: directorySchema, pendingNotice: zod.boolean() })
++type DirectoryState = zod.infer<typeof directoryState>
++
++/**
++ * TokenWorks used to persist a move to home or a deployment default when a volume was offline.
++ * Only the adjacent Host injection distinguishes that move from an intentional selection. Never
++ * infer it from a path or user text. Replay from the original header without rewriting the log.
++ * @param state - recorded project, effective directory, and whether the next event can confirm a move.
++ * @param event - next committed event.
++ * @returns the directory state visible to both live and detached readers.
++ */
++function foldDirectory(state: DirectoryState, event: SessionEvent): DirectoryState {
++  const { origin, cwd, pendingNotice } = state
++  if (event.type === 'workspace-root/change') {
++    const next = event.data.cwd
++    // A recovery from a temporary worktree can legitimately name the canonical path of a
++    // symlinked project. Only undo departures from the project itself.
++    const candidate = event.data.host === undefined && origin !== null && cwd === origin && next !== origin
++    return { origin, cwd: next, pendingNotice: candidate }
++  }
++  if (!pendingNotice) return state
++  if (event.type === 'agent/inbox/spliced' && event.data.target === 'next-step' && event.data.inserted.length === 1) {
++    const notice = event.data.inserted[0]
++    const block = notice?.content[0]
++    // Moving a conversation between workspaces can replace header.cwd. The old source path in
++    // the notice then differs from the header. Only the header can supply the recovery target.
++    if (notice?.source.kind === 'working-directory' && notice.content.length === 1 && block?.type === 'text'
++      && block.text.startsWith('The working directory "')
++      && block.text.endsWith(`" is unavailable. The working directory is now ${JSON.stringify(cwd)}.`)) {
++      return { origin, cwd: origin, pendingNotice: false }
++    }
++  }
++  return { origin, cwd, pendingNotice: false }
++}
++
+ /** Deployment default for Sessions without an original project directory. */
+ export interface Config {
+   /** Absolute execution-world fallback directory; omitted values use the launch directory. */
+@@ -107,11 +143,12 @@ export class WorkingDirectoryService extends Service {
  
    /** Absolute deployment fallback for Sessions with no recorded original directory. */
    readonly defaultDirectory: string
-+  /** Whether the deployment named `defaultDirectory`; the launch directory is never a recovery target. */
-+  private readonly defaultConfigured: boolean
++  private readonly configuredDefault: string | undefined
    private readonly pending = new WeakMap<Session, Promise<void>>()
    private readonly operations = new Set<Promise<unknown>>()
    private readonly lifecycle = new AbortController()
-@@ -119,6 +124,7 @@ export class WorkingDirectoryService extends Service {
+ 
+-  private workingDirectoryProjectionHandle!: ProjectionHandle<string | null>
++  private workingDirectoryProjectionHandle!: ProjectionHandle<DirectoryState>
+   private hostProjectionHandle!: ProjectionHandle<{ readonly id: string; readonly cwd: string } | null>
+ 
+   constructor(ctx: Context, config: Config) {
+@@ -119,18 +156,18 @@ export class WorkingDirectoryService extends Service {
      const directory = config.defaultDirectory ?? process.cwd()
      if (!isAbsolute(directory)) throw new Error('working-directory: defaultDirectory must be absolute')
      this.defaultDirectory = directory
-+    this.defaultConfigured = config.defaultDirectory !== undefined
++    this.configuredDefault = config.defaultDirectory
    }
  
    protected async [Service.init](): Promise<void> {
-@@ -198,12 +204,28 @@ export class WorkingDirectoryService extends Service {
-         return current
-       }
-       const original = agent.session.header.cwd ?? this.defaultDirectory
--      const restored = await this.directory(original, original, control, () => new WorkingDirectoryError(
-+      // TokenWorks: the original project is often the same renamed or deleted folder; fall back to
-+      // the configured default directory, then the home recovery directory, so the session keeps working.
-+      // An unconfigured default is the Host's launch directory (the Desktop plugin profile, which the
-+      // Host loads code from), so it is skipped.
-+      const home = homeRecovery(process.platform, homedir())
-+      const fallbacks = this.defaultConfigured ? [this.defaultDirectory, home.path] : [home.path]
-+      for (const candidate of new Set([original, ...fallbacks])) {
-+        // TokenWorks: the Windows recovery folder does not exist yet; create it here, so a real
-+        // failure (EACCES, a file in the way) surfaces instead of reading as a missing directory.
-+        if (home.create && candidate === home.path) await mkdir(candidate, { recursive: true })
-+        const restored = await this.directory(candidate, candidate, control).catch((error: unknown) => {
-+          if (error instanceof WorkingDirectoryError && error.code === 'WORKING_DIRECTORY_NOT_FOUND') return null
-+          throw error
-+        })
-+        if (restored === null) continue
-+        this.commit(agent, restored, true, control)
-+        return restored
-+      }
-+      throw new WorkingDirectoryError(
-         `working-directory: directory does not exist: ${JSON.stringify(original)}; the current working directory ${JSON.stringify(current)} is also unavailable`,
-         'WORKING_DIRECTORY_UNAVAILABLE',
--      ))
--      this.commit(agent, restored, true, control)
--      return restored
-+      )
-     }))
+     const ctx = this.ctx
+-    const directorySchema = zod.string().min(1).refine(isAbsolute).nullable()
+     this.workingDirectoryProjectionHandle = await ctx.sessionProjections.register({
+       key: 'workingDirectory',
+-      stateVersion: 3,
+-      stateSchema: directorySchema,
+-      init: header => header.cwd ?? null,
+-      apply: (state, event) => event.type === 'workspace-root/change' ? event.data.cwd : state,
+-      wire: { viewSchema: directorySchema, view: state => state },
++      stateVersion: 4,
++      stateSchema: directoryState,
++      init: header => ({ origin: header.cwd ?? null, cwd: header.cwd ?? null, pendingNotice: false }),
++      apply: foldDirectory,
++      wire: { viewSchema: directorySchema, view: state => state.cwd },
+     })
+     const hostSchema = zod.object({ id: zod.string().min(1), cwd: zod.string() }).nullable()
+     this.hostProjectionHandle = await ctx.sessionProjections.register({
+@@ -161,7 +198,7 @@ export class WorkingDirectoryService extends Service {
+    * default when none is recorded.
+    */
+   get(session: Session): string {
+-    return this.workingDirectoryProjectionHandle.stateOf(session) ?? this.defaultDirectory
++    return this.workingDirectoryProjectionHandle.stateOf(session).cwd ?? this.defaultDirectory
    }
  
+   /**
+@@ -192,16 +229,19 @@ export class WorkingDirectoryService extends Service {
+       control.throwIfAborted()
+       agent.ctx.fiber.assertActive()
+       if (info?.type === 'directory') {
+-        if (this.workingDirectoryProjectionHandle.stateOf(agent.session) === null) {
++        if (this.workingDirectoryProjectionHandle.stateOf(agent.session).cwd === null) {
+           agent.session.append('workspace-root/change', { cwd: current })
+         }
+         return current
+       }
+-      const original = agent.session.header.cwd ?? this.defaultDirectory
+-      const restored = await this.directory(original, original, control, () => new WorkingDirectoryError(
+-        `working-directory: directory does not exist: ${JSON.stringify(original)}; the current working directory ${JSON.stringify(current)} is also unavailable`,
++      // Never turn a missing mount into a grant for home or the Host's launch directory.
++      const original = agent.session.header.cwd ?? this.configuredDefault
++      const unavailable = () => new WorkingDirectoryError(
++        `工作区暂时不可用（${original ?? current}）。请检查磁盘连接或文件夹位置，恢复后继续。如已移动文件夹，请将会话移到新的工作区。`,
+         'WORKING_DIRECTORY_UNAVAILABLE',
+-      ))
++      )
++      if (original === undefined || original === current) throw unavailable()
++      const restored = await this.directory(original, original, control, unavailable)
+       this.commit(agent, restored, true, control)
+       return restored
+     }))
+diff --git a/packages/session/working-directory/tests/stored-changes.spec.ts b/packages/session/working-directory/tests/stored-changes.spec.ts
+index 8bd73cd8b6..a73d3bb1af 100644
+--- a/packages/session/working-directory/tests/stored-changes.spec.ts
++++ b/packages/session/working-directory/tests/stored-changes.spec.ts
+@@ -104,6 +104,7 @@ describe('stored working-directory/change events', () => {
+     f.harness.claim(agent, 'next-step', 1)
+     await rm(f.worktree, { recursive: true })
+     await expect(f.ctx.workingDirectory.ensure(agent)).resolves.toBe(f.project)
++    expect(await f.directories(agent.session)).toEqual([f.project, f.project, f.project])
+     expect(f.harness.claim(agent, 'next-step', 1).map(message => message.content.map(block => block.type === 'text' ? block.text : '').join(''))).toEqual([
+       `The working directory ${JSON.stringify(f.worktree)} is unavailable. The working directory is now ${JSON.stringify(f.project)}.`,
+     ])
 diff --git a/packages/session/working-directory/tests/working-directory.spec.ts b/packages/session/working-directory/tests/working-directory.spec.ts
-index b587de5e09..a98214522d 100644
+index b587de5e09..3dcffa7c2c 100644
 --- a/packages/session/working-directory/tests/working-directory.spec.ts
 +++ b/packages/session/working-directory/tests/working-directory.spec.ts
-@@ -1,5 +1,5 @@
- import { mkdtemp, mkdir, realpath, rm, writeFile } from 'node:fs/promises'
--import { tmpdir } from 'node:os'
-+import { homedir, tmpdir } from 'node:os'
+@@ -1,9 +1,10 @@
+-import { mkdtemp, mkdir, realpath, rm, writeFile } from 'node:fs/promises'
++import { mkdtemp, mkdir, realpath, rename, rm, writeFile } from 'node:fs/promises'
+ import { tmpdir } from 'node:os'
  import { join } from 'node:path'
  import { setImmediate } from 'node:timers/promises'
  import { Context } from '@deepseek-ai/cordis'
-@@ -9,6 +9,17 @@ import WorkingDirectory, { type Config as WorkingDirectoryConfig } from '@deepse
+ import { describe, expect, it, vi } from 'vitest'
++import { createUserMessage } from '@deepseek-ai/dsh-llm'
+ import LocalFileSystem from '@deepseek-ai/dsh-fs-local'
+ import WorkingDirectory, { type Config as WorkingDirectoryConfig } from '@deepseek-ai/dsh-working-directory'
  import { createLiveSession, mountAgentLoopTestDependencies, mountAgentLoopTestHarness } from '@deepseek-ai/dsh-agent-loop-testkit'
- import type { SessionId } from '@deepseek-ai/dsh-session'
- import { brandString } from '@deepseek-ai/dsh-brand'
-+import { homeRecovery, WINDOWS_HOME_FALLBACK_FOLDER } from '../src/fallback.ts'
-+
-+/**
-+ * TokenWorks: the directory `ensure()` recovers into, once the recovery directory exists.
-+ * @returns the canonical home recovery directory for this platform.
-+ */
-+async function recoveredHome(): Promise<string> {
-+  return process.platform === 'win32'
-+    ? realpath(join(homedir(), WINDOWS_HOME_FALLBACK_FOLDER))
-+    : realpath(homedir())
-+}
- 
- async function fixture(config?: (root: string) => WorkingDirectoryConfig) {
-   const root = await realpath(await mkdtemp(join(tmpdir(), 'dsh-working-directory-')))
-@@ -146,19 +157,43 @@ describe('Session working directories', () => {
+@@ -146,21 +147,81 @@ describe('Session working directories', () => {
      })])
    })
  
 -  it('reports a missing original project and permits an explicit directory change to recover', async () => {
 -    await using f = await fixture()
-+  it('falls back to the configured default when the original project is also missing', async () => {
-+    await using f = await fixture(root => ({ defaultDirectory: root }))
-     const origin = join(f.root, 'original')
+-    const origin = join(f.root, 'original')
++  it.each([false, true])('waits for the project instead of changing roots (configured default: %s)', async configured => {
++    await using f = await fixture(root => configured ? { defaultDirectory: root } : {})
++    const origin = join(f.root, 'project')
++    const offline = join(f.root, 'offline')
      await mkdir(origin)
-     const agent = await f.harness.create(brandString<SessionId>('removed-origin'), {}, { cwd: origin })
-+    f.harness.claim(agent, 'next-step', 1)
-     await rm(origin, { recursive: true })
+-    const agent = await f.harness.create(brandString<SessionId>('removed-origin'), {}, { cwd: origin })
+-    await rm(origin, { recursive: true })
 -    await expect(f.ctx.workingDirectory.ensure(agent)).rejects.toThrow('directory does not exist')
--    await expect(f.ctx.workingDirectory.ensure(agent)).rejects.toMatchObject({
++    const agent = await f.harness.create(brandString<SessionId>('missing-project'), {}, { cwd: origin })
++    await rename(origin, offline)
+     await expect(f.ctx.workingDirectory.ensure(agent)).rejects.toMatchObject({
 -      name: 'WorkingDirectoryError',
 -      code: 'WORKING_DIRECTORY_UNAVAILABLE',
 -      message: expect.stringContaining('is also unavailable') as string,
--    })
--    await expect(f.ctx.workingDirectory.set(agent, f.root)).resolves.toBe(f.root)
-+    await expect(f.ctx.workingDirectory.ensure(agent)).resolves.toBe(f.root)
-+    expect(f.harness.claim(agent, 'next-step', 1)).toEqual([expect.objectContaining({
-+      content: [{ type: 'text', text: `The working directory ${JSON.stringify(origin)} is unavailable. The working directory is now ${JSON.stringify(f.root)}.` }],
-+    })])
-+  })
-+
-+  it('falls back to the home directory when the original project and the default are missing', async () => {
-+    const missing = join(tmpdir(), `dsh-working-directory-missing-${process.pid}`)
-+    await using f = await fixture(() => ({ defaultDirectory: missing }))
-+    const origin = join(f.root, 'original')
-+    await mkdir(origin)
-+    const agent = await f.harness.create(brandString<SessionId>('removed-origin-home'), {}, { cwd: origin })
-+    await rm(origin, { recursive: true })
-+    await expect(f.ctx.workingDirectory.ensure(agent)).resolves.toBe(await recoveredHome())
-+  })
-+
-+  it('skips the launch directory and uses the home directory when no default is configured', async () => {
-+    await using f = await fixture()
-+    const origin = join(f.root, 'original')
-+    await mkdir(origin)
-+    const agent = await f.harness.create(brandString<SessionId>('removed-origin-launch'), {}, { cwd: origin })
-+    await rm(origin, { recursive: true })
-+    expect(f.ctx.workingDirectory.defaultDirectory).toBe(process.cwd())
-+    await expect(f.ctx.workingDirectory.ensure(agent)).resolves.toBe(await recoveredHome())
-+  })
-+
-+  it('TokenWorks: recovers into a subfolder of the home directory on Windows only', () => {
-+    expect(homeRecovery('win32', 'C:\\Users\\u')).toEqual({ path: 'C:\\Users\\u\\词元工坊', create: true })
-+    expect(homeRecovery('darwin', '/Users/u')).toEqual({ path: '/Users/u', create: false })
-+    expect(homeRecovery('linux', '/home/u')).toEqual({ path: '/home/u', create: false })
++      code: 'WORKING_DIRECTORY_UNAVAILABLE', message: expect.stringContaining('请检查磁盘连接') as string,
+     })
++    expect(f.ctx.workingDirectory.get(agent.session)).toBe(origin)
++    expect(f.harness.claim(agent, 'next-step', 1)).toEqual([])
++    await rename(offline, origin)
++    await expect(f.ctx.workingDirectory.ensure(agent)).resolves.toBe(origin)
++    expect(agent.session.snapshotEvents().filter(event => event.type === 'workspace-root/change')).toEqual([])
++    await rename(origin, offline)
+     await expect(f.ctx.workingDirectory.set(agent, f.root)).resolves.toBe(f.root)
    })
  
++  it('repairs a legacy fallback on replay, even while offline, and respects a later explicit move', async () => {
++    await using f = await fixture()
++    const origin = join(f.root, '移动硬盘')
++    const agent = await f.harness.create(brandString<SessionId>('legacy'), {}, { cwd: origin })
++    const { session } = agent
++    session.append('workspace-root/change', { cwd: f.root })
++    agent.inject(createUserMessage({
++      source: { kind: 'working-directory' },
++      content: [{ type: 'text', text: `The working directory ${JSON.stringify(origin)} is unavailable. The working directory is now ${JSON.stringify(f.root)}.` }],
++    }))
++    f.harness.claim(agent, 'next-step', 1)
++    const seed = session.snapshotEvents()
++    const replay = await createLiveSession(f.ctx, {
++      id: brandString<SessionId>('legacy-replay'), meta: { cwd: origin }, seed,
++    })
++    expect(f.ctx.workingDirectory.get(replay)).toBe(origin)
++    expect(f.ctx.sessionProjections.getProjections(replay).values.workingDirectory).toBe(origin)
++    await expect(f.ctx.workingDirectory.ensure(agent)).rejects.toMatchObject({ code: 'WORKING_DIRECTORY_UNAVAILABLE' })
++    await mkdir(origin)
++    await expect(f.ctx.workingDirectory.ensure(agent)).resolves.toBe(origin)
++    expect(session.snapshotEvents()).toEqual(seed)
++    // Archive manager moves an existing conversation by updating its header, preserving events.
++    const relocated = join(f.root, 'relocated')
++    const transferred = await createLiveSession(f.ctx, {
++      id: brandString<SessionId>('relocated'), meta: { cwd: relocated }, seed,
++    })
++    expect(f.ctx.workingDirectory.get(transferred)).toBe(relocated)
++    await f.ctx.workingDirectory.set(agent, f.root)
++    const moved = await createLiveSession(f.ctx, {
++      id: brandString<SessionId>('moved-replay'), meta: { cwd: origin }, seed: session.snapshotEvents(),
++    })
++    expect(f.ctx.workingDirectory.get(moved)).toBe(f.root)
++  })
++
++  it('does not infer recovery from a default path, user text, or an unmatched notice', async () => {
++    await using f = await fixture(root => ({ defaultDirectory: root }))
++    const origin = join(f.root, 'project')
++    await mkdir(origin)
++    const agent = await f.harness.create(brandString<SessionId>('intentional'), {}, { cwd: origin })
++    const content = [{ type: 'text' as const, text: `The working directory ${JSON.stringify(origin)} is unavailable. The working directory is now ${JSON.stringify(f.root)}.` }]
++    agent.session.append('workspace-root/change', { cwd: f.root })
++    expect(f.ctx.workingDirectory.get(agent.session)).toBe(f.root)
++    agent.inject(createUserMessage({ source: { kind: 'user' }, content }))
++    agent.inject(createUserMessage({ source: { kind: 'working-directory' }, content }))
++    await expect(f.ctx.workingDirectory.ensure(agent)).resolves.toBe(f.root)
++    agent.session.append('workspace-root/change', { cwd: origin })
++    const other = join(f.root, 'other')
++    agent.session.append('workspace-root/change', { cwd: other })
++    agent.inject(createUserMessage({ source: { kind: 'working-directory' }, content }))
++    expect(f.ctx.workingDirectory.get(agent.session)).toBe(other)
++    agent.session.append('workspace-root/change', { cwd: f.root, host: { id: 'build', cwd: '/srv' } })
++    agent.inject(createUserMessage({ source: { kind: 'working-directory' }, content }))
++    expect(f.ctx.workingDirectory.get(agent.session)).toBe(f.root)
++    expect(f.ctx.workingDirectory.host(agent.session)?.id).toBe('build')
++  })
++
    it('rejects files, empty paths, and cancelled changes without changing state', async () => {
+     await using f = await fixture()
+     await writeFile(join(f.root, 'file'), '')
+@@ -196,6 +257,17 @@ describe('Session working directories', () => {
+     await expect(fixture(() => ({ defaultDirectory: 'relative/project' }))).rejects.toThrow('defaultDirectory must be absolute')
+   })
+ 
++  it('never recovers a removed selection into the implicit Host launch directory', async () => {
++    await using f = await fixture()
++    const agent = await f.harness.create(brandString<SessionId>('no-project'))
++    const temporary = join(f.root, 'temporary')
++    await mkdir(temporary)
++    await f.ctx.workingDirectory.set(agent, temporary)
++    await rm(temporary, { recursive: true })
++    await expect(f.ctx.workingDirectory.ensure(agent)).rejects.toMatchObject({ code: 'WORKING_DIRECTORY_UNAVAILABLE' })
++    expect(f.ctx.workingDirectory.get(agent.session)).toBe(temporary)
++  })
++
+   it('recovers a Session without origin metadata to its configured default', async () => {
+     await using f = await fixture(root => ({ defaultDirectory: root }))
+     const agent = await f.harness.create(brandString<SessionId>('fallback-recovery'))
 diff --git a/packages/shell/tool-bash-persistent/src/index.ts b/packages/shell/tool-bash-persistent/src/index.ts
 index ac8d11ef77..a0876ee7c1 100644
 --- a/packages/shell/tool-bash-persistent/src/index.ts
@@ -16762,6 +18534,95 @@ index dedb862f29..e24c35c5c7 100644
    it('has no todos key when tool-todo is not composed', async () => {
      const bench = await harness(false)
      seedMessage(bench.session)
+diff --git a/packages/util/official-bundles/src/bundles.ts b/packages/util/official-bundles/src/bundles.ts
+index 27a240e94c..b0ca3c0cae 100644
+--- a/packages/util/official-bundles/src/bundles.ts
++++ b/packages/util/official-bundles/src/bundles.ts
+@@ -98,11 +98,9 @@ export const ON_DEMAND_BUNDLES: readonly string[] = [
+  * `OFFICIAL_CONNECTOR_CATALOG` embeds their metadata in this order.
+  */
+ export const CONNECTOR_BUNDLES: readonly string[] = [
+-  '@deepseek-ai/dsh-feishu',
+-  '@deepseek-ai/dsh-wecom',
+-  '@deepseek-ai/dsh-dingtalk',
++  // TokenWorks (owner 2026-12-18): keep only the three connectors the school accepts;
++  // the catalog below is trimmed to match (generator reads this list).
+   '@deepseek-ai/dsh-tencent-meeting',
+   '@deepseek-ai/dsh-notion',
+   '@deepseek-ai/dsh-tencent-docs',
+-  '@deepseek-ai/dsh-linear',
+ ]
+diff --git a/packages/util/official-bundles/src/catalog.generated.ts b/packages/util/official-bundles/src/catalog.generated.ts
+index e33c71b4ff..c6f62b3e28 100644
+--- a/packages/util/official-bundles/src/catalog.generated.ts
++++ b/packages/util/official-bundles/src/catalog.generated.ts
+@@ -24,30 +24,6 @@ export const OFFICIAL_ON_DEMAND_CATALOG: readonly OfficialBundleCatalogEntry[] =
+ 
+ /** Official connector entries in `CONNECTOR_BUNDLES` order, independent of installed packages and registry availability. */
+ export const OFFICIAL_CONNECTOR_CATALOG: readonly OfficialBundleCatalogEntry[] = [
+-  {
+-    packageName: '@deepseek-ai/dsh-feishu',
+-    meta: {
+-      title: { 'de': 'Feishu', 'en': 'Feishu', 'es': 'Feishu', 'fr': 'Feishu', 'ja': 'Feishu', 'pt': 'Feishu', 'ru': 'Feishu', 'zh': '\u98DE\u4E66' },
+-      description: { 'de': 'Verwenden Sie Dokumente, Nachrichten und weitere autorisierte Funktionen von Feishu in Unterhaltungen.', 'en': 'Use Feishu documents, messages, and other authorized features in conversations.', 'es': 'Use documentos, mensajes y otras funciones autorizadas de Feishu en las conversaciones.', 'fr': 'Utilisez les documents, les messages et les autres fonctionnalit\u00E9s autoris\u00E9es de Feishu dans les conversations.', 'ja': '\u4F1A\u8A71\u306E\u4E2D\u3067 Feishu \u306E\u30C9\u30AD\u30E5\u30E1\u30F3\u30C8\u3001\u30E1\u30C3\u30BB\u30FC\u30B8\u3001\u305D\u306E\u4ED6\u306E\u627F\u8A8D\u6E08\u307F\u6A5F\u80FD\u3092\u4F7F\u7528\u3057\u307E\u3059\u3002', 'pt': 'Use documentos, mensagens e outros recursos autorizados do Feishu nas conversas.', 'ru': '\u0418\u0441\u043F\u043E\u043B\u044C\u0437\u0443\u0439\u0442\u0435 \u0434\u043E\u043A\u0443\u043C\u0435\u043D\u0442\u044B, \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u044F \u0438 \u0434\u0440\u0443\u0433\u0438\u0435 \u0440\u0430\u0437\u0440\u0435\u0448\u0451\u043D\u043D\u044B\u0435 \u0444\u0443\u043D\u043A\u0446\u0438\u0438 Feishu \u0432 \u0431\u0435\u0441\u0435\u0434\u0430\u0445.', 'zh': '\u5728\u5BF9\u8BDD\u4E2D\u4F7F\u7528\u98DE\u4E66\u6587\u6863\u3001\u6D88\u606F\u53CA\u5176\u4ED6\u5DF2\u6388\u6743\u7684\u529F\u80FD\u3002' },
+-      icon: 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzNiIgaGVpZ2h0PSIzNiIgdmlld0JveD0iMCAwIDM2IDM2IiBmaWxsPSJub25lIj48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgxLjU1NDE1MjkwOSAyLjE1Mjk2MDAwOCkgc2NhbGUoMS45ODA4MDQ0ODEpIj48cGF0aCBkPSJNOC41NjExIDguMjYyODdMOC41OTMyMiA4LjIzMDc1QzguNjE0MSA4LjIwOTg4IDguNjM2NTggOC4xODczOSA4LjY1OTA2IDguMTY2NTJMOC43MDQwMiA4LjEyMzE2TDguODM3MyA3Ljk5MTQ4TDkuMDIwMzcgNy44MTMyNEw5LjE3NjEzIDcuNjU5MDhMOS4zMjIyNiA3LjUxNDU2TDkuNDc0ODEgNy4zNjM2MUw5LjYxNDUyIDcuMjI1NTFMOS44MTA0MyA3LjAzMjgxQzkuODQ3MzcgNi45OTU4OCA5Ljg4NTkgNi45NjA1NSA5LjkyNDQ0IDYuOTI1MjJDOS45OTUxIDYuODYwOTkgMTAuMDY5IDYuNzk4MzYgMTAuMTQyOCA2LjczNzM0QzEwLjIxMTkgNi42ODI3NCAxMC4yODI1IDYuNjI5NzUgMTAuMzU0OCA2LjU3ODM2QzEwLjQ1NiA2LjUwNjEgMTAuNTYwMyA2LjQ0MDI2IDEwLjY2NjMgNi4zNzYwM0MxMC43NzA3IDYuMzE1MDEgMTAuODc4MyA2LjI1NzIgMTAuOTg3NSA2LjIwMjZDMTEuMDkwMyA2LjE1MjgyIDExLjE5NjMgNi4xMDYyNSAxMS4zMDM4IDYuMDY0NUMxMS4zNjMzIDYuMDQwNDEgMTEuNDI0MyA2LjAxOTU0IDExLjQ4NTMgNS45OTg2NkMxMS41MTU4IDUuOTg5MDMgMTEuNTQ2MyA1Ljk3Nzc5IDExLjU3ODQgNS45NjgxNUMxMS4zMDcxIDQuOTAwMjggMTAuODEwOSAzLjkwNDY4IDEwLjEyMiAzLjA0NTU2QzkuOTg4NjggMi44ODAxNiA5Ljc4NjM0IDIuNzgzODEgOS41NzQzOCAyLjc4MzgxSDMuOTQ1OThDMy44ODgxNyAyLjc4MzgxIDMuODQgMi44MzAzOCAzLjg0IDIuODg5OEMzLjg0IDIuOTIzNTIgMy44NTYwNSAyLjk1NDAzIDMuODgzMzUgMi45NzQ5MUM1LjgwMzkxIDQuMzgzMjEgNy4zOTY4OSA2LjE5Mjk3IDguNTQ4MjYgOC4yNzczMkw4LjU2MTEgOC4yNjI4N1oiIGZpbGw9IiMwMEQ2QjkiIC8+CjxwYXRoIGQ9Ik02LjMyNDI0IDEzLjIxNjhDOS4yMzA3NyAxMy4yMTY4IDExLjc2MzEgMTEuNjEyNiAxMy4wODMxIDkuMjQyMzhDMTMuMTI5NyA5LjE1ODg3IDEzLjE3NDcgOS4wNzUzNyAxMy4yMTggOC45OTAyNkMxMy4xNTIyIDkuMTE3MTIgMTMuMDc4MyA5LjIzOTE3IDEyLjk5NjQgOS4zNTQ3OEMxMi45Njc1IDkuMzk0OTMgMTIuOTM4NiA5LjQzNTA4IDEyLjkwODEgOS40NzUyMkMxMi44Njk2IDkuNTI1IDEyLjgzMSA5LjU3MTU3IDEyLjc5MDkgOS42MTgxNEMxMi43NTg4IDkuNjU1MDcgMTIuNzI2NiA5LjY5MDQgMTIuNjkyOSA5LjcyNTczQzEyLjYyNTUgOS43OTYzOCAxMi41NTQ4IDkuODYzODMgMTIuNDgwOSA5LjkyNjQ2QzEyLjQzOTIgOS45NjE3OCAxMi4zOTkxIDkuOTk1NTEgMTIuMzU1NyAxMC4wMjc2QzEyLjMwNTkgMTAuMDY2MiAxMi4yNTQ1IDEwLjEwMzEgMTIuMjAzMSAxMC4xMzY4QzEyLjE3MSAxMC4xNTkzIDEyLjEzNzMgMTAuMTgwMiAxMi4xMDM2IDEwLjIwMTFDMTIuMDY5OSAxMC4yMjE5IDEyLjAzNDUgMTAuMjQyOCAxMS45OTc2IDEwLjI2MzdDMTEuOTI1MyAxMC4zMDM4IDExLjg0OTkgMTAuMzQyNCAxMS43NzQ0IDEwLjM3NjFDMTEuNzA4NSAxMC40MDUgMTEuNjQxMSAxMC40MzIzIDExLjU3MzcgMTAuNDU4QzExLjQ5OTggMTAuNDg1MyAxMS40MjU5IDEwLjUwOTQgMTEuMzQ4OCAxMC41MzAyQzExLjIzNDggMTAuNTYyNCAxMS4xMjA4IDEwLjU4NjQgMTEuMDAzNiAxMC42MDQxQzEwLjkyMDEgMTAuNjE3IDEwLjgzMzQgMTAuNjI2NiAxMC43NDgzIDEwLjYzM0MxMC42NTgzIDEwLjYzOTQgMTAuNTY2OCAxMC42NDEgMTAuNDc1MyAxMC42NDFDMTAuMzc0MSAxMC42Mzk0IDEwLjI3MjkgMTAuNjMzIDEwLjE3MDIgMTAuNjIxOEMxMC4wOTQ3IDEwLjYxMzcgMTAuMDE5MiAxMC42MDI1IDkuOTQzNzUgMTAuNTg5N0M5Ljg3NzkxIDEwLjU3ODQgOS44MTIwOCAxMC41NjQgOS43NDYyNCAxMC41NDc5QzkuNzEwOTEgMTAuNTM5OSA5LjY3NzE5IDEwLjUzMDIgOS42NDE4NiAxMC41MjA2QzkuNTQ1NTEgMTAuNDk0OSA5LjQ0OTE2IDEwLjQ2NzYgOS4zNTI4MSAxMC40NDAzQzkuMzA0NjQgMTAuNDI1OSA5LjI1NjQ2IDEwLjQxMyA5LjIwOTg5IDEwLjM5ODZDOS4xMzc2MyAxMC4zNzc3IDkuMDY2OTggMTAuMzU1MiA4Ljk5NjMyIDEwLjMzMjdDOC45Mzg1MSAxMC4zMTUxIDguODgwNyAxMC4yOTU4IDguODIyODkgMTAuMjc2NUM4Ljc2ODI5IDEwLjI1ODkgOC43MTIwOSAxMC4yNDEyIDguNjU3NDkgMTAuMjIxOUw4LjU0NTA4IDEwLjE4MzRDOC41MDAxMiAxMC4xNjczIDguNDUzNTUgMTAuMTUxMyA4LjQwODU5IDEwLjEzNTJMOC4zMTIyNCAxMC4wOTk5QzguMjQ4MDEgMTAuMDc3NCA4LjE4Mzc4IDEwLjA1MzMgOC4xMjExNSAxMC4wMjkyQzguMDg0MjEgMTAuMDE0OCA4LjA0NzI4IDEwLjAwMTkgOC4wMTAzNSA5Ljk4NzQ4QzcuOTYwNTcgOS45NjgyMSA3LjkxMjM5IDkuOTQ4OTQgNy44NjI2MSA5LjkyOTY3QzcuODExMjMgOS45MDg3OSA3Ljc1ODIzIDkuODg3OTIgNy43MDY4NSA5Ljg2NzA0TDcuNjA1NjggOS44MjUyOUw3LjQ4MDQzIDkuNzczOUw3LjM4NDA4IDkuNzMzNzZMNy4yODQ1MiA5LjY5MDRMNy4xOTc4IDkuNjUxODZMNy4xMTkxMiA5LjYxNjUzTDcuMDM4ODMgOS41Nzk2TDYuOTU2OTMgOS41NDEwNkw2Ljg1MjU1IDkuNDkyODhMNi43NDMzNiA5LjQ0MTVDNi43MDQ4MiA5LjQyMjIzIDYuNjY2MjggOS40MDQ1NiA2LjYyNzc0IDkuMzg1MjlMNi41Mjk3OCA5LjMzNzEyQzQuODAxOTIgOC40NzQ4IDMuMjQyNjcgNy4zMTIxOCAxLjkyMjY5IDUuOTAyMjdDMS44ODI1NCA1Ljg2MDUyIDEuODE2NyA1Ljg1NzMxIDEuNzczMzUgNS44OTc0NkMxLjc1MjQ3IDUuOTE2NzMgMS43Mzk2MiA1Ljk0NTYzIDEuNzM5NjIgNS45NzQ1NEwxLjc0Mjg0IDEwLjk0MTNWMTEuMzQ0NEMxLjc0Mjg0IDExLjU3ODggMS44NTg0NSAxMS43OTcyIDIuMDUyNzYgMTEuOTI3M0MzLjMxNjU0IDEyLjc3MiA0LjgwMzUzIDEzLjIyIDYuMzI0MjQgMTMuMjE2OFoiIGZpbGw9IiMzMzcwRkYiIC8+CjxwYXRoIGQ9Ik0xNC44NjU2IDYuMjE1MzlDMTMuODg0NCA1LjczNTI1IDEyLjc2MTkgNS42MzI0OCAxMS43MTAxIDUuOTI3OTVDMTEuNjY1MiA1Ljk0MDc5IDExLjYyMTggNS45NTM2NCAxMS41Nzg0IDUuOTY2NDlDMTEuNTQ3OSA1Ljk3NjEyIDExLjUxNzQgNS45ODU3NiAxMS40ODUzIDUuOTk3QzExLjQyNDMgNi4wMTc4NyAxMS4zNjMzIDYuMDQwMzYgMTEuMzAzOSA2LjA2Mjg0QzExLjE5NjMgNi4xMDQ1OSAxMS4wOTE5IDYuMTUxMTYgMTAuOTg3NSA2LjIwMDk0QzEwLjg3ODMgNi4yNTM5MyAxMC43NzA3IDYuMzExNzQgMTAuNjY2MyA2LjM3Mjc2QzEwLjU1ODggNi40MzUzOSAxMC40NTYgNi41MDI4MyAxMC4zNTQ4IDYuNTc1MDlDMTAuMjgyNSA2LjYyNjQ4IDEwLjIxMTkgNi42Nzk0NyAxMC4xNDI4IDYuNzM0MDdDMTAuMDY3NCA2Ljc5NTA5IDkuOTk1MTEgNi44NTYxMSA5LjkyNDQ1IDYuOTIxOTVDOS44ODU5MSA2Ljk1NzI4IDkuODQ4OTggNi45OTI2MSA5LjgxMDQ0IDcuMDI5NTRMOS42MTQ1MyA3LjIyMjI0TDkuNDc0ODIgNy4zNjAzNEw5LjMyMjI3IDcuNTExMjlMOS4xNzYxNCA3LjY1NTgxTDkuMDIwMzggNy44MDk5N0w4LjgzODkyIDcuOTg5ODJMOC43MDU2NCA4LjEyMTVMOC42NjA2NyA4LjE2NDg1QzguNjM5OCA4LjE4NTczIDguNjE3MzIgOC4yMDgyMSA4LjU5NDgzIDguMjI5MDlMOC41NjI3MiA4LjI2MTJMOC41MTI5NCA4LjMwNzc3QzguNDkzNjcgOC4zMjU0NCA4LjQ3NiA4LjM0MTQ5IDguNDU2NzMgOC4zNTkxNkM3Ljk3MzM4IDguODAzOTcgNy40MzM4MyA5LjE4NDU1IDYuODU0MTMgOS40OTQ0N0w2Ljk1ODUgOS41NDI2NUw3LjA0MDQgOS41ODExOUw3LjEyMDY5IDkuNjE4MTJMNy4xOTkzOCA5LjY1MzQ1TDcuMjg2MDkgOS42OTE5OUw3LjM4NTY1IDkuNzM1MzRMNy40ODIgOS43NzU0OUw3LjYwNzI1IDkuODI2ODhMNy43MDg0MiA5Ljg2ODYzQzcuNzU5ODEgOS44ODk1IDcuODEyOCA5LjkxMDM4IDcuODY0MTkgOS45MzEyNUM3LjkxMjM2IDkuOTUwNTIgNy45NjIxNCA5Ljk2OTggOC4wMTE5MiA5Ljk4OTA3QzguMDQ4ODYgMTAuMDAzNSA4LjA4NTc5IDEwLjAxNjQgOC4xMjI3MiAxMC4wMzA4QzguMTg2OTYgMTAuMDU0OSA4LjI1MTE5IDEwLjA3NzQgOC4zMTM4MiAxMC4xMDE1TDguNDEwMTYgMTAuMTM2OEM4LjQ1NTEzIDEwLjE1MjkgOC41MDAwOSAxMC4xNjg5IDguNTQ2NjYgMTAuMTg1TDguNjU5MDcgMTAuMjIzNUM4LjcxMzY2IDEwLjI0MTIgOC43NjgyNiAxMC4yNjA0IDguODI0NDcgMTAuMjc4MUM4Ljg4MjI4IDEwLjI5NzQgOC45NDAwOCAxMC4zMTUgOC45OTc4OSAxMC4zMzQzQzkuMDY4NTUgMTAuMzU2OCA5LjE0MDgxIDEwLjM3NzcgOS4yMTE0NyAxMC40MDAyQzkuMjU5NjQgMTAuNDE0NiA5LjMwNzgyIDEwLjQyOTEgOS4zNTQzOSAxMC40NDE5QzkuNDUwNzMgMTAuNDY5MiA5LjU0NzA4IDEwLjQ5NjUgOS42NDM0MyAxMC41MjIyQzkuNjc4NzYgMTAuNTMxOCA5LjcxMjQ4IDEwLjUzOTkgOS43NDc4MSAxMC41NDk1QzkuODEzNjUgMTAuNTY1NiA5Ljg3OTQ5IDEwLjU3ODQgOS45NDUzMyAxMC41OTEyQzEwLjAyMDggMTAuNjA0MSAxMC4wOTYzIDEwLjYxNTMgMTAuMTcxNyAxMC42MjM0QzEwLjI3NDUgMTAuNjM0NiAxMC4zNzU3IDEwLjY0MSAxMC40NzY5IDEwLjY0MjZDMTAuNTY4NCAxMC42NDQyIDEwLjY1OTkgMTAuNjQxIDEwLjc0OTggMTAuNjM0NkMxMC44MzY2IDEwLjYyODIgMTAuOTIxNyAxMC42MTg1IDExLjAwNTIgMTAuNjA1N0MxMS4xMjA4IDEwLjU4OCAxMS4yMzY0IDEwLjU2MjMgMTEuMzUwNCAxMC41MzE4QzExLjQyNTkgMTAuNTExIDExLjUwMTQgMTAuNDg2OSAxMS41NzUyIDEwLjQ1OTZDMTEuNjQyNyAxMC40MzU1IDExLjcxMDEgMTAuNDA4MiAxMS43NzYgMTAuMzc3N0MxMS44NTE0IDEwLjM0NCAxMS45MjY5IDEwLjMwNTQgMTEuOTk5MiAxMC4yNjUzQzEyLjAzNDUgMTAuMjQ2IDEyLjA2OTggMTAuMjI1MSAxMi4xMDUyIDEwLjIwMjZDMTIuMTQwNSAxMC4xODE4IDEyLjE3MjYgMTAuMTU5MyAxMi4yMDQ3IDEwLjEzODRDMTIuMjU2MSAxMC4xMDMxIDEyLjMwNzUgMTAuMDY3NyAxMi4zNTczIDEwLjAyOTJDMTIuNDAwNiA5Ljk5NzA5IDEyLjQ0MjQgOS45NjMzNyAxMi40ODI1IDkuOTI4MDRDMTIuNTU0OCA5Ljg2NTQyIDEyLjYyNTQgOS43OTc5NyAxMi42OTI5IDkuNzI3MzJDMTIuNzI2NiA5LjY5MTk5IDEyLjc1ODcgOS42NTY2NiAxMi43OTA4IDkuNjE5NzNDMTIuODMxIDkuNTczMTYgMTIuODcxMSA5LjUyNDk4IDEyLjkwODEgOS40NzY4MUMxMi45Mzg2IDkuNDM4MjcgMTIuOTY3NSA5LjM5ODEyIDEyLjk5NjQgOS4zNTYzN0MxMy4wNzY3IDkuMjQwNzUgMTMuMTUwNSA5LjEyMDMyIDEzLjIxNjQgOC45OTUwNkwxMy4yOTE5IDguODQ1NzJMMTMuOTYzMSA3LjUwODA3TDEzLjk3MTEgNy40OTIwMkMxNC4xOTI3IDcuMDEzNDggMTQuNDk0NiA2LjU4MzEyIDE0Ljg2NTYgNi4yMTUzOVoiIGZpbGw9IiMxMzNDOUEiIC8+CjwvZz48L3N2Zz4K',
+-    },
+-  },
+-  {
+-    packageName: '@deepseek-ai/dsh-wecom',
+-    meta: {
+-      title: { 'de': 'WeCom', 'en': 'WeCom', 'es': 'WeCom', 'fr': 'WeCom', 'ja': 'WeCom', 'pt': 'WeCom', 'ru': 'WeCom', 'zh': '\u4F01\u4E1A\u5FAE\u4FE1' },
+-      description: { 'de': 'Verwenden Sie Dokumente, Kalender, Besprechungen, Aufgaben und Nachrichten von WeCom in Unterhaltungen.', 'en': 'Use WeCom docs, calendar, meetings, to-dos, and messages in conversations.', 'es': 'Use documentos, calendario, reuniones, tareas pendientes y mensajes de WeCom en las conversaciones.', 'fr': 'Utilisez les documents, le calendrier, les r\u00E9unions, les t\u00E2ches et les messages de WeCom dans les conversations.', 'ja': '\u4F1A\u8A71\u306E\u4E2D\u3067 WeCom \u306E\u30C9\u30AD\u30E5\u30E1\u30F3\u30C8\u3001\u30AB\u30EC\u30F3\u30C0\u30FC\u3001\u4F1A\u8B70\u3001ToDo\u3001\u30E1\u30C3\u30BB\u30FC\u30B8\u3092\u4F7F\u7528\u3057\u307E\u3059\u3002', 'pt': 'Use documentos, agenda, reuni\u00F5es, tarefas e mensagens do WeCom nas conversas.', 'ru': '\u0418\u0441\u043F\u043E\u043B\u044C\u0437\u0443\u0439\u0442\u0435 \u0434\u043E\u043A\u0443\u043C\u0435\u043D\u0442\u044B, \u043A\u0430\u043B\u0435\u043D\u0434\u0430\u0440\u044C, \u0432\u0441\u0442\u0440\u0435\u0447\u0438, \u0437\u0430\u0434\u0430\u0447\u0438 \u0438 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u044F WeCom \u0432 \u0431\u0435\u0441\u0435\u0434\u0430\u0445.', 'zh': '\u5728\u5BF9\u8BDD\u4E2D\u4F7F\u7528\u4F01\u4E1A\u5FAE\u4FE1\u7684\u6587\u6863\u3001\u65E5\u7A0B\u3001\u4F1A\u8BAE\u3001\u5F85\u529E\u548C\u6D88\u606F\u3002' },
+-      icon: 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzNiIgaGVpZ2h0PSIzNiIgdmlld0JveD0iMCAwIDM2IDM2Ij48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSg1LjUgNy41MTYxMjkpIHNjYWxlKDAuODA2NDUxNjEzKSI+PGcgZmlsbD0ibm9uZSIgZmlsbC1ydWxlPSJldmVub2RkIj48cGF0aCBmaWxsPSIjMDA4MkYwIiBkPSJNMjQuMjcgNi45YTEwLjc0NiAxMC43NDYgMCAwMC0xLjk0NS0yLjc2NEMyMC4yOTUgMi4wMzQgMTcuNDUzLjY4IDE0LjMyMi4zMjNhMTQuNzczIDE0Ljc3MyAwIDAwLTEuNjU2LS4wOTZjLS41MTEgMC0xLjA0NC4wMy0xLjU4NS4wODktMy4xNDQuMzQyLTYuMDAyIDEuNjktOC4wNDcgMy43OTJhMTAuNzU3IDEwLjc1NyAwIDAwLTEuOTU1IDIuNzU3IDkuNjM0IDkuNjM0IDAgMDAtMS4wMDMgNC4yNzdjMCAxLjkwOS41OCAzLjc5IDEuNjc4IDUuNDQyYTE0Ljk2IDE0Ljk2IDAgMDAyLjMwMiAyLjYzNHYuMDAybC0uMzc4IDIuOTc0Yy0uMDE1LjA0LS4wMzEuMDgtLjA0LjEyMy0uMDEuMDM5LS4wMTIuMDc5LS4wMTYuMTE5LS4wMDIuMDMtLjAxLjA2LS4wMS4wOTEgMCAuMDMzLjAwOC4wNjUuMDEuMDk4LjA1LjQ4OS40NTguODcyLjk2Ljg3Mi4xNzUgMCAuMzM3LS4wNS40NzgtLjEzMWwuMDE0LS4wMDhjLjAyLS4wMTIuMDQyLS4wMjMuMDYyLS4wMzZsLjkwMy0uNDU0IDIuNjktMS4zNTJhMTMuOTMgMTMuOTMgMCAwMDIuMzUuNDUzIDE0LjU0IDE0LjU0IDAgMDAzLjI0My0uMDA5IDE0LjA5MiAxNC4wOTIgMCAwMDMuMTczLS43NDIgMS43NTIgMS43NTIgMCAwMS0xLjE5Mi0xLjgzMmMtLjcyLjIzLTEuNDcyLjM5My0yLjI1LjQ4MmExMi4xNzIgMTIuMTcyIDAgMDEtMi43MTYuMDA4Yy0uMDktLjAxLS4xODItLjAyNS0uMjc0LS4wMzdhMTEuOTc2IDExLjk3NiAwIDAxLTEuNzgtLjM3MyAxLjIxNyAxLjIxNyAwIDAwLS4zNy0uMDU3Yy0uMiAwLS4zOTIuMDUzLS41ODguMTU0LS4wMjYuMDE0LS4wNS4wMjUtLjA3Ni4wNGwtMi4yMSAxLjMwMy0uMDk2LjA1Ny0uMDAzLjAwMWMtLjA0Ny4wMjgtLjA3NS4wMzktLjEuMDM5YS4xNS4xNSAwIDAxLS4xNDYtLjE1M2wuMDg1LS4zNDUuMDk4LS4zNzUuMTYyLS42MTQuMTc5LS42ODZhLjkzLjkzIDAgMDAtLjMzNC0xLjAzMyA5LjkwNiA5LjkwNiAwIDAxLS45MjMtLjc3N2MtLjUtLjQ3NS0uOTQtLjk5NC0xLjMxLTEuNTUtLjg2OS0xLjMwOC0xLjMyOC0yLjc5Mi0xLjMyOC00LjI5MyAwLTEuMTY0LjI2Ni0yLjI5Ny43OS0zLjM2NmE4LjYzMyA4LjYzMyAwIDAxMS41NjktMi4yMWMxLjY4LTEuNzI4IDQuMDQ1LTIuODM3IDYuNjU2LTMuMTIuNDU0LS4wNS45MDEtLjA3NSAxLjMyOC0uMDc1LjQ0OSAwIC45MTYuMDI3IDEuMzg4LjA4IDIuNTk5LjI5NiA0Ljk0OSAxLjQxIDYuNjE3IDMuMTM4YTguNjE4IDguNjE4IDAgMDExLjU2IDIuMjE1IDcuNTg0IDcuNTg0IDAgMDEuNzc4IDMuMzM4YzAgLjEyLS4wMDcuMjQtLjAxMy4zNmExLjc0NiAxLjc0NiAwIDAxMi4xNDkuMjUxYy4wMy4wMy4wNTQuMDYyLjA4LjA5M2E5LjExIDkuMTEgMCAwMC4wMzEtLjczOSA5LjYzNCA5LjYzNCAwIDAwLS45ODYtNC4yNDMiIC8+PHBhdGggZmlsbD0iI0ZCNjUwMCIgZD0iTTI0LjE0OSAyMi4xNDhhMS43IDEuNyAwIDAwLS4yMS0uMDM1IDUuMzc3IDUuMzc3IDAgMDEtMi45OTYtMS42N3YuMDAxYS40MTguNDE4IDAgMTAtLjUzNC42NGMuMDQxLjA0LjA4Mi4wNzguMTIxLjExOGE1LjM5IDUuMzkgMCAwMTEuNDc4IDIuNzYxIDEuNzE1IDEuNzE1IDAgMDAuMDU5LjM1NiAxLjc0OSAxLjc0OSAwIDAwMi45MjYuNzc3IDEuNzU0IDEuNzU0IDAgMDAtLjg0NC0yLjk0OCIgLz48cGF0aCBmaWxsPSIjMDA4MkYwIiBkPSJNMjkuOTQ0IDE3LjY3M2ExLjc1IDEuNzUgMCAwMC0yLjk4IDEuMDU2IDUuMzg4IDUuMzg4IDAgMDEtMS42NjcgMi45OTkuNDE5LjQxOSAwIDEwLjY0MS41MzRsLjExNy0uMTIxYTUuMzc2IDUuMzc2IDAgMDEyLjc1OC0xLjQ4IDEuNzEgMS43MSAwIDAwLjM1NS0uMDU4IDEuNzU0IDEuNzU0IDAgMDAuNzc2LTIuOTMiIC8+PHBhdGggZmlsbD0iIzJEQkMwMCIgZD0iTTIyLjUzIDEyLjcxN2ExLjc1NCAxLjc1NCAwIDAwMS4wNTQgMi45ODIgNS4zNzYgNS4zNzYgMCAwMTIuOTk2IDEuNjcuNDE5LjQxOSAwIDEwLjUzNC0uNjQxIDUuMzg5IDUuMzg5IDAgMDEtMS42LTIuODc5IDEuNjI1IDEuNjI1IDAgMDAtLjA1OC0uMzU1IDEuNzUgMS43NSAwIDAwLTIuOTI2LS43NzciIC8+PHBhdGggZmlsbD0iI0ZDMCIgZD0iTTIwLjU0MyAxOS4xOWExLjkzIDEuOTMgMCAwMC4wMTUtLjEwNiA1LjM5MyA1LjM5MyAwIDAxMS42NjgtMyAuNDIuNDIgMCAxMC0uNjQtLjUzNCA1LjM3NSA1LjM3NSAwIDAxLTIuODc2IDEuNiAxLjczIDEuNzMgMCAwMC0uMzU1LjA2IDEuNzU0IDEuNzU0IDAgMDAtLjc3NiAyLjkzIDEuNzUgMS43NSAwIDAwMi45NjQtLjk1IiAvPjwvZz48L2c+PC9zdmc+Cg==',
+-    },
+-  },
+-  {
+-    packageName: '@deepseek-ai/dsh-dingtalk',
+-    meta: {
+-      title: { 'de': 'DingTalk', 'en': 'DingTalk', 'es': 'DingTalk', 'fr': 'DingTalk', 'ja': 'DingTalk', 'pt': 'DingTalk', 'ru': 'DingTalk', 'zh': '\u9489\u9489' },
+-      description: { 'de': 'Verwenden Sie Kalender, Aufgaben, Dokumente, KI-Tabellen, Gruppenchats und Kontakte von DingTalk in Unterhaltungen.', 'en': 'Use DingTalk calendar, to-dos, docs, AI tables, group chats, and contacts in conversations.', 'es': 'Use el calendario, las tareas pendientes, los documentos, las tablas de IA, los chats de grupo y los contactos de DingTalk en las conversaciones.', 'fr': 'Utilisez le calendrier, les t\u00E2ches, les documents, les tableaux IA, les discussions de groupe et les contacts de DingTalk dans les conversations.', 'ja': '\u4F1A\u8A71\u306E\u4E2D\u3067 DingTalk \u306E\u30AB\u30EC\u30F3\u30C0\u30FC\u3001ToDo\u3001\u30C9\u30AD\u30E5\u30E1\u30F3\u30C8\u3001AI \u30C6\u30FC\u30D6\u30EB\u3001\u30B0\u30EB\u30FC\u30D7\u30C1\u30E3\u30C3\u30C8\u3001\u9023\u7D61\u5148\u3092\u4F7F\u7528\u3057\u307E\u3059\u3002', 'pt': 'Use agenda, tarefas, documentos, tabelas de IA, chats em grupo e contatos do DingTalk nas conversas.', 'ru': '\u0418\u0441\u043F\u043E\u043B\u044C\u0437\u0443\u0439\u0442\u0435 \u043A\u0430\u043B\u0435\u043D\u0434\u0430\u0440\u044C, \u0437\u0430\u0434\u0430\u0447\u0438, \u0434\u043E\u043A\u0443\u043C\u0435\u043D\u0442\u044B, \u0418\u0418-\u0442\u0430\u0431\u043B\u0438\u0446\u044B, \u0433\u0440\u0443\u043F\u043F\u043E\u0432\u044B\u0435 \u0447\u0430\u0442\u044B \u0438 \u043A\u043E\u043D\u0442\u0430\u043A\u0442\u044B DingTalk \u0432 \u0431\u0435\u0441\u0435\u0434\u0430\u0445.', 'zh': '\u5728\u5BF9\u8BDD\u4E2D\u4F7F\u7528\u9489\u9489\u7684\u65E5\u7A0B\u3001\u5F85\u529E\u3001\u6587\u6863\u3001AI \u8868\u683C\u3001\u7FA4\u804A\u548C\u901A\u8BAF\u5F55\u3002' },
+-      icon: 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzNiIgaGVpZ2h0PSIzNiIgdmlld0JveD0iMCAwIDM2IDM2IiBmaWxsPSJub25lIj48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSg5LjYwMjQxOTM1NSA1KSBzY2FsZSgwLjgzODcwOTY3NykiIGZpbGwtcnVsZT0iZXZlbm9kZCI+PG1hc2sgaWQ9ImRpbmd0YWxrLW1hcmstbWFzayIgZmlsbD0iI2ZmZiI+PHBhdGggZD0iTTAgMGgyMC4wMjV2MzFIMHoiIC8+PC9tYXNrPjxwYXRoIGQ9Ik0xOC45NzUgMTQuNTE3QzEzLjk2MyAxMC43MDQgOC4zMTMgNS42NTQgMi4xMTguMjQgMS42My0uMTg3IDEuMTk3LS4wMi45OC41NDgtLjQxNiA0LjE4LjkzNiA3LjQwNSAzLjEyMyA5LjI2NWMyLjE5NSAxLjg2NyA1LjQ1OSAzLjU4NiA3LjQ1OCA0LjQ5OC4wNzguMDM1LjAxLjE0OC0uMDY5LjExNEM2Ljg0IDEyLjI4MyA0LjI4NSAxMS4xMzIuODIgOC41Yy0uMzczLS4yODQtLjc1LS4xNzQtLjc5Ni4zOC0uMjgzIDMuNDcyIDEuOTcyIDYuMTk4IDQuNDg5IDcuMTIgMS41NTcuNTcxIDMuMjYxLjg4NyA0Ljg0MiAxLjA3NS4wODIuMDEuMDY0LjEzLS4wMi4xMy0yLjAzNi4wMDctNC40OTctLjQ3NC02LjYyNi0xLjI4LS40NS0uMTctLjYwNS4xODMtLjUzNS40NjMuMzYzIDEuNDY3IDIuMjA1IDMuNzEgNS4xMzYgNC4xOC41NDguMDg5IDEuMTMzLjEgMS42NTMuMDg1LjEyNC0uMDAzLjE1NC4wNjQuMTE0LjE1OCAwIDAtMS45OTIgMy4zNjItMi4wNzkgMy41MDUtLjA2OC4xMTItLjAyNi4yMDIuMTE1LjIwMmgyLjYyOGMuMTIxIDAgLjE5Ni4wNzcuMTM0LjE3OS0uMDYyLjEwMS0zLjUwOSA1LjczMy0zLjY3MiA2LjAwMi0uMTQyLjIzNC4wMjYuNDEzLjI5Mi4yMmwxMS41OTctOC4zNjVjLjE0NC0uMTA0LjExLS4yNDUtLjA5My0uMjQ1aC0yLjM1N2MtLjE1MyAwLS4xODgtLjEwMS0uMDgzLS4yMDUuMTA1LS4xMDMgMi42NzUtMi42MjcgMy41ODctMy41Ny45NTItLjk4NiAxLjQzOC0yLjc5Mi0uMTcxLTQuMDE2IiBmaWxsPSIjMDA3RkZGIiBtYXNrPSJ1cmwoI2Rpbmd0YWxrLW1hcmstbWFzaykiIC8+PC9nPjwvc3ZnPgo=',
+-    },
+-  },
+   {
+     packageName: '@deepseek-ai/dsh-tencent-meeting',
+     meta: {
+@@ -72,12 +48,4 @@ export const OFFICIAL_CONNECTOR_CATALOG: readonly OfficialBundleCatalogEntry[] =
+       icon: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMzYiIGhlaWdodD0iMzYiIHZpZXdCb3g9IjAgMCAzNiAzNiIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KICA8ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgtOC45IC03KSI+CiAgICA8cGF0aCBkPSJNMzQuMywxNC40NWgtMTUuNDFjLS4yMSwwLS4zOSwuMTUtLjQzLC4zNmwtMy41NywyMC4yMmMtLjA1LC4yNywuMTYsLjUxLC40MywuNTFoOC41bC42Ny0uMjFoMy45NWwuNTUsLjIxaDYuNTRjLjIxLDAsLjM5LS4xNSwuNDMtLjM2bDIuOTMtMTYuNjMtNC42LTQuMVoiIGZpbGw9IiMxZTZmZmYiIC8+CiAgICA8cGF0aCBkPSJNMzQuMSwxOC41NWg0LjhzLTQuNi00LjEtNC42LTQuMWwtLjYzLDMuNTljLS4wNSwuMjcsLjE2LC41MSwuNDMsLjUxWiIgZmlsbD0iIzEyZGRmMiIgLz4KICAgIDxwb2x5Z29uIHBvaW50cz0iMjcuMzkgMTUuMzIgMjYuNTMgMjAuMjIgMTguMTMgMjAuMjQgMjEuNzggMjQuMTkgMjUuODMgMjQuMTkgMjMuODIgMzUuNTUgMjguOTkgMzUuNTUgMzEgMjQuMTkgMzcuMTEgMjQuMTkgMzcuMzIgMjQuMTggMjcuMzkgMTUuMzIiIGZpbGw9IiNmZmYiIC8+CiAgPC9nPgo8L3N2Zz4K',
+     },
+   },
+-  {
+-    packageName: '@deepseek-ai/dsh-linear',
+-    meta: {
+-      title: { 'de': 'Linear', 'en': 'Linear', 'es': 'Linear', 'fr': 'Linear', 'ja': 'Linear', 'pt': 'Linear', 'ru': 'Linear', 'zh': 'Linear' },
+-      description: { 'de': 'Verwenden Sie Issues, Projekte und Kommentare von Linear in Unterhaltungen.', 'en': 'Use Linear issues, projects, and comments in conversations.', 'es': 'Use incidencias, proyectos y comentarios de Linear en las conversaciones.', 'fr': 'Utilisez les tickets, les projets et les commentaires de Linear dans les conversations.', 'ja': '\u4F1A\u8A71\u306E\u4E2D\u3067 Linear \u306E Issue\u3001\u30D7\u30ED\u30B8\u30A7\u30AF\u30C8\u3001\u30B3\u30E1\u30F3\u30C8\u3092\u4F7F\u7528\u3057\u307E\u3059\u3002', 'pt': 'Use issues, projetos e coment\u00E1rios do Linear nas conversas.', 'ru': '\u0418\u0441\u043F\u043E\u043B\u044C\u0437\u0443\u0439\u0442\u0435 \u0437\u0430\u0434\u0430\u0447\u0438, \u043F\u0440\u043E\u0435\u043A\u0442\u044B \u0438 \u043A\u043E\u043C\u043C\u0435\u043D\u0442\u0430\u0440\u0438\u0438 Linear \u0432 \u0431\u0435\u0441\u0435\u0434\u0430\u0445.', 'zh': '\u5728\u5BF9\u8BDD\u4E2D\u4F7F\u7528 Linear \u7684\u8BAE\u9898\u3001\u9879\u76EE\u4E0E\u8BC4\u8BBA\u3002' },
+-      icon: 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzNiIgaGVpZ2h0PSIzNiIgdmlld0JveD0iMCAwIDM2IDM2Ij4KICA8Y2lyY2xlIGN4PSIxOCIgY3k9IjE4IiByPSIxMy4yIiBmaWxsPSIjZmZmIiAvPgogIDxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDYgNikgc2NhbGUoMC4yNCkiPgogICAgPHBhdGggZD0iTTEuMjI1NDEgNjEuNTIyOGMtLjIyMjUtLjk0ODUuOTA3NDgtMS41NDU5IDEuNTk2MzgtLjg1N0wzOS4zMzQyIDk3LjE3ODJjLjY4ODkuNjg4OS4wOTE1IDEuODE4OS0uODU3IDEuNTk2NEMyMC4wNTE1IDk0LjQ1MjIgNS41NDc3OSA3OS45NDg1IDEuMjI1NDEgNjEuNTIyOFpNLjAwMTg5MTM1IDQ2Ljg4OTFjLS4wMTc2NDM3NS4yODMzLjA4ODg3MjE1LjU1OTkuMjg5NTcxNjUuNzYwNkw1Mi4zNTAzIDk5LjcwODVjLjIwMDcuMjAwNy40NzczLjMwNzUuNzYwNi4yODk2IDIuMzY5Mi0uMTQ3NiA0LjY5MzgtLjQ2IDYuOTYyNC0uOTI1OS43NjQ1LS4xNTcgMS4wMzAxLTEuMDk2My40NzgyLTEuNjQ4MUwyLjU3NTk1IDM5LjQ0ODVjLS41NTE4Ni0uNTUxOS0xLjQ5MTE3LS4yODYzLTEuNjQ4MTc0LjQ3ODItLjQ2NTkxNSAyLjI2ODYtLjc3ODMyIDQuNTkzMi0uOTI1ODg0NjUgNi45NjI0Wk00LjIxMDkzIDI5LjcwNTRjLS4xNjY0OS4zNzM4LS4wODE2OS44MTA2LjIwNzY1IDEuMWw2NC43NzYwMiA2NC43NzZjLjI4OTQuMjg5NC43MjYyLjM3NDIgMS4xLjIwNzcgMS43ODYxLS43OTU2IDMuNTE3MS0xLjY5MjcgNS4xODU1LTIuNjg0LjU1MjEtLjMyOC42MzczLTEuMDg2Ny4xODMyLTEuNTQwN0w4LjQzNTY2IDI0LjMzNjdjLS40NTQwOS0uNDU0MS0xLjIxMjcxLS4zNjg5LTEuNTQwNzQuMTgzMi0uOTkxMzIgMS42Njg0LTEuODg4NDMgMy4zOTk0LTIuNjgzOTkgNS4xODU1Wk0xMi42NTg3IDE4LjA3NGMtLjM3MDEtLjM3MDEtLjM5My0uOTYzNy0uMDQ0My0xLjM1NDFDMjEuNzc5NSA2LjQ1OTMxIDM1LjExMTQgMCA0OS45NTE5IDAgNzcuNTkyNyAwIDEwMCAyMi40MDczIDEwMCA1MC4wNDgxYzAgMTQuODQwNS02LjQ1OTMgMjguMTcyNC0xNi43MTk5IDM3LjMzNzUtLjM5MDMuMzQ4Ny0uOTg0LjMyNTgtMS4zNTQyLS4wNDQzTDEyLjY1ODcgMTguMDc0WiIgZmlsbD0iIzIyMjMyNiIgLz4KICA8L2c+Cjwvc3ZnPgo=',
+-    },
+-  },
+ ]
+diff --git a/packages/util/official-bundles/src/plugin-manager.ts b/packages/util/official-bundles/src/plugin-manager.ts
+index eba57e054f..698cbc5844 100644
+--- a/packages/util/official-bundles/src/plugin-manager.ts
++++ b/packages/util/official-bundles/src/plugin-manager.ts
+@@ -34,6 +34,18 @@ export const HIDDEN_BUNDLES: ReadonlySet<string> = new Set([
+   '@deepseek-ai/dsh-cua-mcp',
+   '@deepseek-ai/dsh-experimental-tool-worktree',
+   '@deepseek-ai/dsh-client-ui-exec-host',
++  // TokenWorks (owner 2026-12-18): no plugin-page cards for the school-blocked or
++  // school-deferred bundles; distribution policy or future school releases govern them.
++  '@deepseek-ai/dsh-experimental-plugin-market-bundle',
++  '@deepseek-ai/dsh-experimental-cot-translation-bundle',
++  '@deepseek-ai/dsh-experimental-badge-skill-bundle',
++  '@deepseek-ai/dsh-experimental-ralph-bundle',
++  '@deepseek-ai/dsh-experimental-terminal-bundle',
++  '@deepseek-ai/dsh-experimental-session-titles-bundle',
++  '@deepseek-ai/dsh-experimental-inspector-profile',
++  '@deepseek-ai/dsh-experimental-voice-input-bundle',
++  '@deepseek-ai/dsh-read-aloud-bundle',
++  '@deepseek-ai/dsh-experimental-liveshare',
+ ])
+ 
+ /** Bundles whose plugin manager cards and details require the Desktop renderer. */
 diff --git a/packages/workspace/workspace/src/index.ts b/packages/workspace/workspace/src/index.ts
 index cfd67d66f5..333755ec42 100644
 --- a/packages/workspace/workspace/src/index.ts
@@ -17652,6 +19513,19 @@ index d5a89f27db..0ce96821cc 100644
    # Desktop packaging requires this Electron fingerprint with node-addon-require-builtin 0.1.10.
    - electron@44.11.5
    # Stagehand 4.4.0 carries the reviewed zod 4.6.6 pin; install it without the release-age wait.
+diff --git a/scripts/check-workspace-constraints.ts b/scripts/check-workspace-constraints.ts
+index e788eb7d82..19b5b15f6b 100644
+--- a/scripts/check-workspace-constraints.ts
++++ b/scripts/check-workspace-constraints.ts
+@@ -259,6 +259,8 @@ const packageFileExtras: Readonly<Record<string, readonly string[]>> = {
+   // The JSONL backend resolves its private verification Worker relative to
+   // import.meta.url; it is shipped without a public package subpath.
+   '@deepseek-ai/dsh-session-persistence-jsonl': ['lib/worker.cjs'],
++  // The search index is owned by a private SQLite worker.
++  '@deepseek-ai/dsh-session-query-sqlite': ['lib/worker.cjs'],
+   // The plugin market parses fetched indexes in a private Worker resolved
+   // relative to import.meta.url; it is shipped without a public package subpath.
+   '@deepseek-ai/dsh-plugin-market': ['lib/worker.cjs'],
 diff --git a/scripts/cua-helper/package.spec.ts b/scripts/cua-helper/package.spec.ts
 index 335a3f45c9..e0c645ef5c 100644
 --- a/scripts/cua-helper/package.spec.ts
@@ -17691,7 +19565,7 @@ index 86155bf1c6..2f32102137 100644
    'tools': 'tools.md',
    'user-questions': 'user-questions.md',
 diff --git a/scripts/primary-runtime/lock.json b/scripts/primary-runtime/lock.json
-index ea14f817f8..e491552d4b 100644
+index ea14f817f8..dc71aa260a 100644
 --- a/scripts/primary-runtime/lock.json
 +++ b/scripts/primary-runtime/lock.json
 @@ -1,13 +1,13 @@
@@ -17844,8 +19718,8 @@ index ea14f817f8..e491552d4b 100644
      {
 -      "url": "https://files.pythonhosted.org/packages/3f/4b/77e8ad4ac42c9d93600f40541a50e9feb3a61d2bbee2d76f659346072051/pypdf-6.21.4-py3-none-any.whl",
 -      "sha256": "33e4fb41ca352810eb4e9838aa0d82d6888a5f8bf682f43e99cce5faa666255c"
-+      "url": "https://files.pythonhosted.org/packages/71/66/ee656e10e45e7b452921a1dacf4a76878c89885fea815f96b1b55e07ec1a/pypdf-7.4.0-py3-none-any.whl",
-+      "sha256": "3a424a03c8eb7fee05a7224b74db97f117b2fadb1627bfdee0cf5b27561492e9"
++      "url": "https://files.pythonhosted.org/packages/22/9e/d1dfa9f3fe72390050fff365c34137aab93f9d46771046fdd33ba0281ada/pypdf-7.4.2-py3-none-any.whl",
++      "sha256": "50c057d2928b337757944aff50d9da4f72666381f9f94f3684f490f1380bd3f7"
      },
      {
        "url": "https://files.pythonhosted.org/packages/49/d3/b8441a820a491ddfc024b0b0cf0393375b75ea13866d9c66727e54c2fc80/typing_extensions-4.16.0-py3-none-any.whl",
@@ -17874,7 +19748,7 @@ index ea14f817f8..e491552d4b 100644
 +    "lxml": "6.2.1",
      "XlsxWriter": "3.2.9",
 -    "pypdf": "6.21.4",
-+    "pypdf": "7.4.0",
++    "pypdf": "7.4.2",
      "typing_extensions": "4.16.0",
 -    "et_xmlfile": "2.0.0"
 +    "et_xmlfile": "2.0.0",
@@ -17883,31 +19757,51 @@ index ea14f817f8..e491552d4b 100644
    }
  }
 diff --git a/scripts/snapshots/python-sdk-single-exe/authoring/model-visible.json b/scripts/snapshots/python-sdk-single-exe/authoring/model-visible.json
-index e7cb76c46c..65f88d5f94 100644
+index e7cb76c46c..0d151ca170 100644
 --- a/scripts/snapshots/python-sdk-single-exe/authoring/model-visible.json
 +++ b/scripts/snapshots/python-sdk-single-exe/authoring/model-visible.json
-@@ -26,7 +26,7 @@
+@@ -25,12 +25,14 @@
+       "python-docx": "1.2.0",
        "python-pptx": "1.0.2",
        "openpyxl": "3.1.5",
-       "Pillow": "12.3.0",
+-      "Pillow": "12.3.0",
 -      "lxml": "6.1.3",
++      "Pillow": "13.0.0",
 +      "lxml": "6.2.1",
        "XlsxWriter": "3.2.9",
-       "pypdf": "6.21.4",
+-      "pypdf": "6.21.4",
++      "pypdf": "7.4.2",
        "typing_extensions": "4.16.0",
+-      "et_xmlfile": "2.0.0"
++      "et_xmlfile": "2.0.0",
++      "reportlab": "5.1.0",
++      "charset-normalizer": "3.5.2"
+     }
+   }
+ }
 diff --git a/scripts/snapshots/python-sdk-single-exe/authoring/win-x64/model-visible.json b/scripts/snapshots/python-sdk-single-exe/authoring/win-x64/model-visible.json
-index f69e58969f..600fd4d4e8 100644
+index f69e58969f..c8d8c2f552 100644
 --- a/scripts/snapshots/python-sdk-single-exe/authoring/win-x64/model-visible.json
 +++ b/scripts/snapshots/python-sdk-single-exe/authoring/win-x64/model-visible.json
-@@ -26,7 +26,7 @@
+@@ -25,12 +25,14 @@
+       "python-docx": "1.2.0",
        "python-pptx": "1.0.2",
        "openpyxl": "3.1.5",
-       "Pillow": "12.3.0",
+-      "Pillow": "12.3.0",
 -      "lxml": "6.1.3",
++      "Pillow": "13.0.0",
 +      "lxml": "6.2.1",
        "XlsxWriter": "3.2.9",
-       "pypdf": "6.21.4",
+-      "pypdf": "6.21.4",
++      "pypdf": "7.4.2",
        "typing_extensions": "4.16.0",
+-      "et_xmlfile": "2.0.0"
++      "et_xmlfile": "2.0.0",
++      "reportlab": "5.1.0",
++      "charset-normalizer": "3.5.2"
+     }
+   }
+ }
 diff --git a/vendor/README.md b/vendor/README.md
 index bf142347fd..0c8e0269a9 100644
 --- a/vendor/README.md

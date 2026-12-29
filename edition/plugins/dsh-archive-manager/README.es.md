@@ -16,7 +16,7 @@
   [![Paquete npm](https://img.shields.io/npm/v/%40michengai%2Fdsh-archive-manager.svg?label=npm%20package)](https://www.npmjs.com/package/@michengai/dsh-archive-manager)
   [![Descargas npm](https://img.shields.io/npm/dt/%40michengai%2Fdsh-archive-manager.svg?label=npm%20downloads)](https://www.npmjs.com/package/@michengai/dsh-archive-manager)
   [![DSH Web Plugin](https://img.shields.io/badge/DSH%20Web-Plugin-0f766e.svg)](https://github.com/MichengAI/dsh-archive-manager)
-  [![Compatible con DSH hasta 0.3.0-rc.1](https://img.shields.io/badge/DSH-up%20to%200.3.0--rc.1-2563eb.svg)](#instalación)
+  [![Compatible con DSH hasta 0.3.0-rc.4](https://img.shields.io/badge/DSH-up%20to%200.3.0--rc.4-2563eb.svg)](#instalación)
 </div>
 
 > DSH Archive Manager es un complemento mantenido por la comunidad para DeepSeek Harness (DSH), no un producto oficial de DeepSeek AI.
@@ -65,7 +65,7 @@ Haga clic derecho sobre cualquier fila de espacio de trabajo o sesión en la bar
 
 Se requiere un entorno DeepSeek Harness operativo. Los ejemplos utilizan el perfil `web`; ajústelo según su entorno.
 
-- **Compatibilidad con el host**: Series DeepSeek Harness `0.2.x`–`0.3.x` (`>=0.2.2-rc.1 <0.4.0-0`), verificada en las versiones hito `0.2.2-rc.1`, `0.2.2-rc.5`, `0.2.3-alpha.4` y `0.3.0-rc.1`.
+- **Compatibilidad con el host**: Series DeepSeek Harness `0.2.x`–`0.3.x` (`>=0.2.2-rc.1 <0.4.0-0`), verificada en las versiones hito `0.2.2-rc.1`, `0.2.2-rc.5`, `0.3.0-rc.1`, `0.3.0-rc.2`, `0.3.0-rc.3` y `0.3.0-rc.4`.
 - Los hosts anteriores a `0.2.2-rc.1` ya no son compatibles y los cambios importantes de `0.4.0` quedan bloqueados por el control de versiones. Quienes usen hosts entre `0.2.0-rc.1` y `0.2.1-rc.5` deben permanecer en `1.3.7`; para `0.1.x`, instalen `1.0.20`.
 - **Soporte para proxy inverso**: Funciona tras proxies inversos con prefijo de ruta (por ejemplo, `/app/dsh/`).
 
@@ -106,7 +106,9 @@ Abra **Barra lateral → Plugins → `Archive Manager`** para ajustar:
 | Acción | Cómo hacerlo |
 | --- | --- |
 | **Archivar sesiones** | Elija **Archivar sesión** en el menú contextual de la barra lateral, o seleccione sesiones en **No archivados** para archivar en lote |
-| **Archivar espacio / grupo** | Elija **Archivar espacio de trabajo** en el menú del espacio, o use el menú **…** de un grupo en **No archivados** (ignora los filtros de búsqueda) |
+| **Archivar todas las sesiones del proyecto** | Elija **Archivar todas las conversaciones** en el menú del espacio, o use el menú **…** de un grupo en **No archivados** (ignora los filtros de búsqueda) |
+| **Archivar espacio de trabajo** | Elija **Archivar espacio de trabajo** en el menú del espacio para ocultarlo de la barra lateral sin borrar registros del host ni alterar la pertenencia o el estado de las sesiones; vuelve a mostrarse automáticamente al volver a añadir la carpeta o abrir una sesión no archivada |
+| **Pestaña Espacios de trabajo e historial** | En **Configuración → Sesiones archivadas → Espacios de trabajo**, restaure espacios archivados, vuelva a vincular sesiones históricas sin asociar o recree espacios desde directorios locales existentes para recuperar su historial |
 | **Buscar y filtrar** | La búsqueda cubre títulos y mensajes; combine **Solo favoritos**, ordenación, proyecto y rango de fechas (el calendario incluye preajustes y navegación por teclado) |
 | **Vista previa rápida** | Haga clic en un fragmento coincidente o en **Más acciones → Vista previa rápida** para revisar el contexto sin restaurar |
 | **Ver o restaurar chats** | Haga clic en el título para leer y seguir conversando mientras permanece archivada; pulse restaurar o **Más acciones → Restaurar y abrir** para desarchivar |

@@ -2,23 +2,24 @@
 
 `edition/desktop/deepseek.patch` 是词元工坊对锁定的 DeepSeek Harness 官方源码打的补丁。这份清单把补丁按功能分组，记下每组改了什么、何时为什么放进补丁、属于哪一类、以后的去向和规模，作为「补丁瘦身和上游化」的第一步。
 
-- **统计时点**：`dev` 的 fa664a21 加上 #65 修复（2026-12-16），锁定官方提交 3c8592f5（0.3.0-rc.2）。2026-12-16 分支 `chore/dsh-0.3.0-rc3`（!317）把补丁搬到 181d6850（0.3.0-rc.3）：内容逐行不变，只有区块行号变化；配置档写坏时的安全模式启动（!322）和供应链检查（!323，P25 加 ws、MCP server/core 的安全覆盖和 upstream-skills 换 tar 8）随后并入。2026-12-17 分支 `fix/cua-permission-name` 把电脑操作助手的名称改为 TokenWorks Computer Use / 词元工坊电脑操作、应用包文件名为 `TokenWorks Computer Use.app`，并让 macOS 权限请求自动注册。2026-12-18 为无头 Runtime 加了 profile 名门控（P28：web-app 的三行判断从「等于 `desktop`」改成列表）；补丁 18,080 行，改 315 个文件，其中新增 49 个。下表各组、合计与占比已按当前分支的补丁更新。rc.3 没有改到任何一组涉及的官方源码，没有可以删的项。
+- **统计时点**：`dev` 的 fa664a21 加上 #65 修复（2026-12-16），锁定官方提交 3c8592f5（0.3.0-rc.2）。2026-12-16 分支 `chore/dsh-0.3.0-rc3`（!317）把补丁搬到 181d6850（0.3.0-rc.3）：内容逐行不变，只有区块行号变化；配置档写坏时的安全模式启动（!322）和供应链检查（!323，P25 加 ws、MCP server/core 的安全覆盖和 upstream-skills 换 tar 8）随后并入。2026-12-17 分支 `fix/cua-permission-name` 把电脑操作助手的名称改为 TokenWorks Computer Use / 词元工坊电脑操作、应用包文件名为 `TokenWorks Computer Use.app`，并让 macOS 权限请求自动注册。2026-12-18 分支 `chore/bundle-visibility-1218` 加 P28（插件页隐藏集与连接器目录裁剪，负责人逐项决定）。2026-12-19 增加 P29（历史搜索后台索引）。2026-12-20 分支 `codex/fix-ungrouped-draft` 补齐 P20 未分组草稿的查看和丢弃操作。2026-12-21 分支 `fix/workspace-recovery` 更新 P18，保留原工作区并恢复旧版自动回退的会话。补丁 19,939 行，改 341 个文件，其中新增 52 个。下表各组、合计与占比已按当前分支的补丁更新。rc.3 没有改到任何一组涉及的官方源码，没有可以删的项。2026-12-23 分支 `chore/dsh-0.3.0-rc4` 把补丁搬到 22a53e17f6（0.3.0-rc.4）：在官方源码上三方合并没有冲突，重新生成的补丁与原来逐字节只差 8 个 `index` 行（8 个 `package.json` 的 blob 哈希），行数、文件数和各组内容都不变；rc.4 相对 rc.3 同样没有可以删的项。2026-12-26 分支 `release/0.3.4-notes` 把补丁搬到 42235f1263（0.3.0-rc.5）：直接应用没有冲突，重新生成后同样只差 8 个 `index` 行，19,728 行、334 个文件和各组内容都不变。2026-12-23 同一分支做供应链 A 级四项：随包 Python 的 pypdf 7.4.0 → 7.4.2（wheel 地址与 sha256 换新，取自 PyPI 公布值并已下载核对），`THIRD_PARTY_NOTICES.md` 的 pypdf 行同步；两份 model-visible 快照的 `pythonDistributions` 与 lock.json 的 `pythonPackages` 完整对齐（Pillow 12.3.0 → 13.0.0、pypdf 6.21.4 → 7.4.2，并补上 reportlab 5.1.0 与 charset-normalizer 3.5.2）。2026-12-27 分支 `feat/qoder-page` 增加 P30（模型选择器的提供方分组副标题与链接，供 Qoder 插件在模型列表里显示额度明细和「领取更多额度」链接）。
 - **行数口径**：`git apply --numstat edition/desktop/deepseek.patch` 的新增行（`+`）。路径含 `/tests/`、`.spec.` 或冒烟脚本的算测试行；`README*`、`*.i18n.yaml` 等说明文档单列；其余算非测试行。改动一行在 numstat 里记一增一删，所以「新增」已含改动行，删除行另列。
-- **合计**：非测试 +5,284 / −643 行，测试 +4,192 行，文档 +228 行。
-- **核对官方**：各组的初判已在锁定提交上用 `git show 3c8592f5:<路径>` 核对。官方 `master`（5cbf6b8d，2026-12-14，比锁定提交多 40 个提交）上，下表涉及的官方文件都没有改动，也就是官方还没有自己修掉其中任何一项。
+- **服务器版**在词元工坊 `v0.3.4`（`77a34d58`）的补丁上保留 P31，锁定 DSH `42235f1263`（0.3.0-rc.5），共 19,976 行、342 个文件。P28 至 P30 沿用上游编号。
+- **合计**：非测试 +5,934 / −877 行，测试 +4,434 行，文档 +221 行。
+- **核对官方**：2026-12-26 核对 42235f1263（0.3.0-rc.5）：相对 rc.4 有 7 个提交，除 450 个 `package.json` 的版本号外，只改了 `packages/shell/tool-pwsh`、`packages/client/ui-tool` 的终端卡片、它们的测试与说明，以及两处演示和快照数据。与补丁只在 8 个 `package.json` 上重叠，官方改 `version` 行，补丁没有可以删的项。以下是上一次的记录。各组的初判已在锁定提交上核对，最近一次是 2026-12-23 在 22a53e17f6（0.3.0-rc.4）上重新核对。rc.4 相对 rc.3 只有 4 个提交：版本号同步（`release(dsh): 0.3.0-rc.4`，460 个 `package.json` 的 `version` 行）、bash 工具的可选描述回移（`packages/shell/tool-bash` 的源码、README、测试）、`packages/client/ui-tool` 的终端卡片与测试，以及 `snapshots/session/bash-tool-turn/session.v4.jsonl`。这些改动与补丁涉及的 334 个文件只在 8 个 `package.json` 上重叠，官方改的是 `version` 行，补丁改的是 pnpm 版本钉、依赖和 `files` 字段，两边没有改到同一处，所以官方还没有自己修掉其中任何一项，这一版没有从补丁里删掉任何内容。官方 `master`（9e7a0955，2026-12-23 取回）相对 rc.4 已改动 2,691 个文件，其中 87 个是补丁涉及的文件；这一版没有逐项核对官方是否已经实现其中任何一项，下次换底座时要重新核对。
 - **引入提交**：在补丁的提交历史里查每个文件第一次出现的提交（`git log --follow -- edition/desktop/deepseek.patch`，逐个提交看补丁里的文件列表）。507ba334（11-05）是从 EduWork 整体搬到官方桌面的那一次，当时带进来的改动在旧底座上就已存在。5b4f88c0（12-12，换 rc.1）和 7e63d393（12-14，换 rc.2）是换底座时的搬迁，官方改了路径的文件会显示成这两次引入，原始提交在表里另注。
 
 ## 类别
 
 | 类别 | 含义 | 非测试行 | 占比 | 测试行 |
 | --- | --- | ---: | ---: | ---: |
-| 通用缺陷修复 | 官方用户也会遇到的问题，修法不依赖学校环境 | 2,396 | 45.4% | 2,279 |
-| 通用功能改进 | 不依赖学校环境的新功能（目前只有 P20 草稿保留） | 191 | 3.6% | 93 |
-| 品牌与打包身份 | 应用 id、名称、协议、数据目录、签名、安装器、启动器 | 776 | 14.7% | 421 |
-| 本校策略 | 只对词元工坊成立的规则：自装插件加载保护、校园错误上报、随包 Python 关库校验、电脑操作助手命名与权限注册、无头 Runtime 的 profile 名门控 | 893 | 16.9% | 743 |
-| 缺少扩展点 | 本可做成插件或配置，但官方没有给插件的接口，只好改官方源码开口子 | 609 | 11.5% | 543 |
-| 学校更新源 | 应用内更新改读学校签名的更新清单 | 179 | 3.4% | 112 |
-| 依赖与锁文件 | 安全覆盖、pnpm 版本、随包 Python 锁、upstream-skills 换 tar 8 | 239 | 4.5% | 1 |
+| 通用缺陷修复 | 官方用户也会遇到的问题，修法不依赖学校环境 | 2,826 | 47.6% | 2,442 |
+| 通用功能改进 | 不依赖学校环境的新功能（目前只有 P20 草稿保留） | 289 | 4.9% | 172 |
+| 品牌与打包身份 | 应用 id、名称、协议、数据目录、签名、安装器、启动器 | 776 | 13.1% | 421 |
+| 本校策略 | 自装插件加载保护、校园错误上报、随包 Python 关库校验、电脑操作助手命名与权限注册、插件页隐藏集与连接器目录裁剪、无头 Runtime 的 profile 名门控 | 910 | 15.3% | 743 |
+| 缺少扩展点 | 本可做成插件或配置，但官方没有给插件的接口，只好改官方源码开口子 | 697 | 11.7% | 543 |
+| 学校更新源 | 应用内更新改读学校签名的更新清单 | 179 | 3.0% | 112 |
+| 依赖与锁文件 | 安全覆盖、pnpm 版本、随包 Python 锁、upstream-skills 换 tar 8 | 249 | 4.2% | 1 |
 
 `main.ts`（P00）的 295 行已逐行分到各组，计入上表（见 P00）；P03 按行拆成 P03a、P03b；P02 里随包 Python 授权的 8 行计入本校策略。「通用」一半略多，但其中不少带中文提示或「词元工坊」文件夹名，上游化前要改成官方的多语言写法；各组的「去向」一栏写明。
 
@@ -37,7 +38,7 @@
 | P05 | 新会话标语改为校训 | `ui-conversation/src/client/locales.ts` | 3184fcdf（11-15） | 品牌 | 迁出（文案覆盖） | 2/1, 3, 0 |
 | P06 | 学校更新源 | `src/update-coordinator.ts`、`updates/electron-updater/http-executor.ts`、`scripts/macos-app-update-config.mjs` | 507ba334、7810ba72（11-15）、b1cda02e（11-26） | 更新源 | 迁出（更新源配置） | 147/5, 112, 0 |
 | P07 | 更新流程修复 | `updates/electron-updater/stage-mac.ts`、`desktop-host/src/update-tasks.ts`、`src/update-journal.ts`、`DesktopUpdateIndicator.*` | 13308677、1620b177（11-14）、5575fcec（11-15）、f56c1fac（11-22）、3d601d4b（12-05）、7b1d7cf9（12-15） | 通用 | 上游 | 146/9, 165, 0 |
-| P08 | 自装插件加载保护 | `plugin-manager/src/tokenworks-guard.ts`、`plugin-manager/src/index.ts`、`desktop-host/src/shadowed-packages.ts`、`paused-plugins.ts`、`desktop-host/src/index.ts`、`app-boot/src/profile.ts`、`profile-context.ts`（安全模式）、`src/locale.ts` | 2886c3b5（11-08）、0d0cb786、4b78f6c1、72c56c6e（11-15）、bc4be155（11-20）、e8e736ea（12-12）、519e8445、15177fb4（12-14）、#65、fix/profile-patch-recovery（12-16） | 本校 | 留补丁；部分可迁出 | 675/16, 538, 0 |
+| P08 | 自装插件加载保护 | `plugin-manager/src/tokenworks-guard.ts`、`plugin-manager/src/index.ts`、`desktop-host/src/shadowed-packages.ts`、`paused-plugins.ts`、`desktop-host/src/index.ts`、`app-boot/src/profile.ts`、`profile-context.ts`（安全模式）、`src/locale.ts` | 2886c3b5（11-08）、0d0cb786、4b78f6c1、72c56c6e（11-15）、bc4be155（11-20）、e8e736ea（12-12）、519e8445、15177fb4（12-14）、#65、fix/profile-patch-recovery（12-16） | 本校 | 留补丁；部分可迁出 | 676/16, 538, 0 |
 | P09 | cordis 监听器隔离 | `vendor/cordis/src/events.ts`、`vendor/README.md` | 097051a8、3926e42a（11-20） | 扩展点 | 上游（作为通用机制） | 137/0, 220, 1 |
 | P10 | 插件故障的报错可读性 | `core/system-prompt/src/index.ts`、`src/startup-error.ts`、`src/fatal-recovery.ts` | bc4be155（11-20）、c80eb2e0（12-13）、fix/profile-patch-recovery（12-16） | 通用 | 上游 | 150/13, 305, 0 |
 | P11 | 插件安装地址规范化 | `plugin-manager/src/install-spec.ts` | 8c75b09c（11-19）、210fa983 | 通用 | 上游 | 41/0, 30, 0 |
@@ -47,17 +48,20 @@
 | P15 | 平台兼容 | `src/campus-gpu.ts`、`src/campus-linux-theme.ts`、`src/node-environment.ts`、`src/campus-credentials.ts` | 6a578db8（11-12）、b78c143c（11-16）、0bab5914（11-26）、a21fbb7f（12-10）、caba4329（12-14） | 通用 | 上游 | 365/1, 284, 0 |
 | P16 | ASAR 与会话存储健壮性 | `office-kit/src/locate.ts`、`patches/@deepseek-ai__libreoffice-kit@0.2.5.patch`、`scripts/runtime-patch-policy.ts`、`client/modules/src/index.ts`、`session-persistence-jsonl/src/index.ts` | 4206546c（11-12）、abfe4d0f、3712b418（11-20）、1d008fd7（11-29） | 通用 | 上游 | 92/15, 37, 0 |
 | P17 | Windows 沙箱受保护文件夹 | `sandbox-windows-acl/src/known-folders.ts`、`sandbox-local/src/index.ts`、`sandbox/src/index.ts`、`src/campus-workspace-folder.ts`、`src/directory-picker.ts` | f754f995（12-11）、e8e736ea、caba4329 | 通用 | 上游 | 394/7, 283, 0 |
-| P18 | 工作目录回落 | `session/working-directory/src/index.ts`、`fallback.ts` | 497f7ec9（11-19）、210fa983、cb37b9c6（12-12） | 通用 | 上游 | 62/4, 45, 12 |
+| P18 | 保留原工作区并识别旧版回退 | `session/working-directory`、`context/working-directory-context/tests/loader-composition.spec.ts` | 497f7ec9、210fa983、cb37b9c6，12-21 改为恢复历史会话 | 通用 | 上游提示，保留本校历史兼容 | 54/14, 104, 4 |
 | P19 | 权限切换与终端围栏 | `interaction/permission-presets/src/*`、`terminal/terminal/src/*`、`shell/tool-{bash,pwsh}-persistent`、`ui-permission-presets`、`docs/subsystems/{terminal,permission-presets}*`、`scripts/gen-cordis-catalog.ts` | 197139a0、2be38a91（11-27）、f75f8452（11-28） | 通用 | 上游（安全） | 407/45, 580, 122 |
-| P20 | 会话列表：子代理会话与草稿 | `workspace/workspace/src/index.ts`、`ui-workspace` 的 `tree.ts`/`Rows.*`/`index.ts`、`ui-conversation` 的草稿存储与输入 | 51b149f0、2269e475（12-04） | 通用（191 行为功能改进） | 功能建议；子代理过滤上游 | 192/43, 93, 0 |
+| P20 | 会话列表：子代理会话与草稿 | `workspace/workspace/src/index.ts`、`ui-workspace` 的 `tree.ts`/`Rows.*`/`index.ts`、`ui-conversation` 的草稿存储与输入、`ui-workspace` 的 `navigation.ts` | 51b149f0、2269e475（12-04）、`codex/fix-ungrouped-draft`（12-20） | 通用（289 行为功能改进） | 功能建议；子代理过滤上游 | 290/49, 172, 0 |
 | P21 | 发行版界面服务 | `ui-settings-general`、`ui-agent-preset`、`agent-preset-registry`、`ui-entry-customization`、`ui-plugin-manager`、`ui-sidebar`、`ui-primitives` | 507ba334、6a918189、da1762cf（11-10）、684c1a84、6dd84dab、70fa65e6、e912ba7a（11-11）、840a8880（11-17） | 扩展点 | 上游（扩展点）后迁出 | 215/57, 199, 10 |
 | P22 | 网关会话密钥只放内存 | `host/authentication-token/src/*` | a6fffac1（11-29，原在 `client/connection/src/browser-auth.ts`，12-12 随 rc.1 搬到现路径） | 通用 | 上游（安全） | 37/3, 54, 4 |
 | P23 | 给随包插件的 API | `core/agent-loop/src/index.ts`、`docs/subsystems/core*`、`docs/architecture*`、`cordis-host-runner/src/api-catalog.ts` | 507ba334 | 扩展点 | 上游 | 48/6, 42, 36 |
 | P24 | 技能变更事件开放给客户端 | `api/remotes/src/remote-events.ts`、`ui-skill/src/client/index.ts` 及两包的依赖、tsconfig | 507ba334 | 扩展点 | 上游 | 29/9, 19, 12 |
-| P25 | 依赖与锁文件 | `pnpm-lock.yaml`、`pnpm-workspace.yaml`、`package.json`、`native/system/package.json`、`apps/desktop/package.json`、`scripts/primary-runtime/lock.json`、`THIRD_PARTY_NOTICES.md`、`scripts/snapshots/python-sdk-single-exe/*`、`connector/upstream-skills/src/archive.ts` | 507ba334、ee9d8814（11-12）、816bee2f（12-11）、f8be1749（12-14）、!323（12-16） | 依赖 | 留补丁；随官方升级删 | 239/201, 1, 1 |
+| P25 | 依赖与锁文件 | `pnpm-lock.yaml`、`pnpm-workspace.yaml`、`package.json`、`native/system/package.json`、`apps/desktop/package.json`、`scripts/primary-runtime/lock.json`、`THIRD_PARTY_NOTICES.md`、`scripts/snapshots/python-sdk-single-exe/*`、`connector/upstream-skills/src/archive.ts` | 507ba334、ee9d8814（11-12）、816bee2f（12-11）、f8be1749（12-14）、!323（12-16） | 依赖 | 留补丁；随官方升级删 | 249/207, 1, 2 |
 | P26 | 异常中断后保留未完成的任务清单 | `packages/todo/tool-todo/src/index.ts`、`tests/projection.spec.ts`、`README*`；包名同时登记在 `tokenworks-guard.ts` 和 `desktop-host/src/shadowed-packages.ts` 两份名单（后者 12-16 补上） | #65（12-16） | 通用 | 上游 | 19/16, 58, 12 |
 | P27 | 电脑操作（CUA）助手的名称与权限注册 | `computer-use/cua-macos`（Permissions.swift、build_app.py、native-build.ts、permission-guide.ts、SharedHelperRuntime.swift）、`computer-use/app-cast`（Protocol.swift、locales.ts）、`scripts/cua-helper/payload.ts` 及相关测试 | fix/cua-permission-name（12-17） | 本校 | 留补丁；权限注册可上游 | 52/22, 39, 0 |
-| P28 | 无头 Runtime 的 profile 名门控 | `packages/bundle/web-app/cordis.patch.yml`（`workspace-dependencies`、`skill-office`、`ui-sidebar-browser` 三行） | 本次（12-18） | 本校 | 留补丁；官方给出 profile 列表或扩展点后迁出 | 5/4, 0, 0 |
+| P28 | 插件页可见性：隐藏集加 10 个功能包；连接器目录裁为腾讯会议/Notion/腾讯文档；会话搜索卡片改为默认列出 | `util/official-bundles/src/plugin-manager.ts`（HIDDEN_BUNDLES）、`bundles.ts`（CONNECTOR_BUNDLES）、`catalog.generated.ts`（同步裁 4 条；生成器读 CONNECTOR_BUNDLES，手工裁与生成输出等价，未跑生成器因需全量安装）、`experimental/client-ui-connectors/src/client/connectors.ts`（CONNECTORS 硬编码名单同步裁为 3 个——连接器标签读这份名单而非 CONNECTOR_BUNDLES，12-18 真机验收发现只裁 official-bundles 时标签仍显 7 个）、`experimental/session-search/package.json`（listedByDefault false→true，按负责人「保留卡片」决定默认列出，默认关可自开）、`boot/plugin-manager/src/tokenworks-guard.ts` 与 `apps/desktop-host/src/shadowed-packages.ts`（PATCHED_OFFICIAL_PACKAGES/NAMES 同步登记上述两包） | chore/bundle-visibility-1218（12-18）；fix/visibility-exechost-1218（12-18 补裁连接器名单与会话搜索列出） | 本校 | 留补丁；隐藏集长期可迁出为学校配置 | 21/41, 0, 0 |
+| P29 | 历史搜索的 SQLite 后台工作线程、可取消分批写入与坏记录隔离 | `session-query/session-query-sqlite`、`scripts/check-workspace-constraints.ts` 和两处已打补丁官方包名单 | feat/desktop-workflow（12-19） | 通用 | 上游 | 438/162, 104, 0 |
+| P30 | 模型选择器的提供方分组副标题与链接 | `packages/llm/llm/src/types.ts`、`index.ts`、`packages/api/settings-controller/src/types.ts`、`models.ts`、`packages/client/ui-primitives/src/client/MenuGroup.tsx`、`packages/client/ui-model-selection/src/client/ModelSelect.tsx`、`ModelSelect.module.css`、`packages/boot/plugin-manager/src/tokenworks-guard.ts`、`apps/desktop-host/src/shadowed-packages.ts` | feat/qoder-page（12-27） | 缺少扩展点 | 留补丁；官方给出提供方副标题扩展点后可删 | 88/9, 0, 0 |
+| P31 | 无头 Runtime 的 profile 名门控 | `packages/bundle/web-app/cordis.patch.yml`、`packages/boot/plugin-manager/src/tokenworks-guard.ts`、`apps/desktop-host/src/shadowed-packages.ts` | 服务器版（12-18） | 本校 | 官方支持配置 profile 名单后迁出 | 7/4, 0, 0 |
 
 ## 各组说明
 
@@ -178,11 +182,11 @@ GitLab 等非 GitHub 代码托管站的仓库页面地址（含 `/-/tree/<分支
 
 工作区写权限会给根目录加一个可继承的常驻低完整性标签。根目录是桌面时，所有快捷方式图标变白，从桌面启动的程序以低权限运行；是文档、下载或用户目录时，这些数据对所有低完整性进程开放。沙箱现在拒绝把这类文件夹（按 `SHGetKnownFolderPath` 取，含 OneDrive 重定向和 UNC 根）当工作区根，报 `SANDBOX_PROTECTED_WORKSPACE`；Windows 上选文件夹时先提示改用子文件夹（f754f995、e8e736ea、caba4329）。官方 Windows 用户同样会遇到。上游时报错要改成官方的多语言文案，「词元工坊」子文件夹名改为可配置。
 
-### P18 工作目录回落（通用）
+### P18 保留原工作区并识别旧版回退（通用）
 
-会话原来的项目文件夹被删或改名时，依次回落到配置的默认目录、用户主目录（Windows 上是主目录下的「词元工坊」子文件夹，因为 P17 不允许主目录当工作区），而不是让会话报错打不开（497f7ec9、cb37b9c6）。没配置默认目录时不回落到启动目录，因为那是 Host 加载代码的 profile 目录（210fa983 的审计修正）。
+原项目缺失时，旧版会回退到配置的默认目录或用户主目录，并写入会话。外接磁盘重连后，回退目录依然可用，工具就会继续在错误的目录执行。现在保留原项目路径，校验失败时返回 `WORKING_DIRECTORY_UNAVAILABLE` 并提示检查磁盘或移动会话。重新挂载后重试即可。临时工作树消失时，仍按官方逻辑回到可用的原项目。没有原项目记录的会话丢失已选目录时，只允许回到显式配置的默认目录，避免把宿主启动目录当作恢复目标。
 
-已在锁定提交上核对：官方把这种情况定义为 `WORKING_DIRECTORY_UNAVAILABLE`（README 里有明确说明），但官方客户端和桌面没有任何地方处理这个错误码，会话的每一轮都失败，用户也没有界面可以换目录。所以「会话卡死」是官方的通用问题；自动回落是本补丁选的修法，官方也可能选择在界面上让用户另选目录。提给官方时宜报问题并附这个修法作为一种方案。
+`workingDirectory` 投影缓存升到第 4 版。重放时，仅在从原项目切换到其他本地目录的 `workspace-root/change` 后紧接着有宿主 `working-directory` 自动恢复通知且目标一致时，采用会话头记录的项目目录。这样也能兼容移动到其他工作区后更新的会话头。后续主动切换照常生效。缺少通知时保留已记录的选择，避免猜测用户意图。客户端字段和会话文件格式不变。通用提示可向上游提出，本校历史兼容在旧记录仍受支持期间保留。
 
 ### P19 权限切换与终端围栏（通用，安全）
 
@@ -191,7 +195,8 @@ GitLab 等非 GitHub 代码托管站的仓库页面地址（含 `/-/tree/<分支
 ### P20 会话列表：子代理会话与草稿（通用）
 
 - 子代理会话混入工作区列表、被当作空白会话复用，这一缺陷官方也有（51b149f0）。本组里只有 `workspace/workspace` 的 1 行，其余几行在 `ui-workspace/src/client/navigation.ts`，按文件计在 P14；
-- 有未发送草稿的空白会话在切换工作区后保留，并在侧栏标出「[草稿]」（2269e475）。这是功能改进，不是缺陷，191 行单列为「通用功能改进」。它改的是官方会话列表和输入框的内部状态，没法做成插件；提给官方时作为功能建议，官方不收就一直留在补丁里。
+- 有未发送草稿的空白会话在切换工作区后保留，并在侧栏标出「[草稿]」（2269e475）。这是功能改进，不是缺陷，289 行单列为「通用功能改进」。它改的是官方会话列表和输入框的内部状态，没法做成插件；提给官方时作为功能建议，官方不收就一直留在补丁里。
+- 工作区移除后，未分组空白会话仍可能有草稿。此时保留只读编辑器，允许复制全文，用户确认后清除该草稿和附件引用，再取消选中已清空的会话。工作区切换完成前不允许在原会话发送。此项归入 P20 的通用功能改进，随草稿保留一并向上游建议。
 
 ### P21 发行版界面服务（缺少扩展点）
 
@@ -221,7 +226,7 @@ Token 插件签浏览器会话 Cookie 的密钥原来存在凭据文件里，而
 
 ### P25 依赖与锁文件
 
-pnpm 11.28.5 → 11.29.1；`@modelcontextprotocol/client`、`@modelcontextprotocol/server`、`@modelcontextprotocol/core`、`ws`、`fflate`、`fast-uri`、`undici` 的安全覆盖（`pnpm-workspace.yaml` 和打包运行时 `project-manager.ts` 两处要一致）；`dsh-upstream-skills` 的 tar 从 7.x 换到 8.x（7.x 有 22 条公告只在 8.0 修），`src/archive.ts` 改用 tar 8 的 `entries()` 读取，路径与大小检查不变（不用全局覆盖，免得把 tar 8 强加给官方的构建脚本和钉钉连接器）；随包 Python 锁（python-build-standalone 20261201、lxml 6.2.1、pypdf 7.4.0 等）和对应的第三方声明、快照。官方升级到同样或更高的版本后，对应行可以直接删掉，每次换底座都要检查一遍。
+pnpm 11.28.5 → 11.29.1；`@modelcontextprotocol/client`、`@modelcontextprotocol/server`、`@modelcontextprotocol/core`、`ws`、`fflate`、`fast-uri`、`undici` 的安全覆盖（`pnpm-workspace.yaml` 和打包运行时 `project-manager.ts` 两处要一致）；`dsh-upstream-skills` 的 tar 从 7.x 换到 8.x（7.x 有 22 条公告只在 8.0 修），`src/archive.ts` 改用 tar 8 的 `entries()` 读取，路径与大小检查不变（不用全局覆盖，免得把 tar 8 强加给官方的构建脚本和钉钉连接器）；随包 Python 锁（python-build-standalone 20261201、lxml 6.2.1、pypdf 7.4.2 等）和对应的第三方声明、快照。官方升级到同样或更高的版本后，对应行可以直接删掉，每次换底座都要检查一遍。
 
 ### P26 异常中断后保留未完成的任务清单（通用）
 
@@ -229,9 +234,18 @@ pnpm 11.28.5 → 11.29.1；`@modelcontextprotocol/client`、`@modelcontextprotoc
 ### P27 电脑操作（CUA）助手的名称与权限注册（本校）
 
 把 macOS / Windows 原生助手和 app-cast 里写死的 `DSH Computer Use` 名字改为学校名称：英文 `TokenWorks Computer Use`、简体中文 `词元工坊电脑操作`；`.app` 文件名改为 `TokenWorks Computer Use.app`（开发变体 `TokenWorks Computer Use Dev.app`）。macOS 的权限请求先调用 `AXIsProcessTrustedWithOptions` / `CGRequestScreenCaptureAccess` 触发系统注册，再打开对应系统设置页，引导文案从「拖动应用」改为「打开开关」。`Info.plist` 的英文名、`en.lproj` / `zh-Hans.lproj` 的 `InfoPlist.strings` 和 Windows 版本信息仍由 `edition/desktop/cua-rebrand.json` 在构建前写入；权限请求和文件名的改动在补丁里。包名 `@deepseek-ai/dsh-cua-macos` 和 `@deepseek-ai/dsh-app-cast` 已同步登记进两份已打补丁官方包名单（P08 计入这 4 行）。官方以后支持本地化名称或自动注册后可删。
-### P28 无头 Runtime 的 profile 名门控（本校）
 
-无头 Runtime（`docs/planning/TOKENWORKS-RUNTIME.md`）用 profile 名 `tokenworks` 启动同一个 web-app bundle，官方按 `profileContext.name === 'desktop'` 门控的三行要放行这个 profile：`workspace-dependencies`（不带 primary runtime 的 profile 一律停用，Runtime 随包带 primary runtime，必须开）、`skill-office` 的 `pythonEnvironment`（让 Office 技能指向随包 Python）和 `ui-sidebar-browser`（WebUI 要与桌面端一样有侧栏浏览器页签）。三行都从「等于 `desktop`」改成 `['desktop', 'tokenworks'].includes(...)`。遥测两行和 base 的 `desktopPlatform` 不改：学校策略已停用。官方以后让 profile 声明自己带 primary runtime 或提供配置扩展点后可删。
+### P29 历史搜索后台索引（通用）
+
+首次检索成功后，调用方可在空闲时用 `warmIndex({ signal })` 更新增量索引，新的前台检索会抢占空闲任务，`onIndexProgress` 仅返回已检查的持久会话数与总数。查询和索引由同一个 Worker 独占 SQLite 连接，复用已有数据库、临时表和游标代次。主机读取增量会话时定期让出事件循环，按文档数量和文本大小分批发送，取消时回滚整次修改。跳过无法解码或迁移的会话，清理失效的旧索引，仅记录跳过数量，后续搜索会重试。仓库依赖清单和桌面端都需要包含 `lib/worker.cjs`。官方实现异步索引后，对照首搜、取消、坏记录、活动会话覆盖与重启复用的测试，确认行为一致即可移除。
+
+### P30 模型选择器的提供方分组副标题与链接（缺少扩展点）
+
+`LlmProviderInfo` 增加可选的 `note`（若干行文字和一个 https 链接），注册时校验行数、长度和链接协议；宿主目录把它带到客户端，模型选择器的分组标题在名称下方显示这些行和链接。Qoder 插件用它显示额度明细和「领取更多额度」。官方没有给插件在模型列表分组上放副标题的接口，所以改官方源码开口子。补丁新碰到的三个官方包（`packages/llm/llm`、`packages/api/settings-controller`、`packages/client/ui-model-selection`）同步登记进插件加载保护和桌面后台的两份「已打补丁的官方包」名单。
+
+### P31 无头 Runtime 的 profile 名门控（本校）
+
+`tokenworks` 与 `desktop` 共用侧栏浏览器。提供 `DSH_PRIMARY_RUNTIME` 时，两个 profile 都启用工作区依赖和 Office 随包 Python。两份包加载保护名单都登记 `@deepseek-ai/dsh-web-app`，避免自装插件遮蔽补丁。
 
 ## 建议先向官方提交的短名单
 
@@ -257,8 +271,8 @@ pnpm 11.28.5 → 11.29.1；`@modelcontextprotocol/client`、`@modelcontextprotoc
 | P09 | 官方是否接受在 vendor 层改 cordis | 官方已在 vendor 里维护 P1–P18 共 18 项补丁，同样做法可行 | 接口形状要和官方商量 |
 | P14 | Host 日志和系统根证书 | 输出丢失是通用问题，但写文件的做法与官方「stderr 可能含凭据」的顾虑冲突，只报问题；系统根证书起因是杀毒软件和代理，与学校无关，定为通用 | — |
 | P15 | 凭据全零的根因 | 已确认 `writeFileAtomic` 先写临时文件再改名，中间没有 fsync | 没有做断电复现 |
-| P18 | 官方是否更希望报错 | 官方定义了 `WORKING_DIRECTORY_UNAVAILABLE`，但客户端没有任何处理，会话卡死是通用问题；自动回落是修法之一 | — |
-| P20 | 草稿是功能不是缺陷 | 191 行单列为「通用功能改进」 | — |
+| P18 | 原项目暂时不可用 | 沿用官方错误码并提示恢复路径，重放时识别旧版自动回退 | 旧版兼容由本校维护 |
+| P20 | 草稿是功能不是缺陷 | 289 行单列为「通用功能改进」 | — |
 | P21、P23、P24 | 服务名是自定的 | 写法与官方 `ctx.get('…')?.` 一致；名字可能要按官方改，插件侧跟着改 | 接口形状要和官方商量 |
 | P08 | 哪些算通用 | 兼容检查放过没声明要求的插件、旧副本顶替自带新版本、安全模式是通用；受保护包名单等是本校规则 | — |
 
@@ -267,7 +281,7 @@ pnpm 11.28.5 → 11.29.1；`@modelcontextprotocol/client`、`@modelcontextprotoc
 ## 维护
 
 - 新增或改动补丁时，同步改这份清单：归到已有的组或新开一组，填引入提交、类别、去向，更新行数和上面的类别合计。
-- 审计报告建议给补丁的非测试行设软上限。基线就是本表的 **非测试 +5,026 行（2026-12-16，1137f9d2）**；上游化或迁出一组后，从表里删掉该组并记下官方合入的版本。
+- 审计报告建议给补丁的非测试行设软上限。基线就是本表的 **非测试 +5,839 行（2026-12-23，`chore/dsh-0.3.0-rc4`）**；上游化或迁出一组后，从表里删掉该组并记下官方合入的版本。
 - 重算行数：
 
   按文件的分组用下面的命令算；`main.ts` 和 P03a/P03b 是按行分的，要照各自的说明手工调整。

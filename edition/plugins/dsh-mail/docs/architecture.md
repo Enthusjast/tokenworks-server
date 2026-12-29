@@ -18,7 +18,7 @@ DSH Host
   ├─ ctx.tools          五个模型工具、能力 guard 与 pre-execute 权限通路
   ├─ ctx.permissionPresets
   │    ├─ 普通权限      mail_send 请求一次性确认
-  │    └─ Full Access   mail_send 不弹确认
+  │    └─ 完全访问      桌面逐封确认
   ├─ ctx.fs             工作区路径与有界二进制读取
   ├─ ctx.notifications  新邮件提醒（可选，插件通知协议 v1，默认关闭）
   ├─ ImapFlow           只读 IMAP（工具：按操作建连；提醒：可选复用一条只读会话）

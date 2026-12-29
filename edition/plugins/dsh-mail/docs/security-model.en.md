@@ -32,11 +32,11 @@ Warnings are defense in depth. The actual mutation boundary is enforced by the s
 `mail_send` enters DSH permission handling before credentials, attachments, or SMTP access:
 
 - ordinary presets return `ask`; rejection, cancellation, or unavailable Approval fails closed;
-- Full Access continues without creating a prompt that its `approval: never` policy would reject;
+- Full Access requires explicit native desktop confirmation. A missing dialog, oversized request, or cancellation stops the operation.
 - a missing Agent-backed session is denied;
 - the Mail assistant sending capability must be independently enabled in every mode.
 
-Full Access therefore has the same meaning as for other DSH write tools: the user chose prompt-free execution for the active session. With sending enabled, the Agent may send without per-message dialogs. Use an ordinary preset when every message requires review, and never infer background-task authorization from interactive Full Access.
+A confirmation is tied to a single call, sender and message. Credentials and attachments are read only after that check.
 
 ## Transport security
 
@@ -56,7 +56,7 @@ This checks published advisories, not unknown parsing vulnerabilities. Security 
 ## Remaining risk
 
 - An app password may carry broader server permissions than the local read/send switches. Those switches are plugin policy and do not reduce the credential's authority in other clients.
-- Full Access removes per-message prompts after sending is enabled.
+- Check all recipients, attachments and message content before sending.
 - SMTP has no generic idempotency. A DATA disconnect may occur after acceptance; `unknown` still requires human inspection.
 - MIME is complex. The plugin checks server-reported message size before parsing, but a malicious or broken server may report inconsistent metadata.
 - Local downloads recheck logical and real paths but still rely on the Host filesystem. A compromised same-user process may race with filesystem operations or access files available to that OS user; this plugin is not OS isolation.

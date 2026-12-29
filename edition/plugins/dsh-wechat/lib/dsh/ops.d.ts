@@ -323,6 +323,17 @@ export type SessionModelSelectionOutcome = {
     kind: "error";
     message: string;
 };
+/** Outcome of recording a selection through the Agent's own model accessor. */
+export type AgentModelSelectionOutcome = {
+    kind: "recorded";
+}
+/** The Agent exposes no `model.select` (pre-0.2.2 host). */
+ | {
+    kind: "unsupported";
+} | {
+    kind: "error";
+    message: string;
+};
 /**
  * Outcome of switching one session's agent preset (`/preset switch`).
  *
@@ -375,6 +386,47 @@ export interface PermissionPresetsService {
         description?: string;
     };
 }
+/**
+ * Minimal structural surface of `ctx.agentTeams` (`@deepseek-ai/dsh-agent-team`).
+ * `setEnabled` takes the exact live ROOT `Agent` (the Typert `agentId` wire codec
+ * only applies to remote callers; host callers pass the Agent instance).
+ */
+export interface AgentTeamsService {
+    isEnabled(caller: Agent): boolean;
+    setEnabled(agent: Agent, enabled: boolean, signal?: AbortSignal): Promise<void>;
+}
+/** Subset of `ctx.subagents` used to find the root owning a Team selection. */
+export interface SubagentsRootService {
+    rootOf(caller: Agent): Agent;
+}
+/** Current Team mode of a session's subagent tree, plus optional board summary. */
+export interface TeamModeState {
+    enabled: boolean;
+    /** Root session id whose Team selection this is. */
+    rootSessionId?: string;
+    /** Non-deleted shared tasks on the board (from the `agentTeam` projection). */
+    taskTotal?: number;
+    /** Shared tasks not yet `completed`. */
+    taskOpen?: number;
+    /** Projection failure text, when the task board projection is degraded. */
+    failure?: string;
+}
+export type TeamSetOutcome = {
+    kind: "ok";
+    changed: boolean;
+    state: TeamModeState;
+}
+/** `agentTeams` service (or its methods) is not mounted in this profile. */
+ | {
+    kind: "unsupported";
+}
+/** Host refused a descendant session (`TEAM_LEAD_REQUIRED`). */
+ | {
+    kind: "lead-required";
+} | {
+    kind: "error";
+    message: string;
+};
 /**
  * Minimal structural surface of the `commands` service (dsh-commands).
  * Only the `execute` entry is needed — the bridge mirrors the GUI's
@@ -744,14 +796,34 @@ export declare class DshOps {
      */
     sessionModelSelection(session: AgentSessionLike | undefined): ModelSelection | undefined;
     /**
-     * Whether the Host owns per-Session model selection — the `sessionController`
-     * Remote the GUI model picker rides on. DSH 0.2.2 fixes each step's
-     * provider/model/reasoning effort BEFORE the `agent/request` waterfall and
-     * throws when a listener returns a different one, so the legacy in-memory
-     * override must be neither written nor applied on such a host: the durable
-     * `model/selection` is the only route source.
+     * Whether the deployment composes the `sessionController` Remote that owns
+     * per-Session model selection (the GUI model picker's `selectModel`).
+     *
+     * This says the durable selection can be written through the controller. It
+     * does NOT say the loop fixes the step selection before `agent/request`:
+     * DSH 0.3 still fixes it on deployments that compose no controller. Use
+     * {@link agentOwnsModelSelection} for the request-time gate.
      */
     hostOwnsModelSelection(): boolean;
+    /**
+     * Whether this Agent records and fixes its own step model selection
+     * (DSH 0.2.2+): `agent.model.select` appends the durable `model/selection`
+     * the loop reads at step preparation. Once that is present the loop
+     * captures provider/model/reasoningEffort BEFORE the `agent/request`
+     * waterfall and throws when a listener returns anything else — even on a
+     * deployment that composes no `sessionController` (where
+     * {@link hostOwnsModelSelection} is false). This, not the controller, is
+     * the reliable gate for request-time rewrites.
+     */
+    agentOwnsModelSelection(agent: unknown): boolean;
+    /**
+     * Record a Session's model selection through the Agent's own accessor
+     * (`agent.model.select`) — the same durable `model/selection` event the
+     * sessionController Remote would otherwise append. Used when the deployment
+     * composes no sessionController but the loop still fixes the step from
+     * that record (DSH 0.2.2+).
+     */
+    selectAgentModel(agent: unknown, selection: ModelSelection): AgentModelSelectionOutcome;
     /**
      * Route one model/effort switch through the Host session controller — the
      * same `session.selectModel` Remote the GUI picker submits. On success the
@@ -809,6 +881,28 @@ export declare class DshOps {
     permissionPresets(): PermissionPresetsService | undefined;
     /** The deployment default permission preset for new sessions (settings-first). */
     permissionDefault(): string | undefined;
+    /**
+     * The `ctx.agentTeams` domain service (`@deepseek-ai/dsh-agent-team`), or
+     * `undefined` when this profile does not compose it (or mounts a build
+     * without `isEnabled` / `setEnabled`).
+     */
+    agentTeams(): AgentTeamsService | undefined;
+    /**
+     * Resolve the live root Agent of the caller's subagent tree. Team mode is
+     * shared by the whole tree and `setEnabled` throws `TEAM_LEAD_REQUIRED`
+     * unless given that exact root object.
+     */
+    teamRootAgent(agent: Agent): Agent;
+    /** Read the current Team switch and (best-effort) shared-task counts. */
+    teamState(agent: Agent): TeamModeState;
+    /**
+     * Switch Team mode on the root Session through `ctx.agentTeams.setEnabled`
+     * — the exact call the GUI model-menu switch makes. The host appends the
+     * durable `team/mode` event and flushes it, so the choice survives resume
+     * and shows up in the GUI immediately. Existing children and tasks are
+     * deliberately left untouched (host semantics).
+     */
+    setTeamMode(agent: Agent, enabled: boolean): Promise<TeamSetOutcome>;
     /**
      * The global `commands` service (dsh-commands). Exposes `execute` to dispatch
      * slash commands through the same registry the GUI's command palette reads,

@@ -9,7 +9,7 @@ The bundled TokenWorks user guide, readable offline, and the first-run tour. Cho
 | Path | Purpose |
 | --- | --- |
 | `guide/index.html` | Guide text: system fonts, no scripts, no network resources; web links open in the system browser |
-| `guide/images/` | Screenshots (WebP), referenced as `images/…`. None at present: the old ones were withdrawn when 0.2.201 moved to the new base |
+| `guide/images/` | Screenshots (WebP), referenced as `images/…`. Two phone screenshots with demo data at present; the old desktop ones were withdrawn when 0.2.201 moved to the new base |
 | `lib/serve.js` | Read-only server for `guide/`: confined to the folder, rejects `..`, hidden files and unknown types; `nosniff` and a `default-src 'none'` CSP |
 | `lib/index.js` | Registers the in-app route `/eduwork-user-guide/` (desktop requests reach the Host through `app://`); the EduWork shell detects it and adds User Guide to the application menu, which dispatches the window event `eduwork:open-user-guide` |
 | `lib/serve.js` theme | The panel passes `?theme=light|dark` from the DSH appearance setting and the server writes `<html data-theme>`; the guide page runs no script |

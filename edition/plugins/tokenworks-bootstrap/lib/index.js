@@ -19,10 +19,12 @@ import { createCampusProbe, withCampusHint } from './campus-network.js'
 import { createModelStatus } from './model-status.js'
 import { withGatewayFailures } from './gateway-failures.js'
 import { malformedRetryOnce } from './malformed-retry.js'
+import { gatewayKeyRetryOnce } from './key-retry.js'
 import { createAccountEventFilter } from './account-events.js'
 import { createFailedRequestStore, withRequestCapture } from './failed-request.js'
 import { ErrorReporter } from './error-report.js'
 import { bundledPackageNames, userEntryIds } from './user-plugins.js'
+import { repairSystemCertificates } from './system-ca.js'
 import { readFileSync } from 'node:fs'
 import { writeFileAtomicSync } from './atomic-write.mjs'
 import { productAgent, productVersion } from './product-agent.mjs'
@@ -37,10 +39,13 @@ export function productHeaders(env = process.env) {
   return product === undefined ? {} : { 'user-agent': product }
 }
 import { dirname, join, resolve } from 'node:path'
-import { accountSubject, accountSwitchStore, createAccountSwitch } from './account-switch.js'
+import { accountSubject, accountSwitchStore, createAccountSwitch, notifyAccountSwitch } from './account-switch.js'
 import { DEPLOYMENT_MODES, adoptPersonalDefault, createPersonalMode, personalDefaultModel, personalModeStore } from './personal-mode.js'
 
 export const name = 'tokenworks-bootstrap'
+
+// 加载模块时就整理，赶在登录和拉取配置之前。
+const removedCertificates = repairSystemCertificates({ log: console })
 // enterpriseTransforms 由 dsh-oidc 注册；本插件复用它，不另建。
 export const inject = ['llm', 'oidcAccounts', 'enterpriseTransforms']
 export { readBootstrapConfig, withCapabilities, nextFetchAt, SUPPORTED_KEYS, SUPPORTED_APIS, COMPLETIONS_COMPAT_KEYS, RESPONSES_COMPAT_KEYS, BootstrapConfigError } from './bootstrap-config.js'
@@ -226,6 +231,12 @@ export function createRuntime({ provider, fetchDocument, options, log = {}, time
       return snapshot()
     },
     resolveCredential: route => Promise.resolve(route === options.routeId && apiKey ? { value: apiKey } : undefined),
+    // 网关报 Key 无效（401）后的恢复：强制新拉一次配置，只返回 Key 是否换掉了（不返回 Key 本身）与刷新器状态供写提示。
+    recoverGatewayKey: async () => {
+      const before = apiKey
+      await refresher.refreshFresh()
+      return { changed: Boolean(apiKey && apiKey !== before), refresher }
+    },
     // 当前生效的配置（含 imageModels）；撤下时为 null。
     currentConfig: () => currentConfig,
     // 随包插件据此派生网关查询地址；独立方法保留 snapshot 的 wire 格式。
@@ -325,7 +336,8 @@ export async function apply(ctx, config = {}) {
     }), {
       probe,
       LlmError,
-      // 平台说 Key 无效（401）：多半是 Key 已轮换，立刻重新取一次配置；一分钟内只取一次，免得重试时连发。
+      // 非对话直连（不经 agent/request-error 的辅助请求）收到网关 401 时后台拉一次配置，一分钟内至多一次。
+      // 对话请求的重试由 key-retry.js 走 refreshFresh（不受这里的 60 秒冷却限制，且不复用这里的在飞请求）。
       onKeyInvalid: () => {
         if (Date.now() - keyRefreshAt < 60_000) return
         keyRefreshAt = Date.now()
@@ -336,6 +348,7 @@ export async function apply(ctx, config = {}) {
   // 同时写到标准输出，进入外壳的 tokenworks-host.log：登录与配置是最常出问题的环节，用户反馈时要能看到。
   // 这些消息只含状态、HTTP 状态码与错误码，不含响应正文与 Key。
   const log = { info: msg => { ctx.logger.info(msg); console.log(msg) }, warn: msg => { ctx.logger.warn(msg); console.warn(msg) } }
+  if (removedCertificates > 0) log.info(`tokenworks-bootstrap: 忽略了 ${removedCertificates} 张找不到上级的系统中间证书`)
   runtime = createRuntime({
     provider,
     options,
@@ -382,7 +395,7 @@ export async function apply(ctx, config = {}) {
   runtime.accountSwitch = createAccountSwitch({
     store: accountSwitchStore(join(home, 'tokenworks-account.json'), ctx.logger),
     identify: () => accountSubject(ctx.oidcAccounts, options.profileId, `${options.bootstrapOidc.issuer.replace(/\/+$/, '')}/userinfo`),
-    onSwitch: () => { ctx.emit('tokenworks/account-switched', { profileID: options.profileId }) },
+    onSwitch: () => notifyAccountSwitch(ctx, options.profileId),
     log,
   })
   leavePersonalOnSchoolConfig(runtime, personal, log)
@@ -405,8 +418,9 @@ export async function apply(ctx, config = {}) {
   // 全是新会话的头一两轮），所以两个都在时才补，任一个重新加载后也再补一次。
   ctx.inject(['agentDefaultModel', 'configEditor'], () => runtime.syncDefault())
 
-  // 排在重试插件之前：工具参数 JSON 不完整的失败每步只重试一次。
+  // 排在重试插件之前：工具参数 JSON 不完整的失败每步只重试一次；网关 401 换到新 Key 才重发一次。
   ctx.on('agent/request-error', malformedRetryOnce(), { prepend: true })
+  ctx.on('agent/request-error', gatewayKeyRetryOnce({ recover: () => runtime.recoverGatewayKey() }), { prepend: true })
 
   // 登录后核对账号是否换了人；UserInfo 一时取不到就隔半分钟再试，最多三次，期间退出登录则作罢。
   let accountRetry

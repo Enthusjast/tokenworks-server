@@ -113,6 +113,7 @@ test('workspace attachment I/O accepts bounded files and rejects boundary escape
   const attachmentRoot = await realpath(join(workspace, '.dsh-mail-assistant', 'attachments'))
   assert.equal(workspaceInternals.within(attachmentRoot, destination), true)
   assert.equal(await readFile(destination, 'utf8'), 'reply')
+  assert.equal(await readFile(join(attachmentRoot, '..', '.gitignore'), 'utf8'), '*\n')
 })
 
 test('SMTP ambiguity is limited to network failure during DATA', () => {
@@ -134,19 +135,17 @@ test('host implementation pins read-only IMAP and delegates send approval to DSH
     return preset
   } } })
 
-  assert.deepEqual(await decideMailPermission(context('workspace-write'), { name: 'mail_send', agent: { session } }, next), {
-    kind: 'ask',
-    reason: 'Send this email through the configured SMTP account. Review the recipients, subject, and attachments shown in the tool call.',
-    displayReason: {
-      en: 'Send this email through the configured SMTP account. Review the recipients, subject, and attachments shown in the tool call.',
-      zh: '允许通过已配置的 SMTP 账号发送这封邮件。请核对工具调用中显示的收件人、主题和附件。',
-    },
-  })
-  assert.equal(decideMailPermission(context('danger-full-access'), { name: 'mail_send', agent: { session } }, next), nextResult)
-  assert.deepEqual(await decideMailPermission(context('workspace-write'), { name: 'mail_send' }, next), {
+  const enabled = { sendEnabled: true }
+  for (const mode of ['workspace-write', 'auto']) {
+    const asked = await decideMailPermission(context(mode), { name: 'mail_send', agent: { session } }, next, enabled)
+    assert.equal(asked.kind, 'ask')
+    assert.match(asked.displayReason.zh, /正文/)
+  }
+  assert.equal((await decideMailPermission(context('danger-full-access'), { name: 'mail_send', agent: { session } }, next, enabled)).kind, 'deny')
+  assert.deepEqual(await decideMailPermission(context('workspace-write'), { name: 'mail_send' }, next, enabled), {
     kind: 'deny', reason: 'Mail sending requires an Agent-backed session',
   })
-  assert.equal(decideMailPermission(context('workspace-write'), { name: 'mail_read', agent: { session } }, next), nextResult)
+  assert.deepEqual(await decideMailPermission(context('workspace-write'), { name: 'mail_read', agent: { session } }, next), await nextResult)
 })
 
 test('attachment download refuses symlinked .dsh-mail-assistant before mkdir and attachment reader tracks actual bytes', async (t) => {

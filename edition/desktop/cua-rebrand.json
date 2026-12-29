@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "$comment": "自动电脑操作（CUA）原生助手的学校名称。改显示名、bundle id、Info.plist 本地化和版本信息这类元数据；应用包文件名和权限请求行为在 deepseek.patch 里改。tools/build/cua-rebrand.mjs 应用前核对每项官方原值，对不上就让构建失败：升级底座时先对照官方新版本更新这里的 upstream 值。",
-  "upstreamCommit": "181d6850adc0aee018af2e4d66def7f42f23e3be",
+  "upstreamCommit": "42235f1263a2e7bd2e07617d27f498dcbb77a261",
   "displayName": "TokenWorks Computer Use",
   "applicationName": "TokenWorks Computer Use.app",
   "localizations": [

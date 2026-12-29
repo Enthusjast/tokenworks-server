@@ -175,6 +175,8 @@ test('学校平台按状态码报错：补中文说明和下一步做法，原�
   assert.equal(expired.code, GATEWAY_KEY_INVALID)
   assert.doesNotMatch(expired.message, /sk-|API error/, '401 原文不保留')
   assert.match(expired.message, /^学校模型的访问凭据已失效（401）/)
+  assert.match(expired.message, /llm\.ustc\.edu\.cn/)
+  assert.doesNotMatch(expired.message, /退出后重新登录/)
   assert.equal(refreshed, 1)
 
   assert.match((await run('INVALID_REQUEST', 'ustc-llm API error (413): payload too large')).message, /^这次发送的内容太大（413）/)

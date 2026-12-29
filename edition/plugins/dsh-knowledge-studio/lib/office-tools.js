@@ -29,11 +29,20 @@ async function invokeOfficeTool(ctx,input) {
   return pipeline.complete(prepared.exec,outcome)
 }
 
+const officeNames={docx:'office_document',xlsx:'office_spreadsheet',pptx:'office_presentation'}
+
+// A global registration hidden from this Agent is still a governed route.
+// Persist the selected route before the export, including on failure.
+export function usesOfficeTools(ctx,format,execution) {
+  const name=officeNames[format]
+  return Boolean(name&&execution?.agent&&(ctx.tools?.get(name,execution.agent)||ctx.tools?.get(name)))
+}
+
 // Reuse the optional host Office skills through their governed tools. Never
 // locate Python, install packages or bypass a rejected tool execution here.
 export async function exportWithOfficeTools(ctx,artifact,directory,format,{execution,signal,invoke=invokeOfficeTool}={}) {
-  const name={docx:'office_document',xlsx:'office_spreadsheet',pptx:'office_presentation'}[format]
-  if(!name||!execution?.agent||!ctx.tools?.get(name))return null
+  const name=officeNames[format]
+  if(!name||!execution?.agent||!ctx.tools?.get(name,execution.agent))throw new Error('当前会话无权使用此 Office 工具，请检查工具权限')
   const spec=officeSpec(artifact)
   const call=async arguments_=>{
     signal?.throwIfAborted()

@@ -184,6 +184,35 @@ test('bilingual search tokenizes Chinese & English and ranks relevant deferred t
   assert.ok(STATIC_CATALOG_PROMPT.includes('search_tools'))
 })
 
+test('field scoring keeps camel case, Chinese bigrams, partial weights and live MCP schemas', () => {
+  const policy = createCatalogPolicy()
+  const fileFormat = { enum: ['bibtex', 'publication'], description: '论文摘要' }
+  const tool = {
+    name: 'mcp__lab__extractFile',
+    description: 'fetchPaper 全文处理',
+    parameters: { properties: { fileFormat } },
+  }
+  const score = (query, candidate = tool) =>
+    searchToolCandidates([candidate], { query }, policy).matches[0]?.score ?? 0
+
+  assert.equal(score('file'), 50 + 32 + 6) // 名称子串、名称分词、参数分词
+  assert.equal(score('lab'), 50 + 45 + 32 + 24) // 分类和服务名只计一次
+  assert.equal(score('paper'), 22 + 12)
+  assert.equal(score('pap'), 22 + 7)
+  assert.equal(score('全文处理'), 22 + 4 * 12)
+  assert.equal(score('全'), 0)
+  assert.equal(score('pub'), 3)
+  assert.equal(score('pu'), 0)
+  assert.equal(score('fetch file bibtex 全文'), 12 + 32 + 6 + 6 + 12)
+  assert.equal(score('图片', { name: 'image_generate' }), 20)
+  assert.equal(score('图', { name: 'image_generate' }), 0)
+
+  fileFormat.enum[0] = 'latex'
+  tool.description = 'downloadArticle'
+  assert.equal(score('bibtex paper'), 0)
+  assert.equal(score('latex article'), 6 + 12)
+})
+
 test('model capability cache performs synchronous O(1) lookup and tolerates individual failures', async () => {
   const warnings = []
   const llm = {

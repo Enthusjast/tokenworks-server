@@ -12,6 +12,11 @@ function pushHan(tokens, run) {
 
 function pushWord(tokens, run) {
   if (!run) return
+  // Plain ASCII words need neither locale rules nor identifier splitting.
+  if (/^[a-zA-Z0-9]+$/.test(run) && !/[a-z0-9][A-Z]/.test(run)) {
+    tokens.push(run.toLowerCase())
+    return
+  }
   const original = String(run).normalize('NFKC')
   const whole = original.toLocaleLowerCase('en-US')
   tokens.push(whole)
@@ -59,8 +64,11 @@ export function tokenize(input) {
   return tokens.filter(token => token.length > 0)
 }
 
-export function tokenCounts(input) {
-  const counts = new Map()
-  for (const token of tokenize(input)) counts.set(token, (counts.get(token) ?? 0) + 1)
-  return counts
+// A map samples the breadth of a topic. Repeating one term on a page
+// must not displace a page with more distinct concepts.
+export function countMatchingTerms(terms, path, heading, content) {
+  const tokens = new Set(tokenize(`${path} ${heading} ${content}`))
+  let score = 0
+  for (const term of terms) if (tokens.has(term)) score++
+  return score
 }

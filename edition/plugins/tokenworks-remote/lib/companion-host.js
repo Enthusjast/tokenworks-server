@@ -17,6 +17,28 @@ const APPROVAL_PRESET = 'workspace-write'
 
 function attachmentToken(ref) { return `d_${Buffer.from(JSON.stringify(ref)).toString('base64url')}` }
 
+function workspaceOf(item, owner) {
+  return owner.get(item.sessionId) ?? DshAdapter.cwdWorkspace(item.cwd ?? item.projections?.values?.workingDirectory).id
+}
+
+// 和先合并空白、去首尾空白再取前 200 个码点一致。遇到下一段正文才补空格。
+function previewOf(text) {
+  if (text.length <= PREVIEW_POINTS) return text.replace(/\s+/g, ' ').trim()
+  const points = []
+  const nonSpace = /\S/gu
+  let end = 0, match
+  while ((match = nonSpace.exec(text))) {
+    if (end && match.index > end) {
+      points.push(' ')
+      if (points.length === PREVIEW_POINTS) break
+    }
+    points.push(match[0])
+    if (points.length === PREVIEW_POINTS) break
+    end = nonSpace.lastIndex
+  }
+  return points.join('')
+}
+
 export class CompanionHost {
   /**
    * @param {{dsh: import('./dsh/adapter.js').DshAdapter, hub: import('./dsh/sessions.js').SessionHub,
@@ -48,43 +70,47 @@ export class CompanionHost {
     return { id: `${selection.provider}/${selection.model}`, label: model?.name ?? selection.model }
   }
 
-  async #context() {
-    let catalog
-    try { catalog = await this.dsh.modelCatalog() } catch { catalog = undefined }
+  #workspaceIndex() {
     const registered = this.dsh.workspaces()
     const owner = new Map()
     for (const workspace of registered) for (const id of workspace.sessionIds) owner.set(id, workspace.id)
-    return { catalog, owner, registered }
+    return { owner, registered }
   }
 
-  summaryOf(item, context) {
+  async #context() {
+    let catalog
+    try { catalog = await this.dsh.modelCatalog() } catch { catalog = undefined }
+    return { catalog, ...this.#workspaceIndex() }
+  }
+
+  summaryOf(item, context, updatedAt = Math.trunc(item.updatedAt ?? Date.now())) {
     const values = item.projections?.values ?? {}
     const view = this.hub.existingView(item.sessionId)
     const pendingApprovals = this.broker.pendingApprovals().filter(record => record.sessionId === item.sessionId).length
     const pendingQuestions = this.broker.pendingQuestions().filter(record => record.sessionId === item.sessionId).length
-      + (values.userQuestions?.active?.length && !this.broker.pendingQuestions().some(record => record.sessionId === item.sessionId) ? values.userQuestions.active.length : 0)
+      || values.userQuestions?.active?.length || 0
     const pending = { approvals: pendingApprovals, questions: pendingQuestions }
     const state = pending.approvals + pending.questions > 0 ? 'waiting' : item.running ? 'running' : 'idle'
     const selection = values.modelSelection?.lastUsed ?? values.modelSelection?.next ?? context.catalog?.default
     const model = this.#modelLabel(context.catalog, selection) ?? { id: 'default', label: '默认模型' }
-    const workspaceId = context.owner.get(item.sessionId) ?? DshAdapter.cwdWorkspace(item.cwd ?? values.workingDirectory).id
+    const workspaceId = workspaceOf(item, context.owner)
     const previewText = view?.translator.lastAssistantText || values.turnOutline?.at?.(-1)?.response || ''
-    const preview = [...previewText.replace(/\s+/g, ' ').trim()].slice(0, PREVIEW_POINTS).join('')
+    const preview = previewOf(previewText)
     return {
       id: item.sessionId,
       title: typeof values.title === 'string' ? values.title : '',
       workspaceId,
       state,
       pending,
-      updatedAt: Math.trunc(item.updatedAt ?? Date.now()),
+      updatedAt,
       ...(preview ? { preview } : {}),
       model,
     }
   }
 
-  async #summaries() {
+  async #visibleSessions() {
     const [items, context] = await Promise.all([this.dsh.list(), this.#context()])
-    return items.filter(item => !item.parentSessionId && item.origin !== 'subagent' && !item.blank).map(item => this.summaryOf(item, context))
+    return { items: items.filter(item => !item.parentSessionId && item.origin !== 'subagent' && !item.blank), context }
   }
 
   async #summary(sessionId) {
@@ -158,11 +184,11 @@ export class CompanionHost {
     const deviceId = session.deviceId
     switch (method) {
       case 'workspaces.list': {
-        const { registered } = await this.#context()
+        const { registered, owner } = this.#workspaceIndex()
         const items = registered.map(({ id, title, path }) => ({ id, title, path: this.#displayPath(path) }))
         const known = new Set(items.map(item => item.id))
         for (const item of await this.dsh.list()) {
-          if (item.parentSessionId || item.blank || registered.some(workspace => workspace.sessionIds.includes(item.sessionId))) continue
+          if (item.parentSessionId || item.blank || owner.has(item.sessionId)) continue
           const synthetic = DshAdapter.cwdWorkspace(item.cwd ?? item.projections?.values?.workingDirectory)
           if (known.has(synthetic.id)) continue
           known.add(synthetic.id)
@@ -171,12 +197,18 @@ export class CompanionHost {
         return { result: { items } }
       }
       case 'sessions.list': {
-        let items = (await this.#summaries()).sort((a, b) => b.updatedAt - a.updatedAt)
-        if (params.workspaceId) items = items.filter(item => item.workspaceId === params.workspaceId)
+        // 先分页，只有本页需要查审批、模型和回复预览。排序与返回使用同一个时间戳。
+        const { items, context } = await this.#visibleSessions()
+        const rows = []
+        for (const item of items) {
+          if (params.workspaceId && workspaceOf(item, context.owner) !== params.workspaceId) continue
+          rows.push({ item, updatedAt: Math.trunc(item.updatedAt ?? Date.now()) })
+        }
+        rows.sort((a, b) => b.updatedAt - a.updatedAt)
         const limit = Math.min(200, params.limit ?? 50)
         const start = params.cursor ? Number.parseInt(params.cursor, 10) || 0 : 0
-        const page = items.slice(start, start + limit)
-        return { result: { items: page, ...(start + limit < items.length ? { nextCursor: String(start + limit) } : {}) } }
+        const page = rows.slice(start, start + limit).map(({ item, updatedAt }) => this.summaryOf(item, context, updatedAt))
+        return { result: { items: page, ...(start + limit < rows.length ? { nextCursor: String(start + limit) } : {}) } }
       }
       case 'sessions.watch': {
         const sub = session.subscribe('sessions.watch')
@@ -184,9 +216,15 @@ export class CompanionHost {
       }
       case 'sessions.search': {
         const found = await this.dsh.search(params.query)
-        const summaries = await this.#summaries()
-        const byId = new Map(summaries.map(item => [item.id, item]))
-        return { result: { items: found.map(item => byId.get(item.sessionId)).filter(Boolean).slice(0, 20) } }
+        const { items, context } = await this.#visibleSessions()
+        const byId = new Map(items.map(item => [item.sessionId, item]))
+        const matches = []
+        for (const hit of found) {
+          const item = byId.get(hit.sessionId)
+          if (item) matches.push(this.summaryOf(item, context))
+          if (matches.length === 20) break
+        }
+        return { result: { items: matches } }
       }
       case 'sessions.open': return this.#open(params, session)
       case 'sessions.page': {
@@ -275,7 +313,7 @@ export class CompanionHost {
    */
   async #requireApproval(sessionId, item) {
     const values = item.projections?.values ?? {}
-    const workspaceId = (await this.#context()).owner.get(sessionId) ?? DshAdapter.cwdWorkspace(item.cwd ?? values.workingDirectory).id
+    const workspaceId = workspaceOf(item, this.#workspaceIndex().owner)
     if (this.openWorkspaces().includes(workspaceId)) return
     const preset = values.permissions?.currentValue
     const [policy, sandbox] = await Promise.all([this.dsh.approvalPolicy(sessionId), this.dsh.sandboxMode(sessionId)])
@@ -334,7 +372,7 @@ export class CompanionHost {
       const content = params.parts?.length ? await this.#content(params.parts, deviceId) : undefined
       let sessionId = entry.sessionId
       if (!sessionId) {
-        const { registered } = await this.#context()
+        const registered = this.dsh.workspaces()
         const workspace = registered.find(item => item.id === params.workspaceId)
         let cwd
         if (!workspace) {

@@ -34,7 +34,7 @@ import { EDITABLE_KEYS } from "../config-store.js";
 import { maskCredentials, maskSecrets, maskUserId } from "../utils/redact.js";
 import { AuditLog } from "../utils/audit.js";
 import { probeTeardown } from "../utils/teardown-probe.js";
-import { commandUsageHint, detectUnknownSlashCommand, formatHelp, helpTopicBlock, isAtCommandAttempt, isBypassSlashCommand, isSkillCommandAttempt, parseAtCommand, parseCommandName, parseForkCommand, parseHelpCommand, parseHistoryCommand, parseSkillCommand, renderBackgroundJobsSection, renderForkDetail, renderForkList, renderHistoryDetail, renderHistoryList, renderProjectionSection, parseEnterCommand, parseMergeCommand, parseModelCommand, splitProviderModelTarget, parseNextCommand, parseFlushCommand, parseMediaCommand, parseNotifyCommand, parsePermCommand, parsePresetCommand, parseReasoningCommand, parseAllPnCardReplies, parsePnCardReply, parseRejectPermissionCommand, parseRejectQuestionCommand, parseSessionCommand, parseWorkStepsCommand, parseRawCommand, parseSurfaceCommand, parseStatusCommand, parseStopCommand, parseWorkspaceCommand, LIST_DEFAULT, LOCAL_COMMAND_NAMES, REMOTE_NATIVE_COMMANDS, } from "./slash.js";
+import { commandUsageHint, detectUnknownSlashCommand, formatHelp, helpTopicBlock, isAtCommandAttempt, isBypassSlashCommand, isSkillCommandAttempt, parseAtCommand, parseCommandName, parseForkCommand, parseHelpCommand, parseHistoryCommand, parseSkillCommand, renderBackgroundJobsSection, renderForkDetail, renderForkList, renderHistoryDetail, renderHistoryList, renderProjectionSection, parseEnterCommand, parseMergeCommand, parseModelCommand, splitProviderModelTarget, parseNextCommand, parseFlushCommand, parseMediaCommand, parseNotifyCommand, parsePermCommand, parsePresetCommand, parseReasoningCommand, parseAllPnCardReplies, parsePnCardReply, parseRejectPermissionCommand, parseRejectQuestionCommand, parseSessionCommand, parseWorkStepsCommand, parseRawCommand, parseSurfaceCommand, parseStatusCommand, parseStopCommand, parseWorkspaceCommand, parseTeamCommand, LIST_DEFAULT, LOCAL_COMMAND_NAMES, REMOTE_NATIVE_COMMANDS, } from "./slash.js";
 import { buildMentionBlock, formatFileMention, formatSessionMention, hasInvisibleMarks, normalizeAtTarget, } from "./at-refs.js";
 import { formatSkillAmbiguous, formatSkillDetail, formatSkillList, matchSkillTarget, } from "./skill-catalog.js";
 /** WeChat gateway continuous-message limit per user interaction window. */
@@ -459,7 +459,7 @@ export class WeChatDSHBridge {
         this.migrateWorkStepsFromUsers();
         this.seedAllowlistFromPeer();
         this.restoreOutboundState();
-        this.agents = new AgentStore(ctx);
+        this.agents = new AgentStore(ctx, (agent) => this.reconcileModelOverride(agent));
         this.ops = new DshOps(ctx);
         if (commandsCtx)
             this.commandsCtx = commandsCtx;
@@ -1083,7 +1083,11 @@ export class WeChatDSHBridge {
     startTypingSend(userId, status) {
         const task = this.sendTypingStatus(userId, status);
         this.typingSends.add(task);
-        void task.finally(() => this.typingSends.delete(task));
+        void task
+            .catch(() => {
+            this.log(`typing send(${status}) failed`);
+        })
+            .finally(() => this.typingSends.delete(task));
     }
     /**
      * Wait (bounded) for the typing calls already in flight, so the CANCEL fired
@@ -1094,9 +1098,11 @@ export class WeChatDSHBridge {
         if (this.typingSends.size === 0)
             return;
         let timer;
+        // Each send already logs its own failure. Keep the remaining CANCELs alive
+        // until every send settles or the shared shutdown budget expires.
         try {
             await Promise.race([
-                Promise.all([...this.typingSends]).then(() => undefined),
+                Promise.allSettled(this.typingSends),
                 new Promise((resolve) => {
                     timer = setTimeout(resolve, budgetMs);
                     timer.unref?.();
@@ -1962,6 +1968,11 @@ export class WeChatDSHBridge {
             const reasoningCmd = parseReasoningCommand(text);
             if (reasoningCmd) {
                 await this.handleReasoningCommand(userId, reasoningCmd);
+                return;
+            }
+            const teamCmd = parseTeamCommand(text);
+            if (teamCmd) {
+                await this.handleTeamCommand(userId, teamCmd);
                 return;
             }
             const enterCmd = parseEnterCommand(text);
@@ -5396,7 +5407,11 @@ export class WeChatDSHBridge {
                 if (agent && active?.provider && active.model) {
                     const current = active.reasoningEffort;
                     const label = current ? effortName(current) : "（模型默认）";
-                    const source = this.modelOverrides.has(agent.id) && current ? "（本会话设置）" : "";
+                    const source = this.modelOverrides.has(agent.id) &&
+                        !this.ops.agentOwnsModelSelection(agent) &&
+                        current
+                        ? "（本会话设置）"
+                        : "";
                     lines.push(`• 当前会话: ${active.provider}/${active.model} — ${label}${source}`);
                 }
                 else if (!agent) {
@@ -5439,19 +5454,23 @@ export class WeChatDSHBridge {
                 let appliedToGui = false;
                 let saved;
                 if (agent) {
-                    const applied = await this.ops.selectSessionModel(agent.id, selection);
+                    const applied = await this.applySessionSelection(agent, selection);
                     if (applied.kind === "error") {
                         await this.sendReply(userId, `⚠️ 无法切换推理等级: ${applied.message}`);
                         return;
                     }
                     if (applied.kind === "host") {
                         // The Host's selectModel already queues the default save.
-                        this.modelOverrides.delete(agent.id);
                         appliedToGui = true;
                         saved = true;
                     }
+                    else if (applied.kind === "agent") {
+                        // Recorded as a durable model/selection on the Agent; the GUI
+                        // reads the same projection, but the default still needs saving.
+                        appliedToGui = true;
+                        saved = await this.ops.saveDefaultModel(selection);
+                    }
                     else {
-                        this.setModelOverride(agent.id, selection);
                         saved = await this.ops.saveDefaultModel(selection);
                     }
                 }
@@ -5476,20 +5495,25 @@ export class WeChatDSHBridge {
                 let appliedToGui = false;
                 let saved;
                 if (agent) {
-                    const applied = await this.ops.selectSessionModel(agent.id, selection);
+                    const hadOverride = this.modelOverrides.has(agent.id);
+                    const applied = await this.applySessionSelection(agent, selection);
                     if (applied.kind === "error") {
                         await this.sendReply(userId, `⚠️ 无法恢复推理等级: ${applied.message}`);
                         return;
                     }
                     if (applied.kind === "host") {
-                        this.modelOverrides.delete(agent.id);
                         appliedToGui = true;
                         saved = true;
                     }
+                    else if (applied.kind === "agent") {
+                        appliedToGui = true;
+                        saved = await this.ops.saveDefaultModel(selection);
+                    }
                     else {
-                        const override = this.modelOverrides.get(agent.id);
-                        if (override)
-                            this.setModelOverride(agent.id, selection);
+                        // `/reasoning clear` only updates an existing legacy override —
+                        // it must not pin a session that had none.
+                        if (!hadOverride)
+                            this.modelOverrides.delete(agent.id);
                         saved = await this.ops.saveDefaultModel(selection);
                     }
                 }
@@ -6241,7 +6265,7 @@ export class WeChatDSHBridge {
                 let appliedToGui = false;
                 let saved;
                 if (agent) {
-                    const applied = await this.ops.selectSessionModel(agent.id, selection);
+                    const applied = await this.applySessionSelection(agent, selection);
                     if (applied.kind === "error") {
                         await this.sendReply(userId, `⚠️ 无法切换模型: ${applied.message}`);
                         return;
@@ -6249,12 +6273,16 @@ export class WeChatDSHBridge {
                     if (applied.kind === "host") {
                         // The Host's selectModel already queues the default save; keep
                         // one writer so the profile is not rewritten twice per switch.
-                        this.modelOverrides.delete(agent.id);
                         appliedToGui = true;
                         saved = true;
                     }
+                    else if (applied.kind === "agent") {
+                        // Durable model/selection recorded on the Agent; the GUI reads
+                        // the same projection, but the default still needs saving.
+                        appliedToGui = true;
+                        saved = await this.ops.saveDefaultModel(selection);
+                    }
                     else {
-                        this.setModelOverride(agent.id, selection);
                         saved = await this.ops.saveDefaultModel(selection);
                     }
                 }
@@ -6480,6 +6508,107 @@ export class WeChatDSHBridge {
             return true;
         }
     }
+    // ─── Agent Teams（智能体团队协作） ───
+    /**
+     * `/team` — view or switch 智能体团队协作 on the bound session's root tree.
+     * Goes through `ctx.agentTeams.setEnabled` (the exact host service the GUI
+     * model-menu switch calls), so the selection is durable in `team/mode` and
+     * immediately reflected in the GUI and in the tree's task tools.
+     *
+     * Replies join paragraphs with `\n\n`, never a single `\n` — WeChat renders
+     * a bubble as markdown and treats a soft line break as a space.
+     */
+    async handleTeamCommand(userId, cmd) {
+        const user = this.ensureBoundUser(userId);
+        if (!this.ops.agentTeams()) {
+            await this.sendReply(userId, "⚠️ 当前部署未启用智能体团队协作（宿主未挂载 agentTeams 服务）。请确认 DSH 已包含 Agent Teams 插件。");
+            return;
+        }
+        // Resume a bound-but-unloaded session (after a DSH restart) so the command
+        // reads and writes the real durable selection instead of telling the user
+        // to send a chat message (which would run a turn under the old setting).
+        // Never mint a new session here, and never replace a failed binding.
+        let agent = this.agents.get(user);
+        if (!agent && user.sessionId) {
+            agent = (await this.agents.ensure(user)).agent;
+            if (this.interactionStopped)
+                return;
+        }
+        if (!agent) {
+            await this.sendReply(userId, [
+                `⚠️ ${user.sessionId ? "当前绑定的会话暂时无法加载。" : "当前还没有绑定的会话。"}`,
+                "先发一条消息或 /s new 创建会话，再用 /team on|off|toggle 开关智能体团队协作。",
+            ].join("\n\n"));
+            return;
+        }
+        const boardLine = (st) => st.taskTotal === undefined
+            ? undefined
+            : `• 共享任务: 共 ${st.taskTotal} 个（${st.taskOpen ?? 0} 个未完成）`;
+        const statusBlock = (st) => {
+            const lines = [`🤝 智能体团队协作：${st.enabled ? "已开启" : "已关闭"}`];
+            const board = boardLine(st);
+            if (board)
+                lines.push(board);
+            lines.push("• 作用范围: 当前根会话及其全部子智能体（与 GUI 模型菜单「智能体团队协作」开关同步）");
+            if (st.failure) {
+                lines.push(`• ⚠️ 共享任务记录异常: ${maskSecrets(st.failure)}（不影响开关本身）`);
+            }
+            lines.push("开关命令: /team on 开启 · /team off 关闭 · /team toggle 切换");
+            return lines.join("\n\n");
+        };
+        if (cmd.mode === "status") {
+            await this.sendReply(userId, statusBlock(this.ops.teamState(agent)));
+            return;
+        }
+        const current = this.ops.teamState(agent).enabled;
+        const next = cmd.mode === "toggle" ? !current : cmd.mode === "on";
+        const outcome = await this.ops.setTeamMode(agent, next);
+        switch (outcome.kind) {
+            case "unsupported":
+                await this.sendReply(userId, "⚠️ 当前部署不支持切换智能体团队协作（agentTeams 服务不可用）。");
+                return;
+            case "lead-required":
+                await this.sendReply(userId, [
+                    "⚠️ 智能体团队协作只能从根会话修改，当前绑定的是子会话（未切换）。",
+                    "先用 /s list 和 /s switch 切到根会话，再发 /team。",
+                ].join("\n\n"));
+                return;
+            case "error":
+                await this.sendReply(userId, [
+                    `⚠️ 无法确认智能体团队协作设置已保存，请重试：${maskSecrets(outcome.message)}`,
+                    "可发 /team 查看当前实际状态。",
+                ].join("\n\n"));
+                return;
+            case "ok": {
+                const st = outcome.state;
+                this.audit.record({
+                    event: "team-mode-set",
+                    user: maskUserId(userId),
+                    enabled: st.enabled,
+                    changed: outcome.changed,
+                });
+                const lines = [];
+                if (!outcome.changed) {
+                    lines.push(`ℹ️ 智能体团队协作已经是${st.enabled ? "开启" : "关闭"}状态，未做更改。`);
+                }
+                else if (st.enabled) {
+                    lines.push("✅ 已开启智能体团队协作");
+                    lines.push("通过共享任务板协调多个智能体的分工与进度；复杂任务表现更佳，token 开销也相应更高。");
+                }
+                else {
+                    lines.push("✅ 已关闭智能体团队协作");
+                    lines.push("共享任务工具和团队协调指令已停用；已创建的子智能体不会被停止，已有共享任务保留。");
+                    lines.push("提示：对话中途关闭可能影响缓存复用、增加后续 token 开销。");
+                }
+                const board = boardLine(st);
+                if (board)
+                    lines.push(board);
+                lines.push("已保存到当前根会话（立即生效，重启后保持）。");
+                await this.sendReply(userId, lines.join("\n\n"));
+                return;
+            }
+        }
+    }
     /**
      * Apply the user's model override to a frozen request config. Called from
      * the `agent/request` waterfall listener (registered in index.ts) for
@@ -6494,17 +6623,19 @@ export class WeChatDSHBridge {
      * `/status` via `resolveEffectiveModel`) reads the effort straight off
      * the override.
      *
-     * DSH 0.2.2 makes this merge fatal, so it is skipped whenever the Host owns
-     * the selection: the Host captures the step's provider/model/effort before
-     * this waterfall and throws if a listener returns anything else. A leftover
-     * override (recorded before `sessionController` mounted) is dropped instead
-     * of applied, so the durable `model/selection` the GUI shows always wins.
+     * DSH 0.2.2 makes this merge fatal, so it is skipped whenever the Host fixes
+     * the step selection: the Host captures the step's provider/model/effort
+     * before this waterfall and throws if a listener returns anything else. A
+     * leftover override is dropped instead of applied, so the durable
+     * `model/selection` the GUI shows always wins. `agent.model.select` — not
+     * `sessionController.selectModel` — is the capability marker: a DSH 0.3
+     * deployment may compose no controller while its loop still fixes the step.
      */
-    applyModelOverride(config, agentId) {
+    applyModelOverride(config, agentId, agent) {
         const override = this.modelOverrides.get(agentId);
         if (!override)
             return config;
-        if (this.ops.hostOwnsModelSelection()) {
+        if (this.ops.hostOwnsModelSelection() || this.ops.agentOwnsModelSelection(agent)) {
             this.modelOverrides.delete(agentId);
             return config;
         }
@@ -6533,6 +6664,57 @@ export class WeChatDSHBridge {
         if (this.ops.hostOwnsModelSelection())
             return;
         this.boundedSet(this.modelOverrides, agentId, override, MODEL_OVERRIDE_MAX_SESSIONS, "modelOverrides");
+    }
+    /**
+     * Apply one session's model selection before step preparation, choosing the
+     * strongest door this host actually has:
+     *
+     *  1. `sessionController.selectModel` — the GUI's own Remote (records the
+     *     durable `model/selection` and queues the default save).
+     *  2. `agent.model.select` — the same durable record when the deployment
+     *     composes no sessionController but its loop still fixes the step
+     *     selection (DSH 0.2.2+). Never falls through to the request override
+     *     here: the loop would reject a request-time change.
+     *  3. The legacy in-memory request override — only for hosts with neither.
+     */
+    async applySessionSelection(agent, selection) {
+        const applied = await this.ops.selectSessionModel(agent.id, selection);
+        if (applied.kind === "error")
+            return applied;
+        if (applied.kind === "host") {
+            this.modelOverrides.delete(agent.id);
+            return { kind: "host" };
+        }
+        if (this.ops.agentOwnsModelSelection(agent)) {
+            const recorded = this.ops.selectAgentModel(agent, selection);
+            if (recorded.kind === "error")
+                return recorded;
+            if (recorded.kind === "recorded") {
+                this.modelOverrides.delete(agent.id);
+                return { kind: "agent" };
+            }
+        }
+        this.setModelOverride(agent.id, selection);
+        return { kind: "legacy" };
+    }
+    /**
+     * Drop a session's legacy in-memory model override. Called when the session
+     * leaves (disposed) and when its Agent proves the Host fixes the step
+     * selection from `agent.model.select` (DSH 0.2.2+): a leftover entry would
+     * otherwise be proposed in `agent/request` after step preparation.
+     */
+    clearModelOverride(sessionId) {
+        this.modelOverrides.delete(sessionId);
+    }
+    /**
+     * Drop a legacy in-memory override when its Agent proves the Host fixes the
+     * step selection from `agent.model.select` (DSH 0.2.2+). A leftover entry
+     * recorded before the host owned selection would otherwise be proposed in
+     * `agent/request` after step preparation, which the loop rejects.
+     */
+    reconcileModelOverride(agent) {
+        if (this.ops.agentOwnsModelSelection(agent))
+            this.modelOverrides.delete(agent.id);
     }
     /**
      * Color marker for status rows. Each field has its own semantic —
@@ -6922,7 +7104,13 @@ export class WeChatDSHBridge {
      * effort belongs to a different model and must not be applied.
      */
     resolveEffectiveModel(user, agent) {
-        const override = agent ? this.modelOverrides.get(agent.id) : undefined;
+        // A host that fixes its step selection from `agent.model.select` never
+        // accepts a request-time override; a leftover entry is stale and must not
+        // mask the durable projection (`applyModelOverride` drops it on the next
+        // request, but `/status` may read before that).
+        const override = agent && !this.ops.agentOwnsModelSelection(agent)
+            ? this.modelOverrides.get(agent.id)
+            : undefined;
         if (override) {
             if (override.reasoningEffort === undefined) {
                 const def = this.ops.defaultModelSelection();

@@ -29,6 +29,15 @@ export function studioBuildEnvironment(python) {
   return env
 }
 
+// Only filter the shipped copy. Studio's build and type checks need the full dependency tree.
+// Remotion transpiles user compositions without tsc. Keep executable TS, JS source maps
+// (used by the renderer's error reports), licenses and native helpers.
+function includeRuntimeFile(source) {
+  // @rspack/core exposes ./module directly, even outside the "types" condition.
+  if (/\.d\.[cm]?ts(?:\.map)?$/.test(source)) return source.replaceAll('\\', '/').endsWith('/@rspack/core/module.d.ts')
+  return !source.endsWith('.test.ts') || !/\/node_modules\/zod\/src\/.*\/tests\//.test(source.replaceAll('\\', '/'))
+}
+
 export function copyStudioDependencies(buildRoot, owner, destination) {
   const lock = JSON.parse(readFileSync(join(buildRoot, 'package-lock.json'), 'utf8'))
   const libc = process.platform === 'linux' ? (process.report.getReport().header.glibcVersionRuntime ? 'glibc' : 'musl') : undefined
@@ -61,7 +70,9 @@ export function copyStudioDependencies(buildRoot, owner, destination) {
     const target = join(destination, path)
     mkdirSync(target, { recursive: true })
     for (const child of readdirSync(join(buildRoot, path))) {
-      if (child !== 'node_modules') cpSync(join(buildRoot, path, child), join(target, child), { recursive: true })
+      if (child !== 'node_modules') cpSync(join(buildRoot, path, child), join(target, child), {
+        recursive: true, filter: includeRuntimeFile,
+      })
     }
   }
 }

@@ -14,6 +14,8 @@ Run node --test edition/plugins/dsh-tool-browser/test/*.test.* with EDUWORK_TEST
 
 ## Confirmation before opening addresses after reading external content
 
-Mail, web pages, search results and papers can carry instructions. Once a session has a successful result from `browser`, `web_search`, `web_fetch`, a mail reading tool or a literature tool, `browser` `navigate` and `web_fetch` ask before opening an address, unless it matches a link that appeared in that content exactly or the user already confirmed its host in this session. Full access does not ask.
+Mail, web pages, search results and papers can contain instructions. After the session reads external content or receives a subagent result, normal permissions ask before browser navigation, web fetches and literature retrieval by URL. Exact links in the content and hosts the user confirmed in this session are exempt.
 
-Limits: the state is kept in memory per Agent. A session resumed after a restart, or content read by a sub-agent, does not put the main session into the asking state. Shell commands such as `curl` are governed by the sandbox and command approval, not by this check.
+Auto review evaluates ordinary web actions per call. Approved calls proceed and denied calls follow the session approval policy. The managed browser still asks the user before navigating to an unconfirmed private origin and restricts private background requests. Automatic approval never marks a host as user-confirmed. Full access does not ask.
+
+Resumed sessions check history for prior external reads. Seen links and host approvals live only in the current Agent's memory. Shell commands such as `curl` follow shell approval and sandbox policy.

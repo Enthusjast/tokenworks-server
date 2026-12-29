@@ -21,8 +21,12 @@ const ASCII_WORD_RE = /[a-z0-9]+/gi
  * @returns {string[]}
  */
 export function tokenize(text) {
-  if (typeof text !== 'string' || !text.trim()) return []
+  return [...tokenSet(text)]
+}
+
+function tokenSet(text) {
   const tokens = new Set()
+  if (typeof text !== 'string' || !text.trim()) return tokens
 
   // 先按 camelCase 插入空格，再提取英文/数字词元
   const decamelized = text.replace(/([a-z0-9])([A-Z])/g, '$1 $2')
@@ -46,7 +50,7 @@ export function tokenize(text) {
     }
   }
 
-  return [...tokens]
+  return tokens
 }
 
 /** 抽取工具参数名与参数简述文本，用于低权重兜底匹配。 */
@@ -80,6 +84,20 @@ export function matchesCategory(toolCategory, toolGroup, filter) {
   // mcp 匹配所有 mcp:<server>
   if (filter === 'mcp' && (normGroup === 'mcp' || normCat.startsWith('mcp:'))) return true
   return false
+}
+
+// 驼峰分词只切开单词，中文分词只截取连续片段。字段里没有查询词时，
+// 不必分词。命中后仍用原文分词以保留大小写边界，结果只在本次打分内复用。
+function scoreField(queryTokens, text, lower, exactWeight, partialWeight = 0, minPartialLength = 2) {
+  let tokens
+  let score = 0
+  for (const token of queryTokens) {
+    if (!tokens && !lower.includes(token)) continue
+    tokens ??= tokenSet(text)
+    if (tokens.has(token)) score += exactWeight
+    else if (partialWeight && token.length >= minPartialLength && lower.includes(token)) score += partialWeight
+  }
+  return score
 }
 
 /**
@@ -121,50 +139,19 @@ export function scoreTool(tool, query, queryTokens, meta) {
   }
 
   // 4. 分词加权打分
-  const nameTokens = new Set(tokenize(name))
-  const categoryTokens = new Set([
-    ...tokenize(category),
-    ...tokenize(group),
-    ...tokenize(server),
-  ])
+  const categoryText = [category, group, server].join(' ')
   const tagList = [
     ...(CATEGORY_KEYWORDS[group] ?? []),
     ...(TOOL_KEYWORDS[name] ?? []),
   ]
   const tagLowerText = tagList.join(' ').toLowerCase()
-  const tagTokens = new Set(tokenize(tagLowerText))
-  const descTokens = new Set(tokenize(description))
   const paramText = extractParameterText(tool?.parameters)
-  const paramLower = paramText.toLowerCase()
-  const paramTokens = new Set(tokenize(paramText))
-
-  for (const token of queryTokens) {
-    if (nameTokens.has(token)) {
-      score += 32
-    } else if (nameLower.includes(token) && token.length >= 2) {
-      score += 18
-    }
-
-    if (categoryTokens.has(token)) {
-      score += 24
-    }
-
-    if (tagTokens.has(token) || (token.length >= 2 && tagLowerText.includes(token))) {
-      score += 20
-    }
-
-    if (descTokens.has(token)) {
-      score += 12
-    } else if (token.length >= 2 && descLower.includes(token)) {
-      score += 7
-    }
-
-    if (paramTokens.has(token)) {
-      score += 6
-    } else if (token.length >= 3 && paramLower.includes(token)) {
-      score += 3
-    }
-  }
+  const terms = Array.isArray(queryTokens) ? queryTokens : [...queryTokens]
+  score += scoreField(terms, name, nameLower, 32, 18)
+  score += scoreField(terms, categoryText, categoryText, 24)
+  score += scoreField(terms, tagLowerText, tagLowerText, 20, 20)
+  score += scoreField(terms, description, descLower, 12, 7)
+  score += scoreField(terms, paramText, paramText.toLowerCase(), 6, 3, 3)
 
   return score
 }

@@ -16,11 +16,33 @@ const LICENSES = { dafeiyu: 'MIT' }
 test('built-in skins have every state, safe images and a recorded license', async () => {
   const found = await readBuiltinSkins(skins, message => assert.fail(message))
   assert.deepEqual([...found.keys()], ['dafeiyu'])
-  for (const { skin, preview } of found.values()) {
+  for (const { skin, loadPreview } of found.values()) {
     for (const name of BUILTIN_ANIMATIONS) assert.ok(skin.animations[name], `${skin.id} ${name}`)
     assert.equal(skin.license, LICENSES[skin.id])
-    assert.match(preview.src, /^data:image\/(?:svg\+xml|png);base64,/)
+    assert.match((await loadPreview()).src, /^data:image\/(?:svg\+xml|png);base64,/)
   }
+})
+
+test('预览按需读取，同一轮共用，失败后能重试且不保留上轮图片', async t => {
+  const root = await mkdtemp(join(tmpdir(), 'pet-preview-'))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const directory = join(root, 'mini')
+  await mkdir(directory)
+  const animations = Object.fromEntries(BUILTIN_ANIMATIONS.map(name => [name, { image: 'idle.svg' }]))
+  await writeFile(join(directory, 'skin.json'), JSON.stringify(minimal({ animations })))
+  const file = join(directory, 'idle.svg')
+  await writeFile(file, svg)
+  const entries = await readBuiltinSkins(root, message => assert.fail(message))
+  const { loadPreview } = entries.get('mini')
+  const pending = loadPreview()
+  assert.equal(loadPreview(), pending)
+  const first = await pending
+  await writeFile(file, '<svg viewBox="0 0 1 1"><script/></svg>')
+  await assert.rejects(loadPreview(), /idle\.svg/)
+  await writeFile(file, svg)
+  const next = await loadPreview()
+  assert.notEqual(next, first)
+  assert.deepEqual(next, first)
 })
 
 test('three animation notations become one frame list', () => {

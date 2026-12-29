@@ -26,7 +26,9 @@
 - **Apenas respostas, sem ferramentas**: não lê novos arquivos, não acessa a internet, não executa comandos nem edita código.
 - **Balão de resposta independente**: suporta Markdown, equações matemáticas, cópia, recolhimento, expansão e fechamento. Várias respostas podem ser visualizadas simultaneamente.
 - **Não interrompe a tarefa principal**: as perguntas secundárias são respondidas à parte e não afetam o diálogo principal por padrão.
-- **Envio sob solicitação**: se desejar registrar a resposta no chat principal, peça explicitamente na pergunta «envie a resposta para o chat principal» para que `send_message` transmita uma resposta completa e autossuficiente. Nenhum envio é feito sem solicitação direta.
+- **Memória curta de acompanhamento**: mantém em memória até as 20 trocas bem-sucedidas mais recentes por sessão principal (apagadas ao reiniciar), com limites de tamanho, esquecimento ao fechar um balão individual e limpeza confirmada por sessão visível mesmo após recarregar; o histórico é escapado como referência não confiável sem duplicar citações longas nem repetir antigos pedidos de envio. **Limite de logs**: a lista de memória curta, as credenciais de confirmação de uso único e o texto de prévia não confirmado nunca são gravados nos eventos de comandos da sessão principal; porém, pelo contrato `CommandRuntime` do host, a resposta final de cada `btw-run` ainda é registrada no evento `command/done` do host (oculta na interface e fora das mensagens principais), e limpar a memória do plugin não apaga logs já existentes no host. No DSH `0.3.x`, perguntas secundárias em andamento também podem criar registros independentes de sessão filha gerenciados pelo host, que igualmente não são removidos ao limpar a memória do plugin.
+- **Restauração e sincronização entre abas**: ao recarregar a página, os balões de perguntas secundárias concluídas são restaurados automaticamente da memória curta do servidor. Abas abertas na mesma sessão sincronizam novas respostas e exclusões; fechar um balão também remove sua entrada de memória para que perguntas posteriores não a vejam mais. Limpar a memória remove apenas o que as próximas perguntas podem lembrar e mantém visíveis os balões já abertos, mas eles não são restaurados após recarregar. O conteúdo restaurado respeita os limites da memória curta e pode ser truncado; a citação original selecionada não é mantida.
+- **Envio sob solicitação (prévia e confirmação)**: peça explicitamente «envie a resposta para o chat principal». A chamada `send_message` não envia automaticamente: o balão exibe o texto exato e a sessão pai direta, e só envia uma única vez como mensagem de Agent após confirmação (invalidada ao cancelar, fechar, limpar memória ou expirar). Interfaces sem confirmação informam explicitamente que nada foi enviado.
 - **Cancele a qualquer momento**: fechar o balão enquanto a resposta está sendo gerada cancela imediatamente a pergunta secundária.
 - **Internacionalização completa e temas**: acompanha os temas claro e escuro do DSH. Oferece suporte nativo a todos os 8 idiomas oficiais (português, inglês, chinês, japonês, espanhol, francês, alemão, russo).
 
@@ -83,9 +85,9 @@ Para obter um ambiente de trabalho completo em desktop, baixe o [DSH Codex Deskt
 ## Pré-requisitos
 
 - DeepSeek Harness instalado.
-- Intervalo de suporte do host: DeepSeek Harness a partir de `0.2.2-rc.1` (`>=0.2.2-rc.1 <0.4.0-0`), verificado em `0.2.2-rc.1`, `0.2.2-rc.5`, `0.2.3-alpha.4` e `0.3.0-alpha.1`. Atualizações dentro da mesma geração não requerem aguardar novas versões do plugin. Nos hosts 0.3.x o runtime de subagentes escolhe o histórico herdado (apenas turnos concluídos), então a pergunta secundária inclui o turno em andamento da conversa principal como texto de referência somente leitura, mantendo o comportamento de hosts anteriores.
+- Intervalo de suporte do host: DeepSeek Harness a partir de `0.2.2-rc.1` (`>=0.2.2-rc.1 <0.5.0-0`), verificado em `0.2.2-rc.1`, `0.2.2-rc.5`, `0.3.0-rc.1`, `0.3.0-rc.4`, `0.3.0-rc.5`, `0.4.0-alpha.1` e `0.4.0-alpha.2`. Atualizações dentro da mesma geração não requerem aguardar novas versões do plugin. Nos hosts 0.3.x e 0.4.x o runtime de subagentes seleciona apenas turnos concluídos; quando há um turno em andamento, o BTW preserva a pergunta, chamadas e resultados completos por meio de um subagente temporário bifurcado sem reexecutar chamadas em andamento (atribuindo qualquer envio como mensagem de agente) e recua para um resumo somente leitura em hosts restritos.
 - Suporte a idiomas: todos os 8 idiomas integrados (português, inglês, chinês, japonês, espanhol, francês, alemão, russo) são selecionáveis nativamente.
-- Hosts anteriores a `0.2.2-rc.1` (incluindo as séries 0.2.0 e 0.2.1) não são mais suportados. Versões não suportadas e modificações destrutivas da geração `0.4.0` serão interceptadas pela barreira de versão. Usuários de hosts anteriores devem permanecer em `1.3.12`; usuários de `0.1.x` devem instalar `0.1.24`.
+- Hosts anteriores a `0.2.2-rc.1` (incluindo as séries 0.2.0 e 0.2.1) não são mais suportados. Versões não suportadas e modificações destrutivas da geração `0.5.0` serão interceptadas pela barreira de versão. Usuários de hosts anteriores devem permanecer em `1.3.12`; usuários de `0.1.x` devem instalar `0.1.24`.
 - Node.js 22+, comando `dsh` funcional no terminal.
 
 ## Instalação
@@ -153,8 +155,8 @@ O BTW aceita apenas texto. Se a mensagem contiver imagens ou arquivos anexados, 
 
 ### Instruções de uso
 
-- Cada pergunta secundária é autônoma e toma como referência o conteúdo finalizado da sessão principal no momento da solicitação; ela não inclui respostas em geração nem perguntas secundárias anteriores.
-- Os balões não são preservados após a atualização da página; copie previamente as respostas que desejar manter.
+- Cada pergunta secundária recebe uma resposta independente, mas as perguntas recentes bem-sucedidas da mesma sessão principal servem de memória curta para as seguintes. Elas deixam de ser incluídas após exclusão, limpeza, desalojamento, expiração ou reinício do DSH.
+- Ao recarregar a página, os balões concluídos são restaurados da memória curta do servidor; eles não são restaurados após reiniciar o DSH, expirar ou ser desalojada a memória. Outras abas da mesma sessão sincronizam periodicamente inclusões e exclusões. Limpar a memória apaga apenas a memória do modelo e não fecha os balões abertos, mas estes não serão restaurados ao recarregar depois.
 
 ## Configuração
 
@@ -210,7 +212,7 @@ npm run check
 
 O comando `npm run check` executa verificação de tipos, testes e compilação.
 
-A base de referência de desenvolvimento e compilação é `0.3.0-alpha.1`. O comando `npm run test:compat` compila com essa base e executa a suíte de testes nas versões isoladas do host. Testes de componentes DOM não substituem a validação real em navegadores.
+A base de referência de desenvolvimento e compilação é `0.4.0-alpha.2`. O comando `npm run test:compat` compila com essa base e executa a suíte de testes nas versões isoladas do host. Testes de componentes DOM não substituem a validação real em navegadores.
 
 Tanto o GitHub quanto o npm contêm a pasta executável `lib`; após modificar o código-fonte, execute `npm run build` antes de fazer o commit.
 

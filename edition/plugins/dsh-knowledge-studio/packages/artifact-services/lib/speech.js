@@ -6,6 +6,8 @@ import {createMacOSSpeechProvider} from './speech-macos.js'
 import {waveDuration} from './speech-wave.js'
 export {waveDuration} from './speech-wave.js'
 
+const MAX_LOG_BYTES=1024*1024
+
 /** Application API v1. Providers receive the same request regardless of host. */
 export class SpeechService {
   #providers = new Map()
@@ -87,6 +89,13 @@ export function createSystemSpeechProvider() {
       await mkdir(directory,{recursive:true})
       const input=join(directory,name+'.json'),path=join(directory,name+'.wav'),log=join(directory,'speech.log')
       let completed=false
+      // 日志按顺序写，返回前写完；最多 1 MB（议题 74）。写不进去不影响语音。
+      let writing=Promise.resolve(),logged=0
+      const record=data=>{
+        if(logged>=MAX_LOG_BYTES)return
+        logged+=data.length
+        writing=writing.then(()=>appendFile(log,data)).catch(()=>{})
+      }
       try {
         await writeFile(input,JSON.stringify({segments:[{text,voice}],speed}))
         const command='& {\n'+await readFile(script,'utf8')+'\n} -InputJson $env:TOKENWORKS_SPEECH_INPUT -OutputWave $env:TOKENWORKS_SPEECH_OUTPUT'
@@ -94,8 +103,8 @@ export function createSystemSpeechProvider() {
           const child=spawn('powershell.exe',['-NoProfile','-NonInteractive','-Command',command],{
             windowsHide:true,signal,env:{...process.env,TOKENWORKS_SPEECH_INPUT:input,TOKENWORKS_SPEECH_OUTPUT:path},
           })
-          void appendFile(log,`${new Date().toISOString()} speech PID=${child.pid}\n`).catch(()=>{})
-          let err='';child.stdout.on('data',b=>{void appendFile(log,b).catch(()=>{})});child.stderr.on('data',b=>{if(err.length<16384)err+=b;void appendFile(log,b).catch(()=>{})})
+          record(`${new Date().toISOString()} speech PID=${child.pid}\n`)
+          let err='';child.stdout.on('data',record);child.stderr.on('data',b=>{if(err.length<16384)err+=b;record(b)})
           let failed
           child.on('error',error=>{failed=error})
           child.on('close',code=>failed?reject(failed):code===0?resolve():reject(new Error(`语音生成失败：${err.slice(0,600)||code}`)))
@@ -104,6 +113,7 @@ export function createSystemSpeechProvider() {
         completed=true
         return {path,format:'wav',duration}
       } finally {
+        await writing
         await Promise.all([
           unlink(input).catch(()=>{}),
           ...(!completed?[unlink(path).catch(()=>{})]:[]),

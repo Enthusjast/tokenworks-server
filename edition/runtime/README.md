@@ -10,7 +10,7 @@
 curl -fsSL https://raw.githubusercontent.com/Enthusjast/tokenworks-server/main/install.sh | bash
 ```
 
-管道里带不了参数，用环境变量改行为：`TOKENWORKS_VERSION=0.3.3`、`TOKENWORKS_CHANNEL=development`（测试包）、`TOKENWORKS_PREFIX=/opt/tokenworks`。脚本挑版本、下载包与 `.sha256`、核对后调用包里的安装脚本；需要普通用户、Linux x86_64、`tar --zstd` 与 `zstd`、约 2.6 GB 磁盘。
+管道里带不了参数，用环境变量改行为：`TOKENWORKS_VERSION=0.3.4`、`TOKENWORKS_CHANNEL=development`（测试包）、`TOKENWORKS_PREFIX=/opt/tokenworks`。脚本挑版本、下载包与 `.sha256`、核对后调用包里的安装脚本；需要普通用户、Linux x86_64、`tar --zstd` 与 `zstd`、约 2.6 GB 磁盘。
 
 已经下载好包的话手动安装：
 

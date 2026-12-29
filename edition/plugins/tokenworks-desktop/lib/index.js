@@ -1,3 +1,4 @@
+import { Remote, TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol'
 import { readFile } from 'node:fs/promises'
 import z from '@deepseek-ai/schemastery'
 import { join } from 'node:path'
@@ -42,6 +43,7 @@ export async function apply(ctx, config) {
   ctx.effect(()=>()=>startup.close())
   await startup.start()
   ctx.plugin(ConfigurationService,startup)
+  ctx.plugin(HistoryIndexProgress)
   ctx.plugin(skillControl, {
     providerName: 'tokenworks', includeDefaultRoots: false, watch: false,
     skillDir: fileURLToPath(new URL('../skills/', import.meta.url)),
@@ -52,3 +54,19 @@ export async function apply(ctx, config) {
     bundledSkillDir: fileURLToPath(new URL('../skills/', import.meta.url)).replace(/([\\/])app\.asar(?=[\\/])/u, '$1app.asar.unpacked'),
   })
 }
+
+// 只暴露当前调用的计数，不向界面传递历史内容、查询文本或会话列表。
+const progressInitializers = []
+class HistoryIndexProgress extends TypertRemoteService {
+  constructor(ctx) {
+    super(ctx, 'tokenworksHistoryIndex')
+    for (const initialize of progressInitializers) initialize.call(this)
+    this.lookup = id => ctx.get('localMemories')?.searchProgress?.get(id) ?? null
+  }
+
+  async progress(callId) { return this.lookup(callId) }
+}
+Remote('progress')(HistoryIndexProgress.prototype.progress, {
+  kind: 'method', name: 'progress', static: false, private: false,
+  addInitializer(initialize) { progressInitializers.push(initialize) },
+})

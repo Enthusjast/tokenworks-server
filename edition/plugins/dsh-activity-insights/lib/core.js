@@ -28,7 +28,7 @@ export function canonicalTimeZone(value) {
   }
 }
 
-function localDateParts(time, timeZone) {
+function dayKeyInZone(time, timeZone) {
   let formatter = localDateFormatters.get(timeZone)
   if (!formatter) {
     formatter = new Intl.DateTimeFormat('en-CA', {
@@ -36,14 +36,17 @@ function localDateParts(time, timeZone) {
     })
     putBounded(localDateFormatters, timeZone, formatter)
   }
-  const parts = formatter.formatToParts(new Date(time))
+  // en-CA 通常直接返回日期键。其他 ICU 格式或不足四位的年份仍按字段读取。
+  const instant = typeof time === 'number' ? time : new Date(time)
+  const key = formatter.format(instant)
+  if (/^\d{4}-\d{2}-\d{2}$/.test(key)) return key
+  const parts = formatter.formatToParts(instant)
   const values = Object.fromEntries(parts.map(part => [part.type, part.value]))
-  return { year: Number(values.year), month: Number(values.month), day: Number(values.day) }
+  return `${values.year.padStart(4, '0')}-${values.month.padStart(2, '0')}-${values.day.padStart(2, '0')}`
 }
 
 export function localDayKey(time, timeZone) {
-  const value = localDateParts(time, canonicalTimeZone(timeZone))
-  return `${String(value.year).padStart(4, '0')}-${String(value.month).padStart(2, '0')}-${String(value.day).padStart(2, '0')}`
+  return dayKeyInZone(time, canonicalTimeZone(timeZone))
 }
 
 function dayOrdinal(key) {
@@ -121,7 +124,7 @@ function summaryDayMap(days) {
 }
 
 function summaryDay(days, time, timeZone) {
-  const key = localDayKey(time, timeZone)
+  const key = dayKeyInZone(time, timeZone)
   let day = days.get(key)
   if (!day) {
     day = { date: key, active: false, turns: 0, assistantMessages: 0, toolCalls: 0, tokens: 0 }
@@ -252,9 +255,7 @@ export function summarizeActivitySnapshot(snapshot, options = {}) {
   const header = snapshot?.session ?? snapshot?.header ?? {}
   const sourceEvents = Array.isArray(snapshot?.events) ? snapshot.events : []
   const prior = options.previous && typeof options.previous === 'object' ? options.previous : undefined
-  const events = options.tail === true
-    ? sourceEvents
-    : sourceEvents.slice(boundedInteger(header.seedLength, 0, 0, sourceEvents.length))
+  const start = options.tail === true ? 0 : boundedInteger(header.seedLength, 0, 0, sourceEvents.length)
   const days = summaryDayMap(prior?.days)
   const tools = rankedMap(prior?.tools)
   const skills = rankedMap(prior?.skills)
@@ -275,7 +276,8 @@ export function summarizeActivitySnapshot(snapshot, options = {}) {
   const projectedRuntimeMs = sessionRuntimeMs(options.projections ?? snapshot?.projections)
   const runtimeMs = projectedRuntimeMs ?? boundedInteger(prior?.runtimeMs, 0, 0, Number.MAX_SAFE_INTEGER)
 
-  for (const event of events) {
+  for (let index = start; index < sourceEvents.length; index++) {
+    const event = sourceEvents[index]
     if (!event || !Number.isFinite(event.time)) continue
     lastTime = lastTime === null ? event.time : Math.max(lastTime, event.time)
 

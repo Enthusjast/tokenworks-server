@@ -14,7 +14,7 @@
   },
   "publicationStatus": "published",
   "baseline": {
-    "dshVersion": "0.3.0-rc.3",
-    "commit": "181d6850adc0aee018af2e4d66def7f42f23e3be"
+    "dshVersion": "0.3.0-rc.5",
+    "commit": "42235f1263a2e7bd2e07617d27f498dcbb77a261"
   }
 }

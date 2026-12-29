@@ -30,6 +30,7 @@ export const PATCH_SETS = Object.freeze([
   { name: 'dsh-btw', patches: 'edition/plugins/dsh-btw/patches', target: 'edition/plugins/dsh-btw' },
   { name: 'dsh-archive-manager', patches: 'edition/plugins/dsh-archive-manager/patches', target: 'edition/plugins/dsh-archive-manager' },
   { name: 'dsh-rewind', patches: 'edition/plugins/dsh-rewind/patches', target: 'edition/plugins/dsh-rewind', check: 'rewind-cleanup-retired' },
+  { name: 'dsh-mermaid', patches: 'edition/plugins/dsh-mermaid/patches', target: 'edition/plugins/dsh-mermaid' },
   // 打在 dsh-artifact-services 安装的依赖上（tools/build/build-campus.mjs 复制完 studio 的依赖之后）。
   { name: '@remotion/renderer', patches: 'edition/plugins/dsh-knowledge-studio/packages/artifact-services/patches', installedDependency: true },
 ].map(Object.freeze))

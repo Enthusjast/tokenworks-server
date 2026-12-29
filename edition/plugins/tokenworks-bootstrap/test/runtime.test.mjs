@@ -766,3 +766,43 @@ test('取配置请求失败：从 fetch 的 cause 里取出真正的网络错误
   await runtime.refresher.refresh()
   assert.equal(runtime.refresher.lastFailure, '请求失败：ENOTFOUND')
 })
+
+test('网关 401 恢复：先等在飞旧拉取收尾再新拉一次，拿到新 Key 才算 changed，且并发合并', async () => {
+  const t = fakeTimers()
+  const calls = []
+  let releaseInflight
+  const inflight = new Promise(resolve => { releaseInflight = () => resolve(json(doc(KEY_A))) })
+  const queue = [json(doc(KEY_A)), inflight, json(doc(KEY_A)), json(doc(KEY_B))]
+  const provider = { replaceConfig() {} }
+  const runtime = createRuntime({ provider, options, timers: t.timers, fetchDocument: async () => { calls.push(1); return queue.shift() } })
+  await runtime.refresher.refresh()
+  // 后台已有一个在飞拉取（比如 onKeyInvalid 刚触发的）：它返回的仍是旧 Key A
+  const oldFlight = runtime.refresher.refresh()
+  let recovered
+  const first = runtime.recoverGatewayKey().then(value => { recovered = value })
+  const merged = runtime.recoverGatewayKey()
+  releaseInflight()
+  await oldFlight
+  await Promise.all([first, merged])
+  assert.equal(calls.length, 3, '首次加载 + 在飞旧拉取 + 强制新拉一次')
+  assert.equal(recovered.changed, false, '新拉回来的仍是 Key A，不算换到了新 Key')
+  assert.deepEqual(await runtime.resolveCredential('ustc-llm'), { value: KEY_A })
+
+  const after = await runtime.recoverGatewayKey()
+  assert.equal(after.changed, true, '下一次新拉拿到 Key B 才算 changed')
+  assert.deepEqual(await runtime.resolveCredential('ustc-llm'), { value: KEY_B })
+})
+
+test('平台报 llm_key_unusable 时撤下旧 Key：不再拿停用 Key 撞网关 401，提示启用 Key', async () => {
+  const { runtime } = harness([json(doc(KEY_A)), json({ error: 'llm_key_unusable' }, 409)])
+  await runtime.refresher.refresh()
+  assert.deepEqual(await runtime.resolveCredential('ustc-llm'), { value: KEY_A })
+  const outcome = await runtime.recoverGatewayKey()
+  assert.equal(outcome.changed, false)
+  assert.equal(await runtime.resolveCredential('ustc-llm'), undefined, '停用后不再保留旧 Key')
+  assert.equal(outcome.refresher.issue, 'llm-key-unusable')
+  const { notReadyMessage } = await import('../lib/gateway-route.js')
+  assert.match(notReadyMessage(outcome.refresher), /API Key 已停用.*llm\.ustc\.edu\.cn/)
+  assert.equal(runtime.snapshot().ready, false)
+  assert.equal(runtime.snapshot().issue, 'llm-key-unusable')
+})

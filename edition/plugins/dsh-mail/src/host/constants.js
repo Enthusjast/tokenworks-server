@@ -1,5 +1,5 @@
 export const SETTINGS_NAMESPACE = 'dsh-mail-assistant'
-export const PASSWORD_REF_NAME = 'DSH_MAIL_ASSISTANT_PASSWORD'
+export { MAIL_PASSWORD_REF as PASSWORD_REF_NAME } from './campus.mjs'
 export const TOOL_NAMES = Object.freeze({
   folders: 'mail_list_folders',
   find: 'mail_find',

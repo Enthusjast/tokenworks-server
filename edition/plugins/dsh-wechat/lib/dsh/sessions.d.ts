@@ -66,8 +66,18 @@ export interface EnsureAgentOptions {
 export declare function mintSessionId(): string;
 export declare class AgentStore {
     private readonly ctx;
+    /**
+     * Called whenever an Agent is ready (created, resumed or reused) so the
+     * bridge can drop state that is stale for a host-fixed selection.
+     */
+    private readonly onAgentReady?;
     private readonly ensuring;
-    constructor(ctx: BridgeContext);
+    constructor(ctx: BridgeContext,
+    /**
+     * Called whenever an Agent is ready (created, resumed or reused) so the
+     * bridge can drop state that is stale for a host-fixed selection.
+     */
+    onAgentReady?: ((agent: Agent) => void) | undefined);
     private agents;
     /**
      * TokenWorks: the deployment default model, read each time it is needed, as the GUI's session controller passes

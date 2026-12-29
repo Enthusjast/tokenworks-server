@@ -4,7 +4,7 @@ import {mkdtemp,mkdir,readFile,readdir,symlink,writeFile} from 'node:fs/promises
 import {join} from 'node:path'
 import {tmpdir} from 'node:os'
 import {normalizeOfficeRequest,actionNeedsApproval} from '../packages/artifact-services/lib/office.js'
-import {officeInputPath,officeOutputPath,convertOfficeFile,withOfficialOfficeSkill,withOfficialOfficeProvider} from '../packages/artifact-services/lib/official-office.js'
+import {officeInputPath,officeOutputPath,convertOfficeFile,officialOfficeProvider,withOfficialOfficeSkill,withOfficialOfficeProvider} from '../packages/artifact-services/lib/official-office.js'
 import {Context} from '@deepseek-ai/cordis'
 import {SkillRegistry} from '@deepseek-ai/dsh-skill'
 import {installArtifactSkills} from '../packages/artifact-services/lib/skills.js'
@@ -24,54 +24,74 @@ test('legacy reading and conversions have distinct input/output and permission c
   assert.equal(normalizeOfficeRequest('spreadsheet',{action:'recalculate',input_path:'a.xlsx',output_path:'b.xlsx'}).write,true)
 })
 
-test('real official provider keeps aliases, progressive tools, switches and project overrides', {skip:!process.env.EDUWORK_TEST_RUNTIME},async()=>{
-  const environment={DSH_MEDIA_NODE_ENV:process.env.EDUWORK_TEST_RUNTIME,DSH_OFFICE_PYTHON:process.execPath}
-  const definitions=['artifact-documents','artifact-spreadsheets','artifact-presentations'].map(name=>({name,description:name,content:'Product integration',
+// DSH 0.3 的三个产品入口共用一个 office 技能。默认用插件锁定的依赖，也可指定桌面运行时。
+const runtime=process.env.EDUWORK_TEST_RUNTIME || join(import.meta.dirname,'..')
+const aliases=['artifact-documents','artifact-spreadsheets','artifact-presentations']
+async function mergedOffice(environment) {
+  const official=officialOfficeProvider(environment)
+  const {candidates}=await official.list({})
+  assert.deepEqual(candidates.map(c=>c.name),['office'])
+  const skill=await official.get(candidates[0],{})
+  for(const tool of ['document_render','document_convert','document_recalculate'])assert.ok(skill.content.includes(tool),tool)
+  return skill
+}
+
+test('real official provider keeps aliases, progressive tools, switches and project overrides',async()=>{
+  const environment={DSH_MEDIA_NODE_ENV:runtime,DSH_OFFICE_PYTHON:process.execPath}
+  const office=await mergedOffice(environment)
+  const definitions=aliases.map(name=>({name,description:name,content:'Product integration',
     provider:'filesystem',rank:600,source:'bundled',resourceBase:{kind:'directory',path:process.cwd()},invocation:{modelInvocable:true,userInvocable:true}}))
   let disabled=new Set()
   const delegate={name:'filesystem',list:async()=>definitions,get:async candidate=>candidate}
   const provider=withOfficialOfficeProvider(delegate,{environment,enabled:name=>!disabled.has(name)})
   const candidates=await provider.list({})
-  assert.equal(candidates.length,7)
-  assert.deepEqual(candidates.filter(c=>c.invocation.userInvocable).map(c=>c.name),definitions.map(c=>c.name))
+  assert.deepEqual(candidates.map(c=>c.name),aliases)
   for(const candidate of candidates) {
     const skill=await provider.get(candidate,{})
+    assert.equal(skill.name,candidate.name)
+    assert.deepEqual(skill.invocation,{modelInvocable:true,userInvocable:true})
     assert.equal(skill.provider,provider.name)
-    assert.ok(skill.content.length>100)
-    if(candidate.name==='office')assert.match(skill.content,/`artifact-documents`/)
-    if(['office-render','office-export-pdf','office-recalculate'].includes(candidate.name)) {
-      assert.match(skill.content,/Installed LibreOffice Kit/)
-      assert.ok(skill.content.includes(process.execPath.replaceAll('\\','\\\\')))
-    }
+    assert.deepEqual(skill.resourceBase,office.resourceBase)
+    assert.ok(skill.content.startsWith(office.content))
+    assert.ok(skill.content.includes(JSON.stringify(process.execPath)))
+    assert.ok(skill.content.endsWith(candidate.content))
   }
   const custom={...definitions[0],source:'project',content:'User custom workflow'}
   assert.equal(await provider.get(custom,{}),custom)
   disabled=new Set(['artifact-spreadsheets'])
-  assert.equal((await provider.list({})).some(c=>c.name==='office-recalculate'),false)
-  assert.equal(await provider.get(candidates.find(c=>c.name==='office-recalculate'),{}),undefined)
-  disabled=new Set(definitions.map(c=>c.name))
-  assert.equal((await provider.list({})).some(c=>c.name.startsWith('office')),false)
+  for(const candidate of candidates) {
+    const skill=await provider.get(candidate,{})
+    if(candidate.name==='artifact-spreadsheets')assert.equal(skill,undefined)
+    else assert.ok(skill.content.startsWith(office.content))
+  }
+  disabled=new Set(aliases)
   const ctx=new Context()
   try {
     await ctx.plugin(SkillRegistry)
     const unregister=ctx.skills.registerProvider(()=>provider)
-    assert.equal(await ctx.skills.get('artifact-documents'),undefined)
+    for(const name of aliases)assert.equal(await ctx.skills.get(name),undefined)
     disabled.clear();unregister()
     ctx.skills.registerProvider(()=>provider)
-    assert.match((await ctx.skills.get('office-render')).content,/Installed LibreOffice Kit/)
+    for(const name of aliases)assert.ok((await ctx.skills.get(name)).content.startsWith(office.content))
   } finally {await ctx.fiber.dispose()}
 })
 
-test('standalone Office skills use registry-owned lazy reads and dispose cleanly', {skip:!process.env.EDUWORK_TEST_RUNTIME},async()=>{
+test('standalone Office skills use registry-owned lazy reads and dispose cleanly',async()=>{
   const previous=process.env.DSH_MEDIA_NODE_ENV,ctx=new Context()
-  process.env.DSH_MEDIA_NODE_ENV=process.env.EDUWORK_TEST_RUNTIME
+  process.env.DSH_MEDIA_NODE_ENV=runtime
   try {
+    const office=await mergedOffice(process.env)
     await ctx.plugin(SkillRegistry)
     const dispose=installArtifactSkills(ctx)
-    assert.equal((await ctx.skills.list()).length,10)
-    assert.match((await ctx.skills.get('artifact-spreadsheets')).content,/office-recalculate/)
-    assert.match((await ctx.skills.get('office-render')).content,/Installed LibreOffice Kit/)
+    const names=(await ctx.skills.list()).map(c=>c.name)
+    assert.deepEqual(names.sort(),[...aliases,'artifact-pdfs','artifact-speech','artifact-video'].sort())
+    for(const name of aliases) {
+      const skill=await ctx.skills.get(name)
+      assert.ok(skill.content.startsWith(office.content))
+      assert.match(skill.content,/## TokenWorks integration\s+\S/)
+    }
     dispose();assert.deepEqual(await ctx.skills.list(),[])
+    for(const name of aliases)assert.equal(await ctx.skills.get(name),undefined)
   } finally {
     if(previous===undefined)delete process.env.DSH_MEDIA_NODE_ENV;else process.env.DSH_MEDIA_NODE_ENV=previous
     await ctx.fiber.dispose()

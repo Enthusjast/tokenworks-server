@@ -1,0 +1,11 @@
+{
+  "name": "@modelcontextprotocol/sdk",
+  "version": "0.0.0-tokenworks-shim",
+  "description": "Placeholder. The Qoder SDK imports this only for its in-process MCP servers, which TokenWorks does not use.",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    "./server/mcp.js": "./server/mcp.js"
+  }
+}

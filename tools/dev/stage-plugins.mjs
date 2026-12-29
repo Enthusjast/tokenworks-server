@@ -12,6 +12,7 @@ import { tmpdir } from 'node:os'
 import { join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { bundleSharedFiles } from '../build/shared-files.mjs'
+import { buildCampusClient, clientEntries } from '../build/campus-client.mjs'
 import { bundledPlugins, readDistribution } from '../build/plugin-registry.mjs'
 import { applyBuildPatchSet, patchSet } from '../build/vendored-patches.mjs'
 import { resolveBase } from './base.mjs'
@@ -23,19 +24,6 @@ const STATIC_CHILDREN = Object.freeze([
   'locale', 'schema', 'guide', 'assets', 'cordis.patch.yml', 'LICENSE', 'LICENSE-MIT', 'LICENSING.md', 'LICENSING.en.md',
   'NOTICE', 'NOTICE.md', 'LOCK.json', 'UPSTREAM.json', 'THIRD_PARTY_NOTICES.md', 'THIRD_PARTY_NOTICES.en.md', 'THIRD_PARTY_LICENSES.txt',
 ])
-
-/** build-campus.mjs 里走 tsdown 打 lib/client.js 的插件 → 入口（相对插件源目录）。 */
-const CLIENT_ENTRIES = Object.freeze({
-  'tokenworks-desktop': 'src/client.js',
-  'enterprise-oidc': 'src/client/index.ts',
-  'tokenworks-mail-guard': 'src/client.ts',
-  'eduwork-concurrency': 'src/client.js',
-  'skill-manager': 'src/client.js',
-  'eduwork-workbench-native': 'src/client.js',
-  'activity-insights': 'src/client/index.ts',
-  'component-inventory-ui': 'src/client/index.ts',
-  'tokenworks-hero-scenes': 'src/client.js',
-})
 
 /**
  * 开发树里不从源码重摆的插件：独立构建目录（isolatedBuild）、知识工作室与它的共享服务、邮件助手、文献、
@@ -66,10 +54,6 @@ export function ownedPaths(entry) {
   return owned
 }
 
-/** build-campus.mjs 的 external：这些依赖不打进 client.js，由 Host 的模块加载器提供。 */
-const external = name => name === 'react' || name === 'react-dom' || name.startsWith('react/') || name.startsWith('react-dom/')
-  || name === '@deepseek-ai/dsh-client-ui-primitives' || name === '@deepseek-ai/dsh-client-store'
-
 /** 木兰宽松许可证等文件开头有一个空行：build-campus.mjs 去掉打包副本开头的空行，这里对摆出来的包做同样的事。 */
 function stripLicenseLeadingNewlines(directory) {
   for (const entry of readdirSync(directory, { recursive: true, withFileTypes: true })) {
@@ -80,10 +64,10 @@ function stripLicenseLeadingNewlines(directory) {
   }
 }
 
-async function loadTsdown() {
-  try { return (await import('tsdown')).build } catch (error) {
+function hasTsdown() {
+  try { import.meta.resolve('tsdown'); return true } catch (error) {
     if (error?.code !== 'ERR_MODULE_NOT_FOUND') throw error
-    return null
+    return false
   }
 }
 
@@ -93,20 +77,6 @@ function loadManifestTransformer() {
     if (error?.code !== 'MODULE_NOT_FOUND') throw error
     return null
   }
-}
-
-async function buildClientBundle({ entry, source, destination, manifest, build }) {
-  await build({
-    config: false, entry: { client: join(source, CLIENT_ENTRIES[entry.id]) }, outDir: join(destination, 'lib'),
-    format: 'cjs', platform: 'browser', target: 'es2022', dts: false, sourcemap: false, clean: false,
-    alias: { '@chatecnu-work/dsh-component-inventory-native/remote': join(root, 'edition/plugins/dsh-component-inventory/lib/typert.remote-client.js') },
-    deps: { neverBundle: external, alwaysBundle: name => !external(name) },
-    outputOptions: {
-      entryFileNames: 'client.js',
-      banner: `window.__ModuleLoader__.load({id:${JSON.stringify(manifest.name)},factory:(require)=>{`,
-      footer: 'return module.exports;}});', intro: 'var module={exports:{}};var exports=module.exports;',
-    },
-  })
 }
 
 /**
@@ -146,14 +116,13 @@ export async function stagePlugin({ root: repo = root, entry, distribution, work
 
   let client = false
   let clientSkipped = false
-  if (CLIENT_ENTRIES[entry.id] !== undefined) {
-    const build = await loadTsdown()
-    if (build === null) {
+  if (clientEntries.has(entry.id)) {
+    if (!hasTsdown()) {
       if (previousClient === null || !existsSync(previousClient)) throw Error(`插件 ${entry.id} 的 client bundle 需要 tsdown：先链接上游依赖（node tools/build/prepare-desktop-dev.mjs <官方检出>）`)
       cpSync(previousClient, join(destination, 'lib', 'client.js'))
       clientSkipped = true
     } else {
-      await buildClientBundle({ entry, source, destination, manifest, build })
+      await buildCampusClient(repo, entry, join(destination, 'lib'))
       client = true
     }
   }

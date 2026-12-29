@@ -26,7 +26,9 @@
 - **Answers only**: no reading new files, browsing the web, running commands, or editing code.
 - **Independent answer bubbles**: render Markdown and formulas, copy answers, collapse, expand, and close individual bubbles. Multiple answers can stay visible.
 - **Keep the main task going**: side questions are answered separately and by default do not add answers to the main conversation.
-- **Return on request**: when you want the conclusion available to the main conversation, ask for it in the question ("send the answer back to the main conversation") and the side ask uses `send_message` to deliver a self-contained answer to the main session. It does not send anything when you did not ask.
+- **Short-term follow-up memory**: keeps up to the 20 most recent successful exchanges per main session in memory only (cleared on restart), with bounded lengths, delete-to-forget on individual bubbles, and a confirmed per-session clear control that remains visible after reload; history is safely escaped as untrusted reference data without duplicating long quotes or carrying over prior return-to-main instructions. **Log boundary**: the plugin's short-term memory list, one-time confirmation credentials, and unconfirmed reply preview text are never written to main session command event logs; however, under the host `CommandRuntime` contract, the final answer of each `btw-run` is still recorded in the host session's `command/done` event log (hidden from the UI and excluded from main conversation messages), and clearing plugin memory does not erase existing host logs. On DSH `0.3.x`, in-flight side questions may also create host-managed independent child session records, which are not removed by clearing plugin memory either.
+- **Restore & cross-tab sync**: after refreshing the page, completed side-question bubbles are restored from the server's short-term memory. Tabs open on the same session sync new answers and deletions; closing a bubble also removes its memory entry so later side questions no longer see it. Clearing memory only clears what later side questions can recall and leaves open bubbles visible, but cleared bubbles are not restored after refresh. Restored content follows the short-term memory limits and may be shortened; the original quoted selection is not retained.
+- **Return on request (preview & confirm)**: when you want the conclusion in the main conversation, ask for it in the question ("send the answer back to the main conversation"). Calling `send_message` never auto-delivers; instead, the side-ask bubble previews the exact message and direct parent target, and sends it once as an Agent message only after you click Confirm (invalidated on cancel, close, clear memory, or expiry). Interfaces without confirmation explicitly report that nothing was sent.
 - **Cancel anytime**: close a bubble while it is answering to cancel that question.
 - **Full i18n & Themes**: follow DSH light and dark themes with complete native support for all 8 official DeepSeek Harness languages (English, Chinese, Japanese, Spanish, French, German, Russian, Portuguese).
 
@@ -83,9 +85,9 @@ For a desktop workbench, download [DSH Codex Desktop](https://github.com/Micheng
 ## Prerequisites
 
 - An installed copy of DeepSeek Harness.
-- Host compatibility: DeepSeek Harness `0.2.2-rc.1` onwards (`>=0.2.2-rc.1 <0.4.0-0`), verified with `0.2.2-rc.1`, `0.2.2-rc.5`, `0.2.3-alpha.4`, and `0.3.0-alpha.1`, and forwards-compatible with subsequent `0.2.x` and `0.3.x` releases without requiring routine plugin version bumps. On 0.3.x hosts the subagent runtime now selects the inherited history (completed turns only), so a side question carries the main conversation's still-running turn as read-only reference text — the behaviour matches older hosts.
+- Host compatibility: DeepSeek Harness `0.2.2-rc.1` onwards (`>=0.2.2-rc.1 <0.5.0-0`), verified with `0.2.2-rc.1`, `0.2.2-rc.5`, `0.3.0-rc.1`, `0.3.0-rc.4`, `0.3.0-rc.5`, `0.4.0-alpha.1`, and `0.4.0-alpha.2`, and forwards-compatible with subsequent `0.2.x`, `0.3.x`, and `0.4.x` releases without requiring routine plugin version bumps. On 0.3.x and 0.4.x hosts the subagent runtime selects completed turns only; when the main conversation has an in-flight turn, BTW preserves the full open-turn prompt, tool calls, and results via a forked one-shot child agent without replaying in-flight calls (attributing any requested reply strictly as an agent message), and falls back to a bounded read-only digest on restricted hosts.
 - Language support: all 8 built-in languages (English, Chinese, Japanese, Spanish, French, German, Russian, Portuguese) are natively selectable.
-- Legacy hosts prior to `0.2.2-rc.1` (including 0.2.0 and 0.2.1 series) are no longer supported. The version gate cleanly intercepts unsupported hosts and breaking changes in the `0.4.0` generation. Users on earlier hosts should remain on `1.3.12`, and `0.1.x` users should install `0.1.24`.
+- Legacy hosts prior to `0.2.2-rc.1` (including 0.2.0 and 0.2.1 series) are no longer supported. The version gate cleanly intercepts unsupported hosts and breaking changes in the `0.5.0` generation. Users on earlier hosts should remain on `1.3.12`, and `0.1.x` users should install `0.1.24`.
 - Node.js 22+ and `dsh` available in your terminal.
 
 ## Installation
@@ -153,8 +155,8 @@ BTW accepts text only. Side questions with images or files are rejected without 
 
 ### Usage Notes
 
-- Each question is independent and uses completed content from the main conversation at the time you ask. It does not include an answer still being generated or previous side questions.
-- Bubbles are not restored after refreshing the page. Copy any answers you want to keep first.
+- Each question is answered independently, but recent successful side questions in the same main session serve as short-term memory for later follow-ups. They stop being included after deletion, clearing, eviction, expiry, or a DSH restart.
+- After refreshing the page, completed side-question bubbles are restored from the server's short-term memory; they are no longer restored after a DSH restart or once memory expires or is evicted. Other tabs on the same session periodically sync additions and deletions. Clearing memory clears only the model's short-term memory and leaves already-open bubbles visible, but cleared bubbles will not be restored on a later refresh.
 
 ## Settings
 
@@ -211,7 +213,7 @@ npm run check
 
 `npm run check` runs type checking, tests, and a build.
 
-Development and builds target `0.3.0-alpha.1`. `npm run test:compat` builds with that baseline and runs the test suite on each isolated host version, using a test model adapter. DOM component tests do not replace live-browser acceptance.
+Development and builds target `0.4.0-alpha.2`. `npm run test:compat` builds with that baseline and runs the test suite on each isolated host version, using a test model adapter. DOM component tests do not replace live-browser acceptance.
 
 GitHub and npm both include a ready-to-run `lib`; after changing source, run `npm run build` before committing.
 

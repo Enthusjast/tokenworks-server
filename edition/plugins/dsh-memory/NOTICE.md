@@ -1,6 +1,6 @@
 # dsh-memory notice
 
-词元工坊 0.2.203 起随包附带 ECNU EduWork 的本地记忆插件 `@eduwork/dsh-memory`（0.2.205 起为 0.2.2），包内文件原样，未作修改。许可证为木兰宽松许可证第 2 版，并保留历史 MIT 部分（`MulanPSL-2.0 AND MIT`，见 `LICENSING.md`）。0.2.109 随包的是同一插件的 0.1.2。
+词元工坊 0.2.203 起随包附带 ECNU EduWork 的本地记忆插件 `@eduwork/dsh-memory`（0.2.205 起为 0.2.2），本地改动按文件登记在 tools/upstream/plugins/dsh-memory.json。许可证为木兰宽松许可证第 2 版，并保留历史 MIT 部分（`MulanPSL-2.0 AND MIT`，见 `LICENSING.md`）。0.2.109 随包的是同一插件的 0.1.2。
 
 - 源码：<https://github.com/ECNU/EduWork/tree/main/packages/dsh-memory>，构建提交 `480eefef8571e78b17cb1925a943a6ad0001b323`
 - 发布包：<https://www.npmjs.com/package/@eduwork/dsh-memory/v/0.2.2>，带 npm 来源证明（SLSA provenance，由 EduWork 的 `packages-release.yml` 在 `main` 上构建）
@@ -39,6 +39,10 @@
 - `lib/client.js`：记忆管理的弹窗、按钮、输入框、开关和标签改用官方基础组件（EduWork `5f6760cd`「复用 DSH 公共 UI 组件替换自绘弹窗与控件」）。复查结果与 0.2.2 相同：没有 `fetch`、WebSocket、`eval`、`new Function`、`innerHTML`、浏览器存储、`window.open`、`postMessage`；出现的网址数量不变（zod 内置的 JSON Schema 标识）；新增的外部模块只有官方基础组件。DSH 0.3 说明插件 `require('@deepseek-ai/dsh-client-ui-primitives')` 与 `/client` 拿到同一组导出，用到的 `Button`、`Input`、`Modal`、`Switch`、`Tag`、`IconCloseOutlineRegular`、`IconSearchOutlineRegular` 在 rc.1 都有。
 - npm 来源证明：EduWork `main` 上的 `packages-release.yml` 构建，提交 `55753fc2bf`，与发布包的 sha512 一致。
 - 发布于 2026-12-12；按 2026-12-13 起的规则（上游稳定版审计通过即升，不等两周）升级。
+
+## 本地记忆工具的可见性
+
+按全局和会话开关为模型提供工具和对应提示。关闭记忆或执行 `/memories off` 时隐藏五个工具，关闭历史检索时隐藏搜索和打开历史对话的工具。设置页仍可管理原有记录，存储路径和导入方式不变。
 
 ## 待在真机上确认
 

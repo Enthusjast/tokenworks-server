@@ -1,12 +1,28 @@
 // 换账号提示：数据目录不按统一身份认证账号分开，同一个系统账户下后登录的人能看到前一个人的会话、记忆和设置。
 //
 // 本机只记上一次登录账号的加盐哈希（数据目录的 tokenworks-account.json，不存学工号）。登录后发现哈希变了：
-// 发出 tokenworks/account-switched（微信解绑、邮箱授权码清除由各自的插件接这个事件），并在界面上提示一次，
+// 发出 tokenworks/account-switched（微信和邮件助手分别处理解绑与邮箱地址更新），并在界面上提示一次，
 // 由用户选择继续使用还是退出登录。认不出账号（网络失败等）时什么都不做，下次登录状态变化再查。
 
+import { MAIL_PASSWORD_REF } from './campus.mjs'
 import { createHash, randomBytes } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { writeFileAtomicSync } from './atomic-write.mjs'
+
+// 即使用户单独停用了邮件助手，切换账号时也不能留下前一位用户的授权码。
+export async function notifyAccountSwitch(ctx, profileID) {
+  let mailPasswordCleared = false
+  try {
+    const credentials = ctx.get?.('credentials')
+    if (credentials) {
+      await credentials.unset(MAIL_PASSWORD_REF)
+      mailPasswordCleared = true
+    }
+  } catch {
+    ctx.logger?.warn?.('tokenworks-bootstrap: 换账号未能清除邮箱授权码，邮件助手将再次尝试')
+  }
+  ctx.emit('tokenworks/account-switched', { profileID, mailPasswordCleared })
+}
 
 const HASH = /^[0-9a-f]{64}$/
 const SALT = /^[0-9a-f]{32}$/

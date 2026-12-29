@@ -18,6 +18,8 @@ export const IWAN_URL = 'https://mail.ustc.edu.cn/notice/iwan/'
 export const LLM_PLATFORM_URL = 'https://llm.ustc.edu.cn/'
 /** 学校邮件服务器（IMAP、SMTP 与网页邮箱同一主机）。 */
 export const MAIL_HOST = 'mail.ustc.edu.cn'
+/** 换账号时即使邮件助手停用也要清除的凭据引用名。 */
+export const MAIL_PASSWORD_REF = 'DSH_MAIL_ASSISTANT_PASSWORD'
 /** 学校模型网关只认这个域名后缀下的主机。 */
 export const GATEWAY_HOST_SUFFIX = '.ustc.edu.cn'
 /** dsh-oidc 里学校登录档案的 id。 */

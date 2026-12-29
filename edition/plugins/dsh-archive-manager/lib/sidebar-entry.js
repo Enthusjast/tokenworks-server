@@ -1,5 +1,14 @@
 import * as React from "react";
 import { IconArchiveOutlineMedium, SegmentedControl } from "@deepseek-ai/dsh-client-ui-primitives";
+import {
+  ARCHIVE_MANAGER_SETTINGS_NAMESPACE,
+  DEFAULT_ENTRY_LOCATION,
+  DEFAULT_FAVORITE_STAR_MODE,
+  ENTRY_LOCATION_FIELD,
+  SIDEBAR_FAVORITE_STAR_FIELD,
+  normalizeEntryLocation,
+  normalizeFavoriteStarMode
+} from "./plugin-settings.js";
 const h = React.createElement;
 const BUNDLE_KEY = "@michengai/dsh-archive-manager";
 const SIDEBAR_PANEL_ID = "archived-sessions";
@@ -34,6 +43,7 @@ function ArchiveBundleConfigCard(props) {
     location: propLocation,
     onLocationChange,
     errorMessage,
+    favoriteStarErrorMessage,
     enabled = false,
     onToggle,
     disabled,
@@ -97,7 +107,8 @@ function ArchiveBundleConfigCard(props) {
           "div",
           { className: "dsham_bundle_label_box" },
           h("span", { className: "dsham_bundle_title" }, t("sidebar.favoriteStar.title")),
-          h("span", { className: "dsham_bundle_desc" }, t("sidebar.favoriteStar.desc"))
+          h("span", { className: "dsham_bundle_desc" }, t("sidebar.favoriteStar.desc")),
+          favoriteStarErrorMessage ? h("span", { className: "dsham_bundle_error", role: "alert" }, favoriteStarErrorMessage) : null
         ),
         h(SegmentedControl, {
           id: "dsham-bundle-favorite-star-mode",
@@ -123,14 +134,17 @@ function ArchiveBundleConfigCardWrapper(props) {
     if (props.getSidebarFavoriteStarEnabled) return props.getSidebarFavoriteStarEnabled() ? "all" : "none";
     return "all";
   };
+  const resolveWritable = () => typeof props.isWritable === "function" ? props.isWritable() : true;
   const [sidebarFavoriteStarMode, setSidebarFavoriteStarMode] = React.useState(resolveInitialStarMode);
+  const [writable, setWritable] = React.useState(resolveWritable);
   const [saveError, setSaveError] = React.useState(null);
+  const [favoriteStarError, setFavoriteStarError] = React.useState(null);
   const [savingLocation, setSavingLocation] = React.useState(false);
   const [savingFavoriteStar, setSavingFavoriteStar] = React.useState(false);
   React.useEffect(() => {
     const syncState = () => {
       setLocation(props.getLocation());
-      setSaveError(null);
+      setWritable(typeof props.isWritable === "function" ? props.isWritable() : true);
       if (props.getSidebarFavoriteStarMode) {
         setSidebarFavoriteStarMode(props.getSidebarFavoriteStarMode());
       } else if (props.getSidebarFavoriteStarEnabled) {
@@ -154,10 +168,13 @@ function ArchiveBundleConfigCardWrapper(props) {
   };
   const onSidebarFavoriteStarModeChange = props.setSidebarFavoriteStarMode || props.setSidebarFavoriteStar ? (next) => {
     setSavingFavoriteStar(true);
+    setFavoriteStarError(null);
     setSidebarFavoriteStarMode(next);
     const savePromise = props.setSidebarFavoriteStarMode ? props.setSidebarFavoriteStarMode(next) : props.setSidebarFavoriteStar(next !== "none");
-    savePromise.catch(() => {
+    savePromise.catch((err) => {
+      console.error("archive-manager: setSidebarFavoriteStarMode failed:", err);
       setSidebarFavoriteStarMode(resolveInitialStarMode());
+      setFavoriteStarError(props.t("sidebar.favoriteStar.saveFailed") || "\u4FDD\u5B58\u6536\u85CF\u661F\u6807\u8BBE\u7F6E\u5931\u8D25\uFF0C\u8BF7\u68C0\u67E5\u7F51\u7EDC\u6216\u91CD\u542F\u5BBF\u4E3B\u8FDB\u7A0B");
     }).finally(() => {
       setSavingFavoriteStar(false);
     });
@@ -166,11 +183,12 @@ function ArchiveBundleConfigCardWrapper(props) {
     t: props.t,
     location,
     errorMessage: saveError,
-    disabled: savingLocation,
+    favoriteStarErrorMessage: favoriteStarError,
+    disabled: savingLocation || !writable,
     onLocationChange,
     sidebarFavoriteStarMode,
     sidebarFavoriteStarEnabled: sidebarFavoriteStarMode !== "none",
-    sidebarFavoriteStarDisabled: savingFavoriteStar,
+    sidebarFavoriteStarDisabled: savingFavoriteStar || !writable,
     onSidebarFavoriteStarModeChange,
     onToggleSidebarFavoriteStar: onSidebarFavoriteStarModeChange ? (enabled) => onSidebarFavoriteStarModeChange(enabled ? "all" : "none") : void 0
   });
@@ -179,32 +197,48 @@ function setupSidebarEntry(ctx, options) {
   ensureSidebarEntryStyle();
   if (!ctx.locale) {
     return {
-      getLocation: () => "settings",
-      setLocation: async () => "settings",
+      getLocation: () => DEFAULT_ENTRY_LOCATION,
+      setLocation: async () => DEFAULT_ENTRY_LOCATION,
       isSettingsSectionEnabled: () => true,
       isEnabled: () => false,
       isSupported: () => false,
       setEnabled: async () => false,
       isSidebarFavoriteStarEnabled: () => true,
       setSidebarFavoriteStar: async () => false,
-      getSidebarFavoriteStarMode: () => "all",
-      setSidebarFavoriteStarMode: async () => "all",
+      getSidebarFavoriteStarMode: () => DEFAULT_FAVORITE_STAR_MODE,
+      setSidebarFavoriteStarMode: async () => DEFAULT_FAVORITE_STAR_MODE,
       destroy: () => {
       }
     };
   }
-  const { callApi, renderPanel, ns } = options;
-  let entryLocation = "settings";
+  const { renderPanel, ns } = options;
+  const settingsNamespace = options.settingsNamespace ?? ARCHIVE_MANAGER_SETTINGS_NAMESPACE;
+  let entryLocation = DEFAULT_ENTRY_LOCATION;
+  let sidebarFavoriteStarMode = DEFAULT_FAVORITE_STAR_MODE;
   let sidebarSupported = false;
   let mainSupported = false;
   let offPanel = null;
   let offRow = null;
   let epoch = 0;
+  let favoriteStarEpoch = 0;
   let destroyed = false;
   let layoutService;
+  let attachedForms;
+  let activeForm;
+  let unsubscribeForm = null;
+  let configFormsInjectDisposer = null;
+  let configFormsServiceDisposer = null;
+  let layoutInjectDisposer = null;
+  let pendingLocationWrites = 0;
+  let pendingStarWrites = 0;
   const listeners = /* @__PURE__ */ new Set();
   const isSidebarEnabled = () => entryLocation === "both" || entryLocation === "sidebar";
   const isSettingsSectionEnabled = () => entryLocation === "both" || entryLocation === "settings";
+  const isFormWritable = () => {
+    if (!activeForm) return false;
+    const snap = activeForm.getSnapshot();
+    return snap.status === "ready" && snap.writable;
+  };
   const notify = () => {
     if (destroyed) return;
     for (const listener of listeners) {
@@ -276,53 +310,15 @@ function setupSidebarEntry(ctx, options) {
       unmountMain();
     }
   };
-  const setLocation = async (next) => {
-    if (destroyed) return entryLocation;
-    const currentEpoch = ++epoch;
-    const previous = entryLocation;
-    entryLocation = next;
-    sync();
-    notify();
+  const emitLocationChange = (next) => {
     if (typeof options.onLocationChange === "function") {
       try {
         options.onLocationChange(next);
       } catch {
       }
     }
-    try {
-      await callApi("/sidebar-entry", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ location: next })
-      });
-      return next;
-    } catch (err) {
-      if (currentEpoch === epoch) {
-        entryLocation = previous;
-        sync();
-        notify();
-        if (typeof options.onLocationChange === "function") {
-          try {
-            options.onLocationChange(previous);
-          } catch {
-          }
-        }
-      }
-      throw err;
-    }
   };
-  const setEnabled = async (next) => {
-    await setLocation(next ? "both" : "settings");
-    return isSidebarEnabled();
-  };
-  let sidebarFavoriteStarMode = "all";
-  let favoriteStarEpoch = 0;
-  const setSidebarFavoriteStarMode = async (next) => {
-    if (destroyed) return sidebarFavoriteStarMode;
-    const currentEpoch = ++favoriteStarEpoch;
-    const previous = sidebarFavoriteStarMode;
-    sidebarFavoriteStarMode = next;
-    notify();
+  const emitStarModeChange = (next) => {
     if (typeof options.onSidebarFavoriteStarModeChange === "function") {
       try {
         options.onSidebarFavoriteStarModeChange(next);
@@ -334,82 +330,204 @@ function setupSidebarEntry(ctx, options) {
       } catch {
       }
     }
-    try {
-      await callApi("/sidebar-favorite-star", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ mode: next, enabled: next !== "none" })
-      });
-      return next;
-    } catch (err) {
-      if (currentEpoch === favoriteStarEpoch) {
-        sidebarFavoriteStarMode = previous;
-        notify();
-        if (typeof options.onSidebarFavoriteStarModeChange === "function") {
-          try {
-            options.onSidebarFavoriteStarModeChange(previous);
-          } catch {
-          }
-        } else if (typeof options.onSidebarFavoriteStarChange === "function") {
-          try {
-            options.onSidebarFavoriteStarChange(previous !== "none");
-          } catch {
-          }
+  };
+  const adoptSnapshot = (snap) => {
+    if (destroyed) return;
+    if (snap.status === "ready" && snap.value) {
+      if (pendingLocationWrites === 0) {
+        const nextLocation = normalizeEntryLocation(snap.value.entryLocation);
+        if (nextLocation !== entryLocation) {
+          entryLocation = nextLocation;
+          sync();
+          emitLocationChange(entryLocation);
         }
       }
+      if (pendingStarWrites === 0) {
+        const nextStarMode = normalizeFavoriteStarMode(snap.value.sidebarFavoriteStar);
+        if (nextStarMode !== sidebarFavoriteStarMode) {
+          sidebarFavoriteStarMode = nextStarMode;
+          emitStarModeChange(sidebarFavoriteStarMode);
+        }
+      }
+    }
+    notify();
+  };
+  const releaseCurrentForm = () => {
+    if (unsubscribeForm) {
+      try {
+        unsubscribeForm();
+      } catch {
+      }
+      unsubscribeForm = null;
+    }
+    attachedForms = void 0;
+    activeForm = void 0;
+    notify();
+  };
+  const attachConfigForms = (forms) => {
+    if (destroyed || !forms || typeof forms.get !== "function") return () => {
+    };
+    let form;
+    try {
+      form = forms.get(settingsNamespace);
+    } catch {
+      releaseCurrentForm();
+      return () => {
+      };
+    }
+    if (!form || typeof form.getSnapshot !== "function" || typeof form.subscribe !== "function") {
+      releaseCurrentForm();
+      return () => {
+      };
+    }
+    const release = () => {
+      if (activeForm !== form) return;
+      releaseCurrentForm();
+    };
+    if (attachedForms === forms && activeForm === form) return release;
+    if (unsubscribeForm) {
+      try {
+        unsubscribeForm();
+      } catch {
+      }
+      unsubscribeForm = null;
+    }
+    attachedForms = forms;
+    activeForm = form;
+    try {
+      unsubscribeForm = form.subscribe(() => {
+        adoptSnapshot(form.getSnapshot());
+      });
+      adoptSnapshot(form.getSnapshot());
+    } catch {
+      releaseCurrentForm();
+      return () => {
+      };
+    }
+    return release;
+  };
+  const requireWritableForm = () => {
+    if (!activeForm) throw new Error("archive-manager: settings form is unavailable");
+    const snap = activeForm.getSnapshot();
+    if (snap.status !== "ready" || !snap.writable) {
+      throw new Error("archive-manager: settings form is read-only or not ready");
+    }
+    return activeForm;
+  };
+  const setLocation = async (next) => {
+    if (destroyed) return entryLocation;
+    const form = requireWritableForm();
+    const currentEpoch = ++epoch;
+    const previous = entryLocation;
+    pendingLocationWrites++;
+    entryLocation = next;
+    sync();
+    notify();
+    emitLocationChange(next);
+    try {
+      const accepted = await form.set(ENTRY_LOCATION_FIELD, next);
+      if (!accepted) {
+        throw new Error("archive-manager: host rejected entryLocation update");
+      }
+      return entryLocation;
+    } catch (err) {
+      if (!destroyed && currentEpoch === epoch) {
+        const latest = activeForm?.getSnapshot();
+        entryLocation = latest?.status === "ready" && latest.value ? normalizeEntryLocation(latest.value.entryLocation) : previous;
+        sync();
+        notify();
+        emitLocationChange(entryLocation);
+      }
       throw err;
+    } finally {
+      pendingLocationWrites = Math.max(0, pendingLocationWrites - 1);
+      if (!destroyed && pendingLocationWrites === 0 && activeForm) {
+        adoptSnapshot(activeForm.getSnapshot());
+      }
+    }
+  };
+  const setEnabled = async (next) => {
+    await setLocation(next ? "both" : "settings");
+    return isSidebarEnabled();
+  };
+  const setSidebarFavoriteStarMode = async (next) => {
+    if (destroyed) return sidebarFavoriteStarMode;
+    const form = requireWritableForm();
+    const currentEpoch = ++favoriteStarEpoch;
+    const previous = sidebarFavoriteStarMode;
+    pendingStarWrites++;
+    sidebarFavoriteStarMode = next;
+    notify();
+    emitStarModeChange(next);
+    try {
+      const accepted = await form.set(SIDEBAR_FAVORITE_STAR_FIELD, next);
+      if (!accepted) {
+        throw new Error("archive-manager: host rejected sidebarFavoriteStar update");
+      }
+      return sidebarFavoriteStarMode;
+    } catch (err) {
+      if (!destroyed && currentEpoch === favoriteStarEpoch) {
+        const latest = activeForm?.getSnapshot();
+        sidebarFavoriteStarMode = latest?.status === "ready" && latest.value ? normalizeFavoriteStarMode(latest.value.sidebarFavoriteStar) : previous;
+        notify();
+        emitStarModeChange(sidebarFavoriteStarMode);
+      }
+      throw err;
+    } finally {
+      pendingStarWrites = Math.max(0, pendingStarWrites - 1);
+      if (!destroyed && pendingStarWrites === 0 && activeForm) {
+        adoptSnapshot(activeForm.getSnapshot());
+      }
     }
   };
   const setSidebarFavoriteStar = async (next) => {
     const res = await setSidebarFavoriteStarMode(next ? "all" : "none");
     return res !== "none";
   };
-  const loadEpoch = epoch;
-  callApi("/sidebar-entry").then((res) => {
-    if (!destroyed && epoch === loadEpoch && res) {
-      if (res.location === "both" || res.location === "sidebar" || res.location === "settings") {
-        entryLocation = res.location;
-      } else if (typeof res.enabled === "boolean") {
-        entryLocation = res.enabled ? "both" : "settings";
-      }
-      sync();
-      notify();
-      if (typeof options.onLocationChange === "function") {
-        try {
-          options.onLocationChange(entryLocation);
-        } catch {
-        }
-      }
+  const safeGetConfigForms = () => {
+    if (options.configForms) return options.configForms;
+    if (typeof ctx.get !== "function") return void 0;
+    try {
+      return ctx.get("configForms");
+    } catch {
+      return void 0;
     }
-  }).catch(() => {
-  });
-  const loadFavoriteStarEpoch = favoriteStarEpoch;
-  callApi("/sidebar-favorite-star").then((res) => {
-    if (!destroyed && favoriteStarEpoch === loadFavoriteStarEpoch && res) {
-      if (res.mode === "all" || res.mode === "favorites" || res.mode === "none") {
-        sidebarFavoriteStarMode = res.mode;
-      } else if (typeof res.enabled === "boolean") {
-        sidebarFavoriteStarMode = res.enabled ? "all" : "none";
-      }
-      notify();
-      if (typeof options.onSidebarFavoriteStarModeChange === "function") {
-        try {
-          options.onSidebarFavoriteStarModeChange(sidebarFavoriteStarMode);
-        } catch {
-        }
-      } else if (typeof options.onSidebarFavoriteStarChange === "function") {
-        try {
-          options.onSidebarFavoriteStarChange(sidebarFavoriteStarMode !== "none");
-        } catch {
-        }
-      }
-    }
-  }).catch(() => {
-  });
+  };
+  const initialForms = safeGetConfigForms();
+  if (initialForms) {
+    attachConfigForms(initialForms);
+  }
   const hostCtx = ctx;
   if (typeof hostCtx.inject === "function") {
-    hostCtx.inject(["layout"], (scoped) => {
+    const layoutHandle = hostCtx.inject(["layout"], (scoped) => {
       if (!destroyed && scoped.layout) layoutService = scoped.layout;
+    });
+    if (layoutHandle && typeof layoutHandle.dispose === "function") {
+      layoutInjectDisposer = () => {
+        try {
+          layoutHandle.dispose();
+        } catch {
+        }
+      };
+    }
+    const formsHandle = hostCtx.inject(["configForms"], (scoped) => {
+      if (destroyed || !scoped.configForms) return;
+      return attachConfigForms(scoped.configForms);
+    });
+    if (formsHandle && typeof formsHandle.dispose === "function") {
+      configFormsInjectDisposer = () => {
+        try {
+          formsHandle.dispose();
+        } catch {
+        }
+      };
+    }
+  } else if (typeof hostCtx.on === "function") {
+    configFormsServiceDisposer = hostCtx.on("internal/service", (name) => {
+      if (destroyed || name !== "configForms") return;
+      const latestForms = safeGetConfigForms();
+      if (latestForms) attachConfigForms(latestForms);
+      else releaseCurrentForm();
     });
   }
   ctx.slots.inject("main", () => {
@@ -448,6 +566,7 @@ function setupSidebarEntry(ctx, options) {
         setSidebarFavoriteStar,
         getSidebarFavoriteStarMode: () => sidebarFavoriteStarMode,
         setSidebarFavoriteStarMode,
+        isWritable: () => isFormWritable(),
         subscribe: (fn) => {
           listeners.add(fn);
           return () => {
@@ -473,6 +592,30 @@ function setupSidebarEntry(ctx, options) {
       destroyed = true;
       epoch++;
       favoriteStarEpoch++;
+      if (unsubscribeForm) {
+        try {
+          unsubscribeForm();
+        } catch {
+        }
+        unsubscribeForm = null;
+      }
+      if (configFormsInjectDisposer) {
+        configFormsInjectDisposer();
+        configFormsInjectDisposer = null;
+      }
+      if (configFormsServiceDisposer) {
+        try {
+          configFormsServiceDisposer();
+        } catch {
+        }
+        configFormsServiceDisposer = null;
+      }
+      if (layoutInjectDisposer) {
+        layoutInjectDisposer();
+        layoutInjectDisposer = null;
+      }
+      attachedForms = void 0;
+      activeForm = void 0;
       layoutService = void 0;
       listeners.clear();
       unmountRow();

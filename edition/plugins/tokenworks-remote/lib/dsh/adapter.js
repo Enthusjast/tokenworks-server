@@ -36,13 +36,23 @@ export class DshAdapter {
   async readLog(sessionId, { throughSeq } = {}) {
     const events = []
     let beforeSeq
+    let ordered = true
     for (let guard = 0; guard < 10_000; guard += 1) {
       const page = await this.#sc.events({ address: ADDRESS(sessionId), ...(throughSeq !== undefined ? { throughSeq } : {}), ...(beforeSeq !== undefined ? { beforeSeq } : {}) }, NEVER)
-      const batch = page.records.filter(record => record.type === 'event').map(record => record.event)
-      events.unshift(...batch)
-      if (!page.hasMore || !batch.length) break
-      beforeSeq = batch[0].seq
+      // 从新到旧追加，避免每读一页都把此前所有事件向后搬一次。
+      const start = events.length
+      for (let i = page.records.length - 1; i >= 0; i--) {
+        const record = page.records[i]
+        if (record.type !== 'event') continue
+        if (events.length && !(record.event.seq < events.at(-1).seq)) ordered = false
+        events.push(record.event)
+      }
+      if (!page.hasMore || events.length === start) break
+      beforeSeq = events.at(-1).seq
     }
+    events.reverse()
+    if (ordered) return events
+    // 页间重叠或乱序时仍按原顺序保留每个编号首个事件，再升序排列。
     const seen = new Set()
     return events.filter(event => !seen.has(event.seq) && seen.add(event.seq)).sort((a, b) => a.seq - b.seq)
   }

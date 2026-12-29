@@ -1,6 +1,6 @@
 {
   "name": "@eduwork/dsh-wechat",
-  "version": "0.17.2-dev.20261214.1",
+  "version": "0.18.0-dev.20261226.1",
   "description": "Bridge WeChat (iLink bot) to DeepSeek Harness (DSH)",
   "type": "module",
   "files": [

@@ -4,7 +4,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync
 import { createHash } from 'node:crypto'
 import { resolve, join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { build } from 'tsdown'
+import { buildCampusClient } from './campus-client.mjs'
 // DSH 0.3 replaced the js-yaml entryListSchema with parseEntryYaml; a !!js scalar still becomes { __jsExpr }.
 import { parseEntryYaml } from '@deepseek-ai/cordis-plugin-include'
 import { bundlePatchFiles, evaluatePluginCompatibility, pluginCompatibilityWarning } from '@deepseek-ai/dsh-app-boot'
@@ -43,6 +43,12 @@ for (const entry of entries.filter(entry => entry.isolatedBuild)) {
   for (const child of readdirSync(join(root, entry.source))) {
     if (['node_modules', 'lib', '.tmp', 'coverage', 'artifacts'].includes(child)) continue
     cpSync(join(root, entry.source, child), join(packageBuild, child), { recursive: true })
+  }
+  if (entry.id === 'dsh-mail-assistant') {
+    cpSync(join(root, 'edition/shared/campus.mjs'), join(packageBuild, 'src/host/campus.mjs'))
+  }
+  if (entry.id === 'dsh-wechat') {
+    cpSync(join(root, 'edition/shared/atomic-write.mjs'), join(packageBuild, 'src/atomic-write.mjs'))
   }
   isolatedBuilds.set(entry.id, packageBuild)
 }
@@ -98,8 +104,6 @@ for (const entry of entries) {
     const packageBuild = isolatedBuilds.get(entry.id)
     cpSync(join(packageBuild, 'lib'), join(destination, 'lib'), { recursive: true })
     cpSync(join(source, 'cordis.patch.yml'), join(destination, 'cordis.patch.yml'))
-    // The school settings plugin owns this page; the official list slot does not deduplicate equal ids.
-    if (entry.id === 'dsh-mail-assistant') delete manifest.dsh.client
     if (entry.id === 'literature') {
       const lock = JSON.parse(readFileSync(join(packageBuild, 'package-lock.json'), 'utf8'))
       for (const [path, pinned] of Object.entries(lock.packages)) {
@@ -130,25 +134,14 @@ for (const entry of entries) {
     if (version !== manifest.peerDependencies['playwright-core']) throw Error('Managed browser Playwright differs from the pinned official runtime')
     cpSync(playwright, join(destination, 'node_modules/playwright-core'), { recursive: true })
   }
-  if (entry.id === 'tokenworks-desktop' || entry.id === 'enterprise-oidc' || entry.id === 'tokenworks-mail-guard' || entry.id === 'eduwork-concurrency' || entry.id === 'skill-manager' || entry.id === 'eduwork-workbench-native' || entry.id === 'activity-insights' || entry.id === 'component-inventory-ui' || entry.id === 'tokenworks-hero-scenes') {
-    const external = name => name === 'react' || name === 'react-dom' || name.startsWith('react/') || name.startsWith('react-dom/') || name === '@deepseek-ai/dsh-client-ui-primitives' || name === '@deepseek-ai/dsh-client-store'
-    await build({
-      config: false, entry: { client: join(source, ['enterprise-oidc','activity-insights','component-inventory-ui'].includes(entry.id) ? 'src/client/index.ts' : ['tokenworks-desktop','eduwork-concurrency','skill-manager','eduwork-workbench-native','tokenworks-hero-scenes'].includes(entry.id) ? 'src/client.js' : 'src/client.ts') }, outDir: join(destination, 'lib'),
-      format: 'cjs', platform: 'browser', target: 'es2022', dts: false, sourcemap: false, clean: false,
-      alias: { '@chatecnu-work/dsh-component-inventory-native/remote': join(root, 'edition/plugins/dsh-component-inventory/lib/typert.remote-client.js') },
-      deps: { neverBundle: external, alwaysBundle: name => !external(name) },
-      outputOptions: {
-        entryFileNames: 'client.js',
-        banner: `window.__ModuleLoader__.load({id:${JSON.stringify(manifest.name)},factory:(require)=>{`,
-        footer: 'return module.exports;}});', intro: 'var module={exports:{}};var exports=module.exports;',
-      },
-    })
-  }
+  await buildCampusClient(root, entry, join(destination, 'lib'))
   if (entry.id === 'tokenworks-bootstrap') manifest.dsh.client.inject.push('@ustc/tokenworks-desktop')
   for (const vendor of entry.vendorPackages ?? []) {
     await installVendorPackage(vendor, join(destination, 'node_modules', vendor.name))
     manifest.dependencies[vendor.name] = vendor.version
   }
+  // Qoder SDK 只在自建 MCP 服务时用到 @modelcontextprotocol/sdk，本插件不用这个功能，放占位模块代替近百个依赖包。
+  if (entry.id === 'tokenworks-qoder') cpSync(join(source, 'shims'), join(destination, 'node_modules'), { recursive: true })
   if (entry.id === 'mermaid' || entry.id === 'export-pdf') {
     writeFileSync(join(destination, 'cordis.patch.yml'), JSON.stringify([{ insert: [{ id: entry.id, name: entry.name, config: entry.config }] }]) + '\n')
   }
@@ -201,6 +194,8 @@ const btwPatches = await applyBuildPatchSet(root, patchSet('dsh-btw'), join(outp
 writeFileSync(join(output, 'node_modules/@michengai/dsh-btw/runtime-patches.json'), JSON.stringify(btwPatches, null, 2) + '\n')
 const archivePatches = await applyBuildPatchSet(root, patchSet('dsh-archive-manager'), join(output, 'node_modules'))
 const rewindPatches = await applyBuildPatchSet(root, patchSet('dsh-rewind'), join(output, 'node_modules'))
+const mermaidPatches = await applyBuildPatchSet(root, patchSet('dsh-mermaid'), join(output, 'node_modules'))
+writeFileSync(join(output, 'node_modules/@ustc/dsh-mermaid/runtime-patches.json'), JSON.stringify(mermaidPatches, null, 2) + '\n')
 writeFileSync(join(output, 'node_modules/dsh-rewind-plugin/runtime-patches.json'), JSON.stringify(rewindPatches, null, 2) + '\n')
 writeFileSync(join(output, 'node_modules/@michengai/dsh-archive-manager/runtime-patches.json'), JSON.stringify(archivePatches, null, 2) + '\n')
 const patch = [
@@ -228,7 +223,7 @@ for (const preset of distribution.agentPresets) {
   const source = readFileSync(new URL(import.meta.resolve(`@deepseek-ai/dsh-web-app/presets/${preset.base}.patch.yml`)), 'utf8')
   const template = parseEntryYaml(source)[0].insert[0]
   const { base, persona, ...config } = preset
-  const plugins = applyPresetPersona(config.plugins ?? template.config.plugins, persona)
+  const plugins = applyPresetPersona(config.plugins ?? template.config.plugins, persona, entries)
   patch.push({ insert: [{ id: `preset-${preset.id}`, name: template.name, config: { ...template.config, ...config, plugins:controlledSkillPlugins(plugins) } }] })
 }
 writeFileSync(join(output, 'node_modules/@ustc/tokenworks-desktop/cordis.patch.yml'), JSON.stringify(patch, null, 2) + '\n')

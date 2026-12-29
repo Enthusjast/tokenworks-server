@@ -7,6 +7,7 @@ const expectedCordis = '>=4.0.5 <=4.2.1'
 const dshPeers = [
   '@deepseek-ai/dsh-api-remotes',
   '@deepseek-ai/dsh-client-ui-renderer',
+  '@deepseek-ai/dsh-client-ui-primitives',
   '@deepseek-ai/dsh-client-ui-settings',
   '@deepseek-ai/dsh-credentials',
   '@deepseek-ai/dsh-permission-presets',
@@ -48,10 +49,11 @@ const [hostSource, clientSource, constantsSource, permissionSource, workspaceSou
   readFile(new URL('../src/host/workspace-files.js', import.meta.url), 'utf8'),
   readFile(new URL('../cordis.patch.yml', import.meta.url), 'utf8'),
 ])
+if ((await import('../src/host/constants.js')).PASSWORD_REF_NAME !== 'DSH_MAIL_ASSISTANT_PASSWORD') throw new Error('Mail credential ref changed')
 const requiredContracts = [
   ['Host export name', hostSource, /export const name = ['"]dsh-mail-assistant['"]/],
   ['settings namespace', constantsSource, /SETTINGS_NAMESPACE = ['"]dsh-mail-assistant['"]/],
-  ['credential ref', constantsSource, /DSH_MAIL_ASSISTANT_PASSWORD/],
+  ['credential ref', constantsSource, /MAIL_PASSWORD_REF as PASSWORD_REF_NAME/],
   ['security scope name', hostSource, /name:\s*['"]dsh-mail-assistant:security['"]/],
   ['attachment directory', workspaceSource, /\.dsh-mail-assistant\/attachments/],
   ['live Tool Agent permission seam', permissionSource, /const agent = exec\.agent/],

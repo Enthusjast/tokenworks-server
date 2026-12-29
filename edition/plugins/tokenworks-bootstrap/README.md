@@ -35,7 +35,8 @@
 | 401（服务端不再认本机令牌） | 撤下路由并退出登录，界面回到登录页；重新登录后再拉 |
 | 403（不在校） | 撤下路由，等待账户变化 |
 | 网络或服务端错误 | 保留现有 Key 直到 `expiresAt`，按 1、2、5、10 分钟退避重试；过期后撤下 |
-| 409 `llm_enrollment_required` / `llm_key_unusable` | 同上退避重试；快照 `issue` 置为 `llm-enrollment` / `llm-key-unusable`，侧栏账户按钮下方与「设置 → 模型」提示用户到大模型平台处理，成功后清除；「开通中」在同一次运行中超过 30 分钟改为可点击的「开通超时」提示 |
+| 409 `llm_enrollment_required` / `llm_key_unusable` | 同上退避重试；快照 `issue` 置为 `llm-enrollment` / `llm-key-unusable`，侧栏账户按钮下方与「设置 → 模型」提示用户到大模型平台处理，成功后清除；「开通中」在同一次运行中超过 30 分钟改为可点击的「开通超时」提示。`llm-key-unusable` 同时撤下手里仍持有的旧 Key，不再拿停用 Key 调网关撞 401 |
+| 模型网关报 401（个人平台 Key 无效，非本机登录令牌 401） | 错误码改为 `GATEWAY_KEY_INVALID`、不保留可能回显 Key 的原文；对话请求由 `lib/key-retry.js` 强制 `refreshFresh()` 新拉一次配置（不受 `onKeyInvalid` 60 秒冷却与旧在飞请求限制），确实换到新 Key 才重发当前步骤（每会话每步最多一次）；未换到新 Key 时按 `issue` / `lastFailure` 改写为最终提示（Key 未变、拉取失败、平台 Key 停用等），均指向 llm.ustc.edu.cn 且不建议退出重登统一身份认证 |
 | 503 `llm_key_pending` / 409 `llm_no_authorized_models` | `issue` 置为 `llm-key-pending` / `llm-no-models`，窗口底部通栏和侧栏账户按钮下方说明；响应带 `Retry-After` 时前 4 次按它重试（5 秒至 10 分钟），之后不快于退避 |
 | 没有任何可用配置时的其余失败（网络、5xx、限流、响应不是 JSON） | `issue` 置为 `config-unavailable`，说明模型列表为什么是空的、正在自动重试；界面在看时至多每分钟提前重取一次。已有配置在用时的临时失败不提示 |
 | 文档含 v1 不支持的项（`x-api-key`、自定义请求头） | 不应用该文档，保留现有配置；没有现有配置时 `issue` 置为 `config-rejected`（读不懂的文档同样），提示更新词元工坊 |
@@ -94,7 +95,7 @@
 数据目录不按统一身份认证账号分开：同一个系统账户下，后登录的人能看到前一个人的会话、本地记忆和设置。`lib/account-switch.js` 只做提醒和最小清理，不做隔离：
 
 - 登录后带令牌读 OIDC UserInfo 的 `sub`，把加盐哈希记在数据目录的 `tokenworks-account.json`（权限 0600，不存学工号）。第一次记录不提示。
-- 哈希与上次不同：发出事件 `tokenworks/account-switched`，并让界面挡住工作台提示一次。`dsh-wechat` 收到事件后退出微信登录，`tokenworks-mail-guard` 删掉邮箱授权码并把邮箱地址换成当前账号的。
+- 哈希与上次不同：发出事件 `tokenworks/account-switched`，并让界面挡住工作台提示一次。`dsh-wechat` 收到事件后退出微信登录，登录插件清除邮箱授权码，`dsh-mail` 把邮箱地址换成当前账号的。
 - 提示有两个选择：「继续使用」记下已读；「退出登录」回到登录页，提示留到下次登录。原账号换回来时同样提示。
 - UserInfo 一时取不到：隔半分钟重试，最多三次；认不出账号时不提示也不清理。
 - 界面经本插件 `tokenworksAccount` 的 `accountSwitchStatus`、`dismissAccountSwitch` 读写状态。
@@ -147,7 +148,7 @@
 ## 验证
 
 - 界面源码在 `src/client.ts`，由 `npm run build`（即 `node tools/build/build-client-bundles.mjs`，先 `npm ci --prefix tools/build/client-bundles --ignore-scripts`）打包成入库的 `lib/client.js`，产物要一起提交，流水线核对两者一致；登录页标志 `src/product-mark.png` 打包时以 data URL 内联。类型检查：`npm install && npm run typecheck`。
-- `npm test`，覆盖文档读取、模型服务配置、拉取循环的各状态、Key 热替换、日志不含 Key、校园网检测与 iWAN 提示，以及 `gatewayInfo` 与账户菜单扩展点。
+- `npm test`，覆盖系统证书整理（[`lib/system-ca.js`](lib/system-ca.js)：Windows 缓存了网站的中间证书、没有上级时，不让它挡住网站发来的证书链）、文档读取、模型服务配置、拉取循环的各状态、Key 热替换、日志不含 Key、校园网检测与 iWAN 提示，以及 `gatewayInfo` 与账户菜单扩展点。
 - 已用 `ai-bootstrap` 以默认设置实际生成的文档核对读取结果，并用 `dsh-oidc` 自带的配置校验器（`resolveEnterpriseProfiles`）核对生成的模型服务配置。
 - 0.2.0 起随正式版发布，登录、模型菜单与对话已在真实应用中验收；负责人已确认 0.2.3 功能验收正常；0.2.4 增加学校模型简介／额度下发和本机上限支持，剩余特定场景复测见 [待办](../../../docs/README.md)。
 

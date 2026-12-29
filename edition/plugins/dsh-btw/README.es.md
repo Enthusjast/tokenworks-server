@@ -26,7 +26,9 @@
 - **Solo responde, no ejecuta**: no lee archivos nuevos, no navega por la red, no ejecuta comandos ni modifica código.
 - **Burbuja de respuesta independiente**: admite Markdown, fórmulas matemáticas, copiar, contraer, expandir y cerrar. Puede ver múltiples respuestas simultáneamente.
 - **No interrumpe la tarea principal**: las preguntas secundarias se responden por separado y no se agregan a la conversación principal por defecto.
-- **Reenvío bajo petición**: si desea la conclusión en el chat principal, solicite expresamente en la pregunta «enviar la respuesta al chat principal»; se utilizará `send_message` para enviar una respuesta completa y autosuficiente. No se reenviará si no se solicita.
+- **Memoria breve de seguimiento**: conserva en memoria hasta los 20 intercambios exitosos más recientes por sesión principal (se borra al reiniciar), con límites de tamaño, olvido al cerrar una burbuja individual y borrado confirmado por sesión visible incluso tras recargar; el historial se escapa como referencia no confiable sin duplicar citas largas ni arrastrar solicitudes previas de reenvío. **Límite de registros**: la lista de memoria breve, las credenciales de confirmación de un solo uso y el texto de vista previa no confirmado nunca se escriben en los eventos de comandos de la sesión principal; no obstante, según el contrato `CommandRuntime` del host, la respuesta final de cada `btw-run` sigue registrándose en el evento `command/done` del host (oculta en la interfaz y excluida de los mensajes principales), y borrar la memoria del plugin no elimina los registros existentes del host. En DSH `0.3.x`, las preguntas secundarias en curso también pueden crear registros de sesión hija independientes gestionados por el host, que tampoco se eliminan al borrar la memoria del plugin.
+- **Restauración y sincronización entre pestañas**: al refrescar la página, las burbujas de consultas secundarias completadas se restauran automáticamente desde la memoria breve del servidor. Las pestañas abiertas en la misma sesión sincronizan las respuestas nuevas y las eliminaciones; cerrar una burbuja también elimina su entrada de memoria para que las consultas posteriores dejen de verla. Borrar la memoria solo elimina lo que las siguientes consultas pueden recordar y mantiene visibles las burbujas ya abiertas, pero las burbujas borradas no se restauran tras refrescar. El contenido restaurado respeta los límites de la memoria breve y puede aparecer recortado; la cita original seleccionada no se conserva.
+- **Reenvío bajo petición (vista previa y confirmación)**: solicite «enviar la respuesta al chat principal» cuando desee llevar la conclusión. `send_message` no envía automáticamente: muestra en la burbuja el texto exacto y la sesión padre directa, y solo lo envía una vez como mensaje de Agent tras confirmar (se invalida al cancelar, cerrar, borrar memoria o caducar). En interfaces sin confirmación se informa explícitamente que no se envió.
 - **Cancelación en cualquier momento**: cerrar la burbuja mientras responde cancela inmediatamente esa pregunta secundaria.
 - **Internacionalización completa y temas**: sigue el tema claro u oscuro de DSH. Ofrece compatibilidad nativa con los 8 idiomas oficiales (español, inglés, chino, japonés, francés, alemán, ruso y portugués).
 
@@ -83,9 +85,9 @@ Si desea utilizar la estación de trabajo de escritorio, descargue [DSH Codex De
 ## Requisitos previos
 
 - DeepSeek Harness instalado.
-- Rango de compatibilidad del host: DeepSeek Harness `0.2.2-rc.1` en adelante (`>=0.2.2-rc.1 <0.4.0-0`), verificado con `0.2.2-rc.1`, `0.2.2-rc.5`, `0.2.3-alpha.4` y `0.3.0-alpha.1`. Las actualizaciones dentro de la misma generación no requieren esperar nuevos lanzamientos del plugin. En los hosts 0.3.x el runtime de subagentes elige el historial heredado (solo turnos completados), por lo que la pregunta secundaria incluye el turno en curso de la conversación principal como texto de referencia de solo lectura, igual que en hosts anteriores.
+- Rango de compatibilidad del host: DeepSeek Harness `0.2.2-rc.1` en adelante (`>=0.2.2-rc.1 <0.5.0-0`), verificado con `0.2.2-rc.1`, `0.2.2-rc.5`, `0.3.0-rc.1`, `0.3.0-rc.4`, `0.3.0-rc.5`, `0.4.0-alpha.1` y `0.4.0-alpha.2`. Las actualizaciones dentro de la misma generación no requieren esperar nuevos lanzamientos del plugin. En los hosts 0.3.x y 0.4.x el runtime de subagentes solo selecciona turnos completados; si hay un turno en curso, BTW preserva la pregunta, llamadas y resultados completos mediante un agente secundario temporal bifurcado sin repetir llamadas en curso (atribuyendo cualquier respuesta reenviada como mensaje de agente) y recurre a un resumen de solo lectura en hosts restringidos.
 - Rango de compatibilidad de idiomas: los 8 idiomas integrados (español, inglés, chino, japonés, francés, alemán, ruso y portugués) son seleccionables de forma nativa.
-- Los hosts anteriores a `0.2.2-rc.1` (incluyendo las series 0.2.0 y 0.2.1) ya no son compatibles. Las versiones no compatibles y los cambios destructivos de la generación `0.4.0` son bloqueados por la barrera de versión. Los usuarios de hosts anteriores deben permanecer en `1.3.12`, y los usuarios de `0.1.x` deben instalar `0.1.24`.
+- Los hosts anteriores a `0.2.2-rc.1` (incluyendo las series 0.2.0 y 0.2.1) ya no son compatibles. Las versiones no compatibles y los cambios destructivos de la generación `0.5.0` son bloqueados por la barrera de versión. Los usuarios de hosts anteriores deben permanecer en `1.3.12`, y los usuarios de `0.1.x` deben instalar `0.1.24`.
 - Node.js 22+, capaz de ejecutar el comando `dsh` en la terminal.
 
 ## Instalación
@@ -153,8 +155,8 @@ BTW solo acepta texto. Si el cuadro de entrada incluye imágenes o archivos adju
 
 ### Instrucciones de uso
 
-- Cada consulta secundaria es independiente y toma como referencia el contenido ya completado de la sesión principal en el momento de preguntar; no incluye respuestas en generación ni consultas secundarias previas.
-- Las burbujas no se conservan tras refrescar la página; copie con antelación las respuestas que necesite conservar.
+- Cada consulta secundaria se responde de forma independiente, pero las consultas recientes exitosas de la misma sesión principal sirven como memoria breve para las siguientes. Dejan de incluirse tras eliminarlas, borrar la memoria, ser desalojadas o caducar, o al reiniciar DSH.
+- Al refrescar la página se restauran las burbujas completadas desde la memoria breve del servidor; no se restauran tras reiniciar DSH ni cuando la memoria caduca o se desaloja. Otras pestañas de la misma sesión sincronizan periódicamente altas y bajas. Borrar la memoria solo limpia la memoria del modelo y no cierra las burbujas abiertas, pero estas no volverán a restaurarse tras refrescar.
 
 ## Configuración
 
@@ -210,7 +212,7 @@ npm run check
 
 `npm run check` ejecuta la comprobación de tipos, las pruebas y la compilación.
 
-La línea base de desarrollo y compilación es `0.3.0-alpha.1`. `npm run test:compat` compila con dicha línea base y ejecuta el conjunto de pruebas en cada una de las versiones de host aisladas. Los modelos emplean adaptadores de prueba. Las pruebas de componentes DOM no sustituyen la verificación real en navegadores.
+La línea base de desarrollo y compilación es `0.4.0-alpha.2`. `npm run test:compat` compila con dicha línea base y ejecuta el conjunto de pruebas en cada una de las versiones de host aisladas. Los modelos emplean adaptadores de prueba. Las pruebas de componentes DOM no sustituyen la verificación real en navegadores.
 
 Tanto GitHub como npm contienen el directorio `lib` ejecutable; tras modificar el código fuente ejecute `npm run build` antes de realizar una confirmación (commit).
 

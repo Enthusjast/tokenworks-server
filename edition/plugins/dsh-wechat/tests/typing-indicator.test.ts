@@ -1061,3 +1061,85 @@ describe("typing indicator: error tolerance", () => {
     expect(sendTextMessage).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("typing indicator: rejected sends are always observed", () => {
+  it("a failed fire-and-forget send is logged without an unhandled rejection", async () => {
+    const bridge = makeBridge(makeMockAgent("wx-s1"));
+    const anyBridge = bridge as unknown as {
+      sendTypingStatus: () => Promise<void>;
+      startTypingSend: (userId: string, status: 1 | 2) => void;
+      typingSends: Set<Promise<void>>;
+      log: (message: string) => void;
+    };
+    const logs: string[] = [];
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown): void => { unhandled.push(reason); };
+    anyBridge.log = (message) => { logs.push(message); };
+    anyBridge.sendTypingStatus = async () => { throw new Error("send exploded"); };
+    process.on("unhandledRejection", onUnhandled);
+    try {
+      anyBridge.startTypingSend("u1", TypingStatus.TYPING);
+      await flush();
+
+      expect(anyBridge.typingSends.size).toBe(0);
+      expect(logs).toEqual(["typing send(1) failed"]);
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off("unhandledRejection", onUnhandled);
+    }
+  });
+
+  it("a rejected send does not cut short the wait for another CANCEL", async () => {
+    const bridge = makeBridge(makeMockAgent("wx-s1")) as unknown as {
+      sendTypingStatus: (user: string) => Promise<void>;
+      startTypingSend: (user: string, status: 1 | 2) => void;
+      settleTypingSends: (budgetMs: number) => Promise<void>;
+      log: (message: string) => void;
+    };
+    const logs: string[] = [];
+    bridge.log = message => { logs.push(message); };
+    let finish!: () => void;
+    const slow = new Promise<void>(resolve => { finish = resolve; });
+    bridge.sendTypingStatus = user => user === "slow" ? slow : Promise.reject(new Error("failed"));
+    bridge.startTypingSend("fast", TypingStatus.TYPING);
+    bridge.startTypingSend("slow", TypingStatus.CANCEL);
+    let settled = false;
+    const waiting = bridge.settleTypingSends(5000).then(() => { settled = true; });
+    await flush();
+    expect(settled).toBe(false);
+    finish();
+    await waiting;
+    expect(logs).toEqual(["typing send(1) failed"]);
+  });
+
+  it("a send rejected after the dispose timeout is still logged and observed", async () => {
+    const bridge = makeBridge(makeMockAgent("wx-s1"));
+    const anyBridge = bridge as unknown as {
+      settleTypingSends: (budgetMs: number) => Promise<void>;
+      sendTypingStatus: () => Promise<void>;
+      startTypingSend: (user: string, status: 1 | 2) => void;
+      typingSends: Set<Promise<void>>;
+      log: (message: string) => void;
+    };
+    const logs: string[] = [];
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown): void => { unhandled.push(reason); };
+    let rejectLate!: (reason: Error) => void;
+    const late = new Promise<void>((_resolve, reject) => { rejectLate = reject; });
+    anyBridge.log = (message) => { logs.push(message); };
+    anyBridge.sendTypingStatus = () => late;
+    anyBridge.startTypingSend("u1", TypingStatus.CANCEL);
+    process.on("unhandledRejection", onUnhandled);
+    try {
+      await anyBridge.settleTypingSends(0);
+      rejectLate(new Error("late failure"));
+      await flush();
+
+      expect(logs).toEqual(["typing send(2) failed"]);
+      expect(anyBridge.typingSends.size).toBe(0);
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off("unhandledRejection", onUnhandled);
+    }
+  });
+});

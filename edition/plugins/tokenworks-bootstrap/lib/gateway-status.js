@@ -96,8 +96,9 @@ export function gatewayHint(message, { model, purpose, now = Date.now } = {}) {
     case status === 400:
       return { status, keepRaw: true, hint: '学校模型平台没能处理这次请求（400）。可以先重试一次；如果反复出现，换一个模型或新开一个对话试试，仍不行请点「提交给学校排查」。' }
     case status === 401:
-      // 原文多半回显了 Key 的一部分，不保留。客户端会自动重新获取一次配置（见 withCampusHint 的 onKeyInvalid）。
-      return { status, code: GATEWAY_KEY_INVALID, keepRaw: false, hint: '学校模型的访问凭据已失效（401），正在自动重新获取。请稍等片刻再发送；如果仍然出现，请点左下角账户，退出后重新登录统一身份认证。' }
+      // 原文多半回显了 Key 的一部分，不保留。初次提示只说过渡状态；对话里最终显示什么由 key-retry.js
+      // 按重取结果改写（拿到新 Key 会直接重发，用户看不到这句），非对话调用看这句也不误导去重登统一身份认证。
+      return { status, code: GATEWAY_KEY_INVALID, keepRaw: false, hint: '学校模型的访问凭据已失效（401），正在尝试重新获取配置；若未自动恢复，请到 llm.ustc.edu.cn 检查 API Key 是否已停用或被重置（无需退出重登统一身份认证）。' }
     case status === 403 && purpose === 'compaction':
       // 对话太长时，官方先用对话原来的模型整理（压缩）上下文，切换模型时也是这样（compaction-basic）。
       // 原来的模型已经没有权限的话，留在原模型会 403，换模型又卡在这一步，这个对话就继续不了，只能新开。

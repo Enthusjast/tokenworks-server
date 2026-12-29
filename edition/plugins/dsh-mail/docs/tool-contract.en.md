@@ -34,7 +34,7 @@ Output contains a random workspace path, sanitized filename, MIME type, and actu
 
 Required input: `to[]`, `subject`, and `text`. Optional: `cc[]`, `bcc[]`, `attachments[]`, and `replyTo`. The tool sends plain text only. Addresses reject CR/LF; at most 50 addresses and ten attachments are accepted; attachments must be regular files in the current workspace and stay within the configured aggregate bound.
 
-DSH's native `tools/pre-execute` waterfall decides permission. Ordinary presets request one approval; Full Access proceeds directly. Permission handling occurs before credentials, files, or SMTP access, and the independent sending capability must be enabled in either mode. `replyTo` only reads the original Message-ID to build `In-Reply-To`/`References`; recipients, subject, and body remain explicit.
+DSH's native `tools/pre-execute` waterfall decides permission. Full Access requires native confirmation for each send. Other presets require one DSH approval per message. Permission handling occurs before credentials, files, or SMTP access, and the independent sending capability must be enabled in either mode. `replyTo` only reads the original Message-ID to build `In-Reply-To`/`References`; recipients, subject, and body remain explicit.
 
 Result status:
 

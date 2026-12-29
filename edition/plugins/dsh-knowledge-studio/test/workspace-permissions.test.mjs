@@ -1,53 +1,24 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtemp, mkdir, readdir, realpath, rm, symlink, writeFile } from 'node:fs/promises'
+import { mkdtemp, mkdir, readFile, readdir, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { createRequire } from 'node:module'
-import { pathToFileURL } from 'node:url'
-import { apply as officeTools } from '../packages/artifact-services/lib/office-tools.js'
-import { installMediaTools } from '../packages/artifact-services/lib/media-tools.js'
-import { installTranscriptionTools } from '../packages/artifact-services/lib/transcription-tools.js'
-import { installImageTools } from '../packages/artifact-services/lib/image-tools.js'
-import { SpeechService } from '../packages/artifact-services/lib/speech.js'
-import { TranscriptionService } from '../packages/artifact-services/lib/transcription.js'
-import { ImageService } from '../packages/artifact-services/lib/images.js'
+import { mountToolRuntime, pinTestRuntime, workspaceSession } from '../scripts/tool-fixture.mjs'
 
-// Default to the package lock; the same tests also run against a pinned product
-// Runtime via EDUWORK_TEST_RUNTIME, without replacing the package's dependencies.
-const require = createRequire(process.env.EDUWORK_TEST_RUNTIME
-  ? join(process.env.EDUWORK_TEST_RUNTIME, 'package.json') : import.meta.url)
-const load = name => import(pathToFileURL(require.resolve(name)).href)
-const [{ Context }, prompt, tools, fs, sessions] = await Promise.all([
-  load('@deepseek-ai/cordis'), load('@deepseek-ai/dsh-system-prompt'),
-  load('@deepseek-ai/dsh-tools'), load('@deepseek-ai/dsh-fs-local'), load('@deepseek-ai/dsh-session'),
+pinTestRuntime(test)
+const load = name => import(name)
+const [{ Context }, fs, sessions] = await Promise.all([
+  load('@deepseek-ai/cordis'), load('@deepseek-ai/dsh-fs-local'), load('@deepseek-ai/dsh-session'),
 ])
-// DSH 0.3 removed `Session.create` and single-call `ctx.tools.execute`: the
-// prompt service needs session data and projections below it, tools need a
-// selected root registry, and one parsed call runs through the pipeline
-// stages (as @deepseek-ai/dsh-tool-testkit executeToolFixture does). 0.2
-// runtimes keep the original composition.
-const legacy = typeof sessions.Session?.create === 'function'
-const [sessionData, projections, nativeRoot, store, pipeline] = legacy ? [] : await Promise.all([
-  load('@deepseek-ai/dsh-session-data-persisted'), load('@deepseek-ai/dsh-session-projection'),
-  load('@deepseek-ai/dsh-tool-registry-native'), load('@deepseek-ai/dsh-session-store'),
-  load('@deepseek-ai/dsh-tools/pipeline'),
-])
-
-async function createSession(ctx, id, header) {
-  if (legacy) return sessions.Session.create(id, [], header)
-  const data = await ctx.sessionData.create(header, {})
-  ctx.effect(() => () => data.close(), 'workspace-permissions session')
-  return store.Session.fromData(data, { mode: 'create' })
-}
-
-async function executeCall(ctx, input) {
-  if (legacy) return ctx.tools.execute(input)
-  const stages = new pipeline.ToolExecutionPipeline(ctx, { get: (name, scope) => ctx.tools.get(name, scope) })
-  const prepared = await stages.prepare(input)
-  const outcome = prepared.kind === 'dispatch' ? await stages.dispatch(prepared.exec) : prepared
-  return stages.complete(prepared.exec, outcome)
-}
+const { apply: officeTools } = await import('../packages/artifact-services/lib/office-tools.js')
+const { installMediaTools } = await import('../packages/artifact-services/lib/media-tools.js')
+const { installTranscriptionTools } = await import('../packages/artifact-services/lib/transcription-tools.js')
+const { installImageTools } = await import('../packages/artifact-services/lib/image-tools.js')
+const { SpeechService } = await import('../packages/artifact-services/lib/speech.js')
+const { TranscriptionService } = await import('../packages/artifact-services/lib/transcription.js')
+const { ImageService } = await import('../packages/artifact-services/lib/images.js')
+const { executeGovernedTool } = await import('../packages/artifact-services/lib/tool-execution.js')
+const { exportWithOfficeTools, usesOfficeTools } = await import('../lib/office-tools.js')
 
 async function harness(t, { mode = 'workspace-write', outcome = 'rejected', policy = true } = {}) {
   const directory = await realpath(await mkdtemp(join(tmpdir(), 'artifact-permissions-')))
@@ -56,13 +27,7 @@ async function harness(t, { mode = 'workspace-write', outcome = 'rejected', poli
   await mkdir(root)
   const ctx = new Context()
   t.after(() => ctx.fiber.dispose())
-  if (!legacy) {
-    await ctx.plugin(sessionData.default)
-    await ctx.plugin(projections.default)
-  }
-  await ctx.plugin(prompt.default)
-  await ctx.plugin(tools.default)
-  if (!legacy) await ctx.plugin(nativeRoot)
+  await mountToolRuntime(ctx, load)
   await ctx.plugin(fs.default, { cwd: directory })
   let approvals = 0
   const requests = []
@@ -74,13 +39,10 @@ async function harness(t, { mode = 'workspace-write', outcome = 'rejected', poli
   } })
   ctx.provide('approval', { request: async request => { approvals++; requests.push(request); return outcome } })
   officeTools(ctx)
-  const id = sessions.SessionId('permission-test')
-  const session = await createSession(ctx, id, {
-    version: sessions.SESSION_FORMAT_VERSION, id, createdAt: Date.now(), cwd: root, isSeeded: false,
-  })
+  const session = workspaceSession(sessions, 'permission-test', root)
   const agent = { session }
   let call = 0
-  const execute = (name, args, extra = {}) => executeCall(ctx, {
+  const execute = (name, args, extra = {}) => executeGovernedTool(ctx, {
     agent, signal: new AbortController().signal, callId: 'permissions-' + (++call),
     name, arguments: args, ...extra,
   })
@@ -89,6 +51,42 @@ async function harness(t, { mode = 'workspace-write', outcome = 'rejected', poli
 
 const create = output_path => ({
   action: 'create', output_path, spec: { blocks: [{ type: 'paragraph', text: 'Permission regression' }] },
+})
+
+test('an Agent restriction must not fall back to ungoverned Studio export', async t => {
+  const h = await harness(t)
+  const { createScope } = await load('@deepseek-ai/dsh-scope')
+  let scope
+  const agent = { ...h.agent, id: 'studio-denied', get ctx() { return scope.ctx } }
+  await h.ctx.plugin(Object.assign(inner => { scope = createScope(inner, agent) }, { inject: ['tools'] }))
+  scope.ctx.tools.restrict({ deny: ['office_document'] })
+  assert.ok(h.ctx.tools.get('office_document'))
+  assert.equal(h.ctx.tools.get('office_document', agent), undefined)
+  assert.equal(usesOfficeTools(h.ctx, 'docx', { agent }), true)
+  assert.equal(usesOfficeTools({}, 'docx', { agent }), false)
+  assert.equal(usesOfficeTools(h.ctx, 'docx'), false)
+  const artifact = { id: 'denied', kind: 'report', title: 'No export', content: { sections: [] }, citations: [] }
+  await assert.rejects(exportWithOfficeTools(h.ctx, artifact, join(h.directory, 'exports'), 'docx',
+    { execution: { agent, signal: new AbortController().signal } }), /权限/)
+  assert.deepEqual(await readdir(h.root), [])
+  assert.equal(h.approvals(), 0)
+})
+
+test('Studio exports actual Office files through the governed nested-call path', async t => {
+  const h = await harness(t)
+  const execution = { agent: h.agent, callId: 'studio-root', token: Symbol('studio-call') }
+  for (const [kind, format, content] of [
+    ['report', 'docx', { sections: [{ heading: 'Synthetic', body: 'Office export regression' }] }],
+    ['table', 'xlsx', { columns: ['Value'], rows: [{ cells: ['literal =1+1'] }] }],
+    ['slides', 'pptx', { slides: [{ heading: 'Synthetic', bullets: ['Office export regression'] }] }],
+  ]) {
+    const artifact = { id: kind, kind, title: 'Compatibility fixture', content, citations: [] }
+    const result = await exportWithOfficeTools(h.ctx, artifact, join(h.directory, 'exports'), format,
+      { execution, signal: new AbortController().signal })
+    assert.equal(result.provider, 'office-tools')
+    assert.ok((await readFile(result.path)).length > 100)
+  }
+  assert.equal(h.approvals(), 0)
 })
 
 test('Office creates, edits and reads actual workspace files without repeated approval', async t => {

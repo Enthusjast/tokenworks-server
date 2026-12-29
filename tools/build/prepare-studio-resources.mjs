@@ -8,7 +8,7 @@ import { join, resolve } from 'node:path'
 import extractZip from 'extract-zip'
 import { getTranscriptionComponents } from '../../edition/plugins/dsh-knowledge-studio/packages/artifact-services/lib/transcription-components.js'
 
-async function download(asset, cache) {
+async function download(asset, cache, signal) {
   await mkdir(cache, { recursive: true })
   const archive = join(cache, asset.sha256)
   if (existsSync(archive)) {
@@ -18,8 +18,8 @@ async function download(asset, cache) {
     }
     return archive
   }
-  const response = await fetch(asset.url)
-  if (!response.ok) throw Error(`Studio resource download failed: ${response.status}`)
+  const response = await fetch(asset.url, { signal })
+  if (!response.ok) throw Object.assign(Error(`Studio resource download failed: ${response.status}`), { status: response.status })
   const bytes = Buffer.from(await response.arrayBuffer())
   const digest = createHash('sha256').update(bytes).digest('hex')
   if (digest !== asset.sha256) throw Error('Studio resource SHA-256 mismatch')
@@ -34,13 +34,36 @@ async function download(asset, cache) {
   return archive
 }
 
-export async function prepareMediaBrowser(destination, cache) {
+export async function prepareMediaBrowser(destination, cache, signal) {
   const lock = JSON.parse(await readFile(new URL('../../edition/desktop/media-browser.lock.json', import.meta.url), 'utf8'))
   const asset = { 'win32-x64': lock, 'linux-x64': lock.linuxX64, 'darwin-arm64': lock.macArm64 }[`${process.platform}-${process.arch}`]
   if (!asset) throw Error('The campus media browser requires Windows x64, Linux x64 or macOS arm64')
-  const archive = await download(asset, cache)
+  const archive = await download(asset, cache, signal)
   await extractZip(archive, { dir: destination })
-  if (!(await stat(join(destination, asset.executable))).isFile()) throw Error('Media browser executable missing')
+  const executable = join(destination, asset.executable)
+  if (!(await stat(executable)).isFile()) throw Error('Media browser executable missing')
+  return executable
+}
+
+// Linux MR jobs get a fresh source snapshot. Reuse only the verified archive
+// from the development runner, never an executable from another job.
+export async function prepareProbeBrowser(cache, temp) {
+  const directory = await mkdtemp(join(temp, 'probe-chrome-'))
+  try {
+    for (let attempt = 1; ; attempt++) {
+      try {
+        return await prepareMediaBrowser(directory, cache, AbortSignal.timeout(12 * 60_000))
+      } catch (error) {
+        const network = error.name === 'TimeoutError' || error.status === 429 || error.status >= 500 ||
+          ['EAI_AGAIN', 'ECONNRESET', 'ETIMEDOUT', 'UND_ERR_CONNECT_TIMEOUT', 'UND_ERR_SOCKET'].includes(error.cause?.code)
+        if (!network || attempt >= 2) throw error
+        console.warn('浏览器组件下载中断，重试一次')
+      }
+    }
+  } catch (error) {
+    await rm(directory, { recursive: true, force: true })
+    throw error
+  }
 }
 
 export async function prepareLocalTranscription(destination, cache) {

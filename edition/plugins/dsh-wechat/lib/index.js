@@ -62,8 +62,10 @@ export function apply(ctx, rawConfig = {}) {
     });
     context.on("session/disposed", (session) => {
         const sessionId = sessionIdFrom(session);
-        if (sessionId)
+        if (sessionId) {
             bridge.clearSessionOutput(sessionId);
+            bridge.clearModelOverride(sessionId);
+        }
     });
     // ─── Agent idleness → 极简模式 (per-task hold) quiescence ───
     // The goal round-driver wakes the NEXT round exactly when `agent.status`
@@ -90,12 +92,13 @@ export function apply(ctx, rawConfig = {}) {
     // request by rewriting the frozen call config (same cooperative pattern
     // as dsh-agent's installModelSelection: await next(), then replace). ───
     context.on("agent/request", async (payload, next) => {
-        const agentId = payload?.agent?.id;
+        const agent = payload?.agent;
+        const agentId = agent?.id;
         const nextFn = next;
         const config = await nextFn();
         if (!agentId || !bridge.userForAgent(agentId))
             return config;
-        return bridge.applyModelOverride(config, agentId);
+        return bridge.applyModelOverride(config, agentId, agent);
     });
     // ─── send_wechat tool: agent-initiated push to the bound user ───
     // (Approval/question cards are fully native — the Host waterfalls below

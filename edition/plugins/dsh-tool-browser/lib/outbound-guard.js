@@ -6,7 +6,7 @@
 // 规则：会话读过外部内容之后，打开网址要先询问，除非
 //   - 网址与读到的内容里出现过的某个链接完全一致（照着链接走，网址里带不出本会话的数据），或
 //   - 用户在本会话里已经确认过这个主机。
-// 读外部内容之前的导航不询问；完全访问模式不询问。
+// 读外部内容之前的导航不询问，完全访问模式不询问，自动审查由官方按次决策。
 //
 // 外发动作：web_fetch、browser 的 navigate，以及给了网址的 literature_fulltext（审计 2026-12-12 M-1：
 // 它接受任意网址并直接 GET，原先不在这里，可以绕开询问把数据拼进网址发出去）。
@@ -172,12 +172,30 @@ export const OUTBOUND_REASON = Object.freeze({
   zh: '这个会话读过邮件或网页，智能体要打开的网址不是从这些内容里原样得到的。请先看一眼网址，确认里面没有夹带你的邮件或文件内容，再允许。',
 })
 
+// DSH 只在自动审查监听器就绪时注册保留的 auto 预设。审查器会调用后续中间件，
+// 后续返回 ask 会覆盖审查通过的结果。这里把普通网页操作交还审批链，不授予内网通行权。
+export function browserAccess(ctx, session) {
+  const presets = ctx.permissionPresets
+  const name = presets.current(session)
+  // 兼容只提供 current 的旧宿主。缺少预设解析时不假定存在自动审查器。
+  if (typeof presets.resolve !== 'function') return name === 'danger-full-access' ? 'full' : 'ask'
+  try {
+    const spec = presets.resolve(name)
+    if (spec.sandbox !== 'danger-full-access') return 'ask'
+    if (name === 'auto') return spec.approval === 'ask' ? 'review' : 'ask'
+    return spec.approval === 'never' ? 'full' : 'ask'
+  } catch {
+    // 自定义组合或刚卸载的预设没有可解析的规范。
+    return 'ask'
+  }
+}
+
 /** web_fetch、literature_fulltext 的询问；browser 的询问在 permission.js 里与原有判断合并。 */
 export function decideFetchPermission(ctx, exec, next) {
   if (exec.name === 'browser' || !exec.agent) return next()
   const target = outboundTarget(exec.name, exec.arguments)
   if (target === undefined) return next()
-  if (ctx.permissionPresets.current(exec.agent.session) === 'danger-full-access') return next()
+  if (browserAccess(ctx, exec.agent.session) !== 'ask') return next()
   const guard = outboundGuardFor(exec.agent, exec)
   if (!guard.asks(target)) return next()
   guard.notePrompted(exec, target)

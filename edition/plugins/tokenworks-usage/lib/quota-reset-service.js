@@ -148,6 +148,9 @@ export function createQuotaResetService({ getBootstrap, onReset = () => {}, log 
     return current
   }
 
+  /** 查询期间状态已经更新过：用更新后的那份，不用迟到的结果。换了账号就不显示。 */
+  const newerStatus = (now, language) => cache !== null && sameIdentity(now, identity) ? parseStatus(cache.body, language) : HIDDEN
+
   async function status(request) {
     const language = requestLanguage(request)
     const runtime = bootstrap()
@@ -169,7 +172,7 @@ export function createQuotaResetService({ getBootstrap, onReset = () => {}, log 
       }
     } catch (error) {
       const after = await currentIdentity(bootstrap())
-      if (generation !== startedGeneration || !sameIdentity(after, current)) return HIDDEN
+      if (generation !== startedGeneration || !sameIdentity(after, current)) return newerStatus(after, language)
       // 平台暂时不通或限流（503）时按 Retry-After 退避，沿用上次状态或隐藏按钮，不弹窗
       failedAt = Date.now()
       failedFor = backoffMs(error, FAIL_BACKOFF_MS)
@@ -178,7 +181,7 @@ export function createQuotaResetService({ getBootstrap, onReset = () => {}, log 
       return cache === null ? HIDDEN : parseStatus(cache.body, language)
     }
     const after = await currentIdentity(bootstrap())
-    if (generation !== startedGeneration || !sameIdentity(after, current)) return HIDDEN
+    if (generation !== startedGeneration || !sameIdentity(after, current)) return newerStatus(after, language)
     if (response.status === 404) {
       cache = { at: Date.now(), body: null }
       return HIDDEN
@@ -213,8 +216,11 @@ export function createQuotaResetService({ getBootstrap, onReset = () => {}, log 
       return { result: 'error', message: RESULTS[language].error, status: HIDDEN }
     }
     const statusBody = body?.status
-    if (statusBody !== null && typeof statusBody === 'object') cache = { at: Date.now(), body: statusBody }
-    else invalidate()
+    if (statusBody !== null && typeof statusBody === 'object') {
+      cache = { at: Date.now(), body: statusBody }
+      failedAt = 0
+      generation += 1 // 重置前发出、现在才回来的查询不能盖掉这份状态（议题 68）
+    } else invalidate()
     const view = cache !== null ? parseStatus(cache.body, language) : HIDDEN
     const result = typeof body?.result === 'string' ? body.result : 'error'
     if (result === 'succeeded' || result === 'unknown') onReset()

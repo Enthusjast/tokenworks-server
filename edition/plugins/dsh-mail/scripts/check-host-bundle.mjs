@@ -44,7 +44,8 @@ try {
   assert.equal(module.name, 'dsh-mail-assistant')
   assert.equal(typeof module.apply, 'function')
   const registered = new Map()
-  const settings = { ...module.DEFAULTS }
+  const settings = { ...module.DEFAULTS, email: 'user@' + 'ustc.edu.cn', imapHost: 'mail.ustc.edu.cn', smtpHost: 'mail.ustc.edu.cn' }
+  let gate
   let credential
   let guard
   module.apply({
@@ -52,7 +53,11 @@ try {
     credentials: { resolve: async () => credential },
     tools: { register: tool => registered.set(tool.name, tool), guard: value => { guard = value } },
     fs: { resolve: async path => path },
-    on() {}, inject() {},
+    on(name, handler) { if (name === 'tools/pre-execute') gate = handler },
+    inject(deps, callback) {
+      if (deps.includes('oidcAccounts')) callback({ oidcAccounts: { status: async () => ({ state: 'connected' }) }, effect() {}, on() {} })
+    },
+    permissionPresets: { current: () => 'workspace-write' },
   })
   assert.equal(registered.size, 5)
   assert.match(guard({ name: 'mail_find' }), /reading is disabled/)
@@ -60,9 +65,14 @@ try {
   const abortedExec = { signal: AbortSignal.abort(new Error('Mail operation cancelled')),
     agent: { session: { header: { cwd: process.cwd() } } } }
   const activeExec = { ...abortedExec, signal: new AbortController().signal }
-  const execute = (exec, name, args) => registered.get(name).execute(args, exec)
-  await assert.rejects(execute(abortedExec, 'mail_find', {}), /Mail assistant is not configured/)
-  Object.assign(settings, { email: 'user@example.com', imapHost: 'imap.example.test', smtpHost: 'smtp.example.test' })
+  const execute = async (exec, name, args) => {
+    const call = { ...exec, name, arguments: args }
+    const decision = await gate(call, async () => ({ kind: 'allow' }))
+    if (decision.kind === 'deny') throw new Error(decision.reason)
+    return registered.get(name).execute(args, call)
+  }
+  await assert.rejects(execute(abortedExec, 'mail_find', {}), /reading is disabled/)
+  Object.assign(settings, { readEnabled: true, sendEnabled: true })
   await assert.rejects(execute(abortedExec, 'mail_find', {}), /Mail password is not configured/)
   assert.equal(networkImports, 0)
 

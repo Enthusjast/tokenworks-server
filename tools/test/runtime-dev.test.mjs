@@ -160,7 +160,7 @@ test('stagingKind：每个随包插件的摆法与它的源码目录一致', () 
   }
   assert.deepEqual(unsupported.sort(), [
     'dsh-artifact-services', 'dsh-knowledge-studio', 'dsh-mail-assistant', 'dsh-wechat', 'eduwork-annotation', 'literature', 'mermaid',
-    'tokenworks-desktop', 'tool-browser',
+    'tokenworks-desktop', 'tokenworks-qoder', 'tool-browser',
   ])
 })
 

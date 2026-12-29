@@ -28,7 +28,7 @@ test('attachment downloads honor the session write mode without granting SMTP pe
   mode = 'danger-full-access'
   assert.equal((await decideMailPermission(ctx, exec, next)).kind, 'allow')
   assert.equal((await decideMailPermission(ctx, { ...exec, agent: undefined }, next)).kind, 'deny')
-  assert.equal((await decideMailPermission(ctx, { ...exec, name: 'mail_send' }, next)).kind, 'ask')
+  assert.equal((await decideMailPermission(ctx, { ...exec, name: 'mail_send' }, next)).kind, 'deny')
 })
 
 test('older hosts support canonical workspace presets and unknown modes ask', async () => {

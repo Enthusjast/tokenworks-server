@@ -403,17 +403,6 @@
     },
     {
       "root": "edition",
-      "source": "edition/plugins/tokenworks-mail-guard",
-      "id": "tokenworks-mail-guard",
-      "name": "@ustc/tokenworks-mail-guard",
-      "config": {},
-      "tests": {
-        "group": "repo"
-      },
-      "upstream": "first-party"
-    },
-    {
-      "root": "edition",
       "source": "edition/plugins/tokenworks-tool-search",
       "id": "tokenworks-tool-search",
       "name": "@ustc/tokenworks-tool-search",
@@ -443,6 +432,42 @@
       "id": "export-pdf",
       "name": "@ustc/dsh-export-pdf",
       "config": {},
+      "tests": {
+        "group": "repo"
+      },
+      "upstream": "first-party"
+    },
+    {
+      "root": "edition",
+      "source": "edition/plugins/dsh-uicard",
+      "id": "uicard",
+      "presetSuffix": "仅在比普通 Markdown 更清晰时使用 ```uicard 围栏，内容为单个 JSON 对象，禁止 HTML。type 必填，可选 title、cap、badge、tone（neutral/info/success/warn/danger）、density（compact/comfortable）、icon。下面 ? 表示可选，节点为 {t,s?,icon?}。flow-h/flow-v 用 steps 节点数组 1–6 项；tree 用 root{t,icon?} 和 children 节点数组 1–24 项，限两层；compare 用 left/right{t,s?,icon?,points}，points 为 1–4 条字符串或 {t,s?}；kv 用 items[{k,v,s?}]，1–32 项，v 为字符串；chart 用 kind（bar/line）、labels 字符串数组 1–12 项、series[{name,data,tone?}] 1–4 组、unit?，data 为与 labels 等长的数值数组；table 用 headers 字符串数组 1–8 列和 rows 二维数组 1–50 行，每行与表头等长；timeline 用 events[{time,t,s?,icon?,tone?}] 1–20 项；metric 用 items[{label,value,delta?,icon?,tone?}] 1–8 项；callout 用 text 字符串。可选图标 chip/cpu/database/image/code/search/shield/box/users/git-branch/file/clock/arrow-right/check/alert/info/trending-up/trending-down/calendar/table/chart/star/flag。不满足约束时使用普通 Markdown。",
+      "name": "@ustc/dsh-uicard",
+      "config": {},
+      "tests": {
+        "group": "campus"
+      },
+      "upstream": "first-party"
+    },
+    {
+      "root": "edition",
+      "source": "edition/plugins/tokenworks-qoder",
+      "id": "tokenworks-qoder",
+      "name": "@ustc/tokenworks-qoder-pilot",
+      "config": {},
+      "vendorPackages": [
+        {
+          "name": "@qodercn-ai/qodercn-agent-sdk",
+          "version": "1.0.63",
+          "integrity": "sha512-DgSthSQs/mOd2Y7TVInszCrrtReKzegmHSmrB3PLzCjuVLFVWBJWQTnejwQV3PCp16/WXUTLkVzpI2CqiFEWAg==",
+          "files": [
+            "package.json",
+            "LICENSE",
+            "README.md",
+            "dist/index.js"
+          ]
+        }
+      ],
       "tests": {
         "group": "repo"
       },
@@ -505,7 +530,7 @@
       "order": -4,
       "base": "standard",
       "persona": {
-        "suffix": "LaTeX display math formatting:\n1. Never put the closing `$$` at the end of a content line; the formula will not parse.\n2. Put the closing `$$` on a line of its own, followed immediately by a newline with no other content."
+        "suffix": ""
       }
     },
     {
@@ -515,7 +540,7 @@
       "order": -3,
       "base": "standard",
       "persona": {
-        "suffix": "LaTeX display math formatting:\n1. Never put the closing `$$` at the end of a content line; the formula will not parse.\n2. Put the closing `$$` on a line of its own, followed immediately by a newline with no other content."
+        "suffix": ""
       }
     },
     {
@@ -525,7 +550,7 @@
       "order": -2,
       "base": "standard",
       "persona": {
-        "suffix": "LaTeX display math formatting:\n1. Never put the closing `$$` at the end of a content line; the formula will not parse.\n2. Put the closing `$$` on a line of its own, followed immediately by a newline with no other content."
+        "suffix": ""
       }
     },
     {
@@ -535,7 +560,7 @@
       "order": -1,
       "base": "standard",
       "persona": {
-        "suffix": "LaTeX display math formatting:\n1. Never put the closing `$$` at the end of a content line; the formula will not parse.\n2. Put the closing `$$` on a line of its own, followed immediately by a newline with no other content."
+        "suffix": ""
       }
     }
   ],

@@ -91,6 +91,7 @@ export class BootstrapRefresher {
     this.failures = 0
     this.timer = null
     this.flight = null
+    this.freshFlight = null
     this.abortController = null
     this.activeRuns = new Set()
     this.accountQueue = Promise.resolve()
@@ -118,6 +119,30 @@ export class BootstrapRefresher {
       this.flight = flight
     }
     return this.flight
+  }
+
+  /**
+   * 网关报平台 Key 无效（401）后的重取：先等在飞的拉取与账户切换收尾，再新起一次拉取，不复用旧请求的结果。
+   * 并发调用合并成同一次；返回后由调用方比较 Key 是否变化。
+   */
+  refreshFresh() {
+    if (this.stopped) return Promise.resolve()
+    if (!this.freshFlight) {
+      const flight = this.refreshAfterInflight().finally(() => {
+        if (this.freshFlight === flight) this.freshFlight = null
+      })
+      this.freshFlight = flight
+    }
+    return this.freshFlight
+  }
+
+  async refreshAfterInflight() {
+    while (!this.stopped) {
+      if (this.pendingAccountChanges > 0) { await this.accountQueue; continue }
+      if (this.flight) { await this.flight.catch(() => {}); continue }
+      await this.refresh()
+      if (this.pendingAccountChanges === 0) return
+    }
   }
 
   /**
@@ -296,6 +321,12 @@ export class BootstrapRefresher {
     const delay = retryAfter === null ? backoff : this.failures < RETRY_DELAYS_MS.length ? retryAfter : Math.max(retryAfter, backoff)
     this.failures += 1
     this.log.warn?.(`tokenworks-bootstrap: 拉取配置失败（${reason}），${Math.round(delay / 1000)} 秒后重试`)
+    // 平台明确说 Key 停用/不可用：手里的旧 Key 调网关只会继续 401，撤下后由 notReadyMessage 按 issue 说明原因；
+    // 用户到平台重新启用后，界面查看时的 nudge 或退避重试会重新拉回配置。
+    if (issue === 'llm-key-unusable' && this.current !== null) {
+      await this.drop('llm-key-unusable')
+      if (this.stopped || generation !== this.generation) return
+    }
     if (this.expired()) {
       await this.drop('expired')
       if (this.stopped || generation !== this.generation) return

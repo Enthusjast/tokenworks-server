@@ -1,0 +1,119 @@
+Patch-Id: mermaid-incremental-scan
+Package: @ustc/dsh-mermaid
+Version: 0.5.0
+File: lib/client.js
+Before-SHA256: 69546e7ab4538c2b9b5a0fc413c6e77aa4336fc55a34dbecc8696d1820c3149f
+After-SHA256: 2c5e400f7dd7b50f5c6dd648dd3096c713328c1dd858453af6d4632ca72bd903
+
+长对话流式更新时只检查变更所在代码块与新增子树，避免重复遍历所有历史代码块。
+保留首次扫描、滚动懒加载和 data-lang 切换。首次渲染前切换主题不再加载绘图库。
+渲染途中主题变化会按新主题重新排队。移除已失效的上游 sourceMappingURL 引用。
+上游支持增量扫描和按需刷新主题后，可移除此补丁。
+
+diff --git a/lib/client.js b/lib/client.js
+index ffbaa8c2953b72a99d7307ac87a585c1f85958e2..e15b41d2a5afdcbd09e29f83631701e6856e5ef5 100644
+--- a/lib/client.js
++++ b/lib/client.js
+@@ -283,8 +283,15 @@ window.__ModuleLoader__.load({
+ 			if (options.loading === true) showLoading(block);
+ 			try {
+ 				const mermaid = await env.loadMermaid();
+-				applyTheme(mermaid, env.config, document.body.hasAttribute("data-ds-dark-theme"));
++				if (activeEnv !== env) return false;
++				const dark = document.body.hasAttribute("data-ds-dark-theme");
++				applyTheme(mermaid, env.config, dark);
+ 				const { svg } = await withTimeout(mermaid.render(`dsh-mermaid-${++renderCounter}`, source), RENDER_TIMEOUT_MS);
++				if (activeEnv !== env) return false;
++				if (env.config.theme === "auto" && dark !== document.body.hasAttribute("data-ds-dark-theme")) {
++					enqueueRender(block, options.loading ? "initial" : "refresh");
++					return false;
++				}
+ 				if (options.loading === true && !isVisible(block)) return false;
+ 				const host = document.createElement("div");
+ 				host.className = HOST_CLASS;
+@@ -302,6 +309,7 @@ window.__ModuleLoader__.load({
+ 				ensureZoomButton(block);
+ 				return true;
+ 			} catch (error) {
++				if (activeEnv !== env) return false;
+ 				if (!(block.querySelector(`.dsh-mermaid svg`) !== null)) {
+ 					restorePre(block);
+ 					block.setAttribute(ERROR_ATTR, "1");
+@@ -696,25 +704,43 @@ window.__ModuleLoader__.load({
+ 		* to KaTeX.
+ 		* @param env - the render environment.
+ 		*/
+-		function scan(env) {
++		function scan(env, blocks = document.querySelectorAll(CODE_BLOCK_SELECTOR)) {
+ 			activeEnv = env;
+ 			const observer = ensureObserver();
+-			for (const block of document.querySelectorAll(CODE_BLOCK_SELECTOR)) {
++			for (const block of blocks) {
++				if (trackedBlocks.has(block)) continue;
+ 				if (!isMermaidBlock(block)) continue;
+ 				if (block.hasAttribute("data-dsh-mermaid-error")) continue;
+-				if (trackedBlocks.has(block)) continue;
+-				trackedBlocks.add(block);
+ 				if (block.hasAttribute("data-dsh-mermaid")) {
++					trackedBlocks.add(block);
+ 					if (observer !== void 0) observer.observe(block);
+ 					continue;
+ 				}
+ 				const source = fenceSource(block);
+ 				if (source === "") continue;
++				trackedBlocks.add(block);
+ 				pendingSources.set(block, source);
+ 				if (observer !== void 0) observer.observe(block);
+ 				else enqueueRender(block, "initial");
+ 			}
+ 		}
++		// A streaming fence can settle in place (data-lang), or receive its pre later.
++		// Inspect only the changed fence and newly mounted subtrees, once per batch.
++		function changedBlocks(records) {
++			const blocks = new Set();
++			for (const { target, addedNodes } of records) {
++				const owner = target.closest(CODE_BLOCK_SELECTOR);
++				if (owner?.isConnected) blocks.add(owner);
++				for (const node of addedNodes) {
++					if (node.nodeType !== 1 || !node.isConnected) continue;
++					if (node.matches(CODE_BLOCK_SELECTOR)) blocks.add(node);
++					if (node.firstElementChild) {
++						for (const block of node.querySelectorAll(CODE_BLOCK_SELECTOR)) blocks.add(block);
++					}
++				}
++			}
++			return blocks;
++		}
+ 		/**
+ 		* Tear down everything this module owns: any open overlay, the shared lazy
+ 		* observer, and the render queue. Called on plugin unload (see the client
+@@ -1029,7 +1055,9 @@ window.__ModuleLoader__.load({
+ 				};
+ 				scan(env);
+ 				removeStrayErrorElements();
+-				observer = new MutationObserver(() => scan(env));
++				observer = new MutationObserver((records) => {
++					if (!disposed) scan(env, changedBlocks(records));
++				});
+ 				observer.observe(document.body, {
+ 					childList: true,
+ 					subtree: true,
+@@ -1037,9 +1065,9 @@ window.__ModuleLoader__.load({
+ 					attributeFilter: ["data-lang"]
+ 				});
+ 				themeObserver = new MutationObserver(() => {
+-					loadMermaid().then((mermaid) => {
++					if (disposed || config.theme !== "auto" || mermaidPromise === void 0) return;
++					mermaidPromise.then(() => {
+ 						if (disposed) return;
+-						applyTheme(mermaid, config, document.body.hasAttribute("data-ds-dark-theme"));
+ 						reRenderAll(env);
+ 					}).catch((error) => {
+ 						console.error("dsh-mermaid: theme refresh failed", error);
+@@ -1056,5 +1084,3 @@ window.__ModuleLoader__.load({
+ 		return module.exports;
+ 	}
+ });
+-
+-//# sourceMappingURL=client.js.map
+\ No newline at end of file

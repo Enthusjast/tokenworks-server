@@ -58,10 +58,13 @@ export default class DesktopPet extends TypertRemoteService {
   }
   async listSkins(project) {
     await this.applied
-    const skins = [...(await this.skins).values()].map(({ skin, preview }) => ({
-      id: skin.id, name: skin.name, ...skin.author ? { author: skin.author } : {}, preview, ...project?.(skin),
+    const skins = await Promise.all([...(await this.skins).values()].map(async ({ skin, loadPreview }) => {
+      let preview
+      try { preview = await loadPreview() }
+      catch (error) { this.ctx.logger.warn(`desktop-pet: skipped ${skin.id}: ${error.message}`); return }
+      return { id: skin.id, name: skin.name, ...skin.author ? { author: skin.author } : {}, preview, ...project?.(skin) }
     }))
-    return { supported: this.supported === true, skins }
+    return { supported: this.supported === true, skins: skins.filter(Boolean) }
   }
   status() {
     return this.listSkins()

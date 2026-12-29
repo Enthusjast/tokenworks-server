@@ -31,9 +31,16 @@ export function mintSessionId() {
 }
 export class AgentStore {
     ctx;
+    onAgentReady;
     ensuring = new Map();
-    constructor(ctx) {
+    constructor(ctx,
+    /**
+     * Called whenever an Agent is ready (created, resumed or reused) so the
+     * bridge can drop state that is stale for a host-fixed selection.
+     */
+    onAgentReady) {
         this.ctx = ctx;
+        this.onAgentReady = onAgentReady;
     }
     agents() {
         return this.ctx.get("agents");
@@ -78,7 +85,11 @@ export class AgentStore {
         // Serialize check/create for this user. Re-read the mutable binding after
         // the previous call finishes, including its resume-failure replacement.
         const previous = this.ensuring.get(user.userId);
-        const run = (previous ?? Promise.resolve()).then(() => this.ensureNow(user, options), () => this.ensureNow(user, options));
+        const run = (previous ?? Promise.resolve()).then(() => this.ensureNow(user, options), () => this.ensureNow(user, options)).then((result) => {
+            if (result.agent)
+                this.onAgentReady?.(result.agent);
+            return result;
+        });
         this.ensuring.set(user.userId, run);
         const clear = () => {
             if (this.ensuring.get(user.userId) === run)
@@ -376,7 +387,12 @@ export async function agentSetup(agentCtx, agent) {
     // has a route). See `seedModelSelection`.
     if (hostRecordsSelection)
         seedModelSelection(ctx, live);
-    if (!hostOwnsSelection) {
+    // Only a host that has neither a durable selection accessor nor a
+    // sessionController falls back to the frozen setup-time snapshot. DSH 0.3
+    // can compose no controller while `agent.model.select` still fixes the
+    // step selection before `agent/request` — that host must take the
+    // host-records branch below and never rewrite the request.
+    if (!hostOwnsSelection && !hostRecordsSelection) {
         const logged = live?.session?.requestHeader?.()?.config;
         const defaults = ctx.get?.("agentDefaultModel")?.currentSelection();
         const selected = logged?.provider && logged.model

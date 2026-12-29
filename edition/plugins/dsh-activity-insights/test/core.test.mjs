@@ -102,6 +102,23 @@ test('seed history is excluded and subagents do not inflate chat totals', () => 
 test('local day bucketing honors the requested IANA time zone', () => {
   assert.equal(localDayKey(Date.parse('2026-09-02T16:30:00Z'), 'Asia/Shanghai'), '2026-09-03')
   assert.equal(localDayKey(Date.parse('2026-09-02T16:30:00Z'), 'UTC'), '2026-09-02')
+  assert.equal(localDayKey('0099-09-02T16:30:00Z', 'UTC'), '0099-09-02')
+})
+
+test('session days follow local midnight across short and long days and fractional offsets', () => {
+  for (const [timeZone, midnight, date, nextDate] of [
+    ['America/Chicago', '2026-03-09T05:00:00Z', '2026-03-08', '2026-03-09'],
+    ['America/Chicago', '2026-11-02T06:00:00Z', '2026-11-01', '2026-11-02'],
+    ['Asia/Kathmandu', '2026-12-31T18:15:00Z', '2026-12-31', '2027-01-01'],
+  ]) {
+    const time = Date.parse(midnight)
+    const events = [user(time - 1), assistant(time, 'm', { totalTokens: 12 }), tool(time - 1, 'search')]
+    const { days } = summarizeActivitySnapshot({ events }, { timeZone })
+    assert.deepEqual(days, [
+      { date, active: true, turns: 1, assistantMessages: 0, toolCalls: 1, tokens: 0 },
+      { date: nextDate, active: false, turns: 0, assistantMessages: 1, toolCalls: 0, tokens: 12 },
+    ])
+  }
 })
 
 test('canonicalTimeZone does not cache invalid zones, resists non-string poisoning, and bounds caches', () => {

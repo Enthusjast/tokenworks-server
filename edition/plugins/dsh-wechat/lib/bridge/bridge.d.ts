@@ -1477,6 +1477,16 @@ export declare class WeChatDSHBridge {
      */
     private isEscalatingPreset;
     /**
+     * `/team` — view or switch 智能体团队协作 on the bound session's root tree.
+     * Goes through `ctx.agentTeams.setEnabled` (the exact host service the GUI
+     * model-menu switch calls), so the selection is durable in `team/mode` and
+     * immediately reflected in the GUI and in the tree's task tools.
+     *
+     * Replies join paragraphs with `\n\n`, never a single `\n` — WeChat renders
+     * a bubble as markdown and treats a soft line break as a space.
+     */
+    private handleTeamCommand;
+    /**
      * Apply the user's model override to a frozen request config. Called from
      * the `agent/request` waterfall listener (registered in index.ts) for
      * WeChat-bound agents. An override without a reasoning effort leaves the
@@ -1490,17 +1500,19 @@ export declare class WeChatDSHBridge {
      * `/status` via `resolveEffectiveModel`) reads the effort straight off
      * the override.
      *
-     * DSH 0.2.2 makes this merge fatal, so it is skipped whenever the Host owns
-     * the selection: the Host captures the step's provider/model/effort before
-     * this waterfall and throws if a listener returns anything else. A leftover
-     * override (recorded before `sessionController` mounted) is dropped instead
-     * of applied, so the durable `model/selection` the GUI shows always wins.
+     * DSH 0.2.2 makes this merge fatal, so it is skipped whenever the Host fixes
+     * the step selection: the Host captures the step's provider/model/effort
+     * before this waterfall and throws if a listener returns anything else. A
+     * leftover override is dropped instead of applied, so the durable
+     * `model/selection` the GUI shows always wins. `agent.model.select` — not
+     * `sessionController.selectModel` — is the capability marker: a DSH 0.3
+     * deployment may compose no controller while its loop still fixes the step.
      */
     applyModelOverride(config: {
         provider: string;
         model: string;
         reasoningEffort?: string;
-    }, agentId: string): {
+    }, agentId: string, agent?: unknown): {
         provider: string;
         model: string;
         reasoningEffort?: string;
@@ -1517,6 +1529,33 @@ export declare class WeChatDSHBridge {
      * `/model switch` writes in the same breath.
      */
     private setModelOverride;
+    /**
+     * Apply one session's model selection before step preparation, choosing the
+     * strongest door this host actually has:
+     *
+     *  1. `sessionController.selectModel` — the GUI's own Remote (records the
+     *     durable `model/selection` and queues the default save).
+     *  2. `agent.model.select` — the same durable record when the deployment
+     *     composes no sessionController but its loop still fixes the step
+     *     selection (DSH 0.2.2+). Never falls through to the request override
+     *     here: the loop would reject a request-time change.
+     *  3. The legacy in-memory request override — only for hosts with neither.
+     */
+    private applySessionSelection;
+    /**
+     * Drop a session's legacy in-memory model override. Called when the session
+     * leaves (disposed) and when its Agent proves the Host fixes the step
+     * selection from `agent.model.select` (DSH 0.2.2+): a leftover entry would
+     * otherwise be proposed in `agent/request` after step preparation.
+     */
+    clearModelOverride(sessionId: string): void;
+    /**
+     * Drop a legacy in-memory override when its Agent proves the Host fixes the
+     * step selection from `agent.model.select` (DSH 0.2.2+). A leftover entry
+     * recorded before the host owned selection would otherwise be proposed in
+     * `agent/request` after step preparation, which the loop rejects.
+     */
+    private reconcileModelOverride;
     /**
      * Color marker for status rows. Each field has its own semantic —
      * `简洁` means "we stop forwarding process to WeChat" (warning), while

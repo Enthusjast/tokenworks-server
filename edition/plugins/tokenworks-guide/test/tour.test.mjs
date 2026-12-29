@@ -122,3 +122,32 @@ test('the first-run tour starts once after sign-in, never before settings load o
     stop()
   }
 })
+
+test('首次引导跳过无关对话更新，账户节点挂载或切换登录态仍会触发检查', async t => {
+  const previous = globalThis.MutationObserver
+  t.after(() => { globalThis.MutationObserver = previous })
+  for (const type of ['attributes', 'childList']) {
+    const doc = fakeDocument()
+    const mod = load(doc)
+    let signed = false, queries = 0, notify, disconnected = false
+    doc.querySelector = () => { queries++; return signed ? {} : null }
+    globalThis.MutationObserver = class {
+      constructor(fn) { notify = fn }
+      observe() {}
+      disconnect() { disconnected = true }
+    }
+    const form = { getSnapshot: () => ({ value: { tourSeen: false } }), subscribe: () => () => {} }
+    const stop = mod.watchFirstRun(form, { delay: 0 })
+    const initial = queries
+    const node = { nodeType: 1, isConnected: true, matches: () => false, firstElementChild: {}, querySelector: () => signed ? {} : null }
+    for (let i = 0; i < 100; i++) notify([{ type: 'childList', addedNodes: [{ nodeType: 3 }, node] }])
+    assert.equal(queries, initial)
+    signed = true
+    notify([{ type, addedNodes: type === 'childList' ? [node] : [] }])
+    await new Promise(resolve => setTimeout(resolve, 5))
+    assert.equal(doc.body.children.length, 1)
+    assert.equal(disconnected, true)
+    mod.stopTour()
+    stop()
+  }
+})

@@ -93,3 +93,16 @@ test('without a confirmer the route does not exist',async t=>{
   const response=await fetch(bridge.baseURL+'/v1/confirm',{method:'POST',headers:{authorization:'Bearer '+bridge.token,'content-type':'application/json'},body:'{"kind":"reset-identity"}'})
   assert.equal(response.status,404)
 })
+
+test('mail confirmations preserve every field, reject spoofed labels and deny truncated previews',()=>{
+  const mail={kind:'mail-send',from:'from@example.edu',fromName:'A',to:['a@example.edu'],cc:['b@example.edu'],bcc:['c@example.edu'],
+    subject:'Review',body:'开头\n'+'x'.repeat(2300)+'结尾',attachments:['a.pdf','b.txt'],reply:true}
+  for(const zh of [true,false]){
+    const shown=confirmationDialog(validateConfirmRequest(mail),zh)
+    for(const field of [mail.from,...mail.to,...mail.cc,...mail.bcc,...mail.attachments,mail.subject,mail.body])assert.ok(shown.detail.includes(field))
+    assert.deepEqual(shown.buttons,zh?['取消','发送']:['Cancel','Send'])
+  }
+  for(const override of [{subject:'abc\nFake'},{fromName:'\u202eX'},{body:'x'.repeat(9000)},{to:[]},{bcc:'a'},{buttons:['ok']}]){
+    assert.throws(()=>validateConfirmRequest({...mail,...override}))
+  }
+})

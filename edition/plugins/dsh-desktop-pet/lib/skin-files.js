@@ -4,8 +4,23 @@ import { DEFAULT_SKIN, LIMITS, imageProblem, normalizeSkin } from './skin.js'
 
 const MIME = { svg: 'image/svg+xml', png: 'image/png', webp: 'image/webp' }
 
-async function skinImage(directory, file) {
+async function regularSize(directory, file) {
+  const info = await lstat(join(directory, file))
+  if (!info.isFile()) throw new Error(`形象包无效：${file} 必须是普通文件`)
+  return info.size
+}
+
+async function checkedImage(directory, file) {
   const data = await readFile(join(directory, file))
+  const problem = imageProblem(file, data)
+  if (problem) throw new Error(`形象包无效：${file} ${problem}`)
+  return data
+}
+
+async function skinImage(directory, file) {
+  // 预览可能在启动很久后才读取，重新检查实际文件。
+  if (await regularSize(directory, file) > LIMITS.packageBytes) throw new Error('形象包无效：超过 20 MB')
+  const data = await checkedImage(directory, file)
   return `data:${MIME[file.split('.').pop().toLowerCase()]};base64,${data.toString('base64')}`
 }
 
@@ -19,19 +34,13 @@ export async function readActionPreview(directory, skin, action) {
 
 /** Read one skin directory: manifest, every referenced image and the limits. */
 export async function readSkin(directory, { strict = false } = {}) {
-  const regular = async name => {
-    const info = await lstat(join(directory, name))
-    if (!info.isFile()) throw new Error(`形象包无效：${name} 必须是普通文件`)
-    return info.size
-  }
-  let total = await regular('skin.json')
+  let total = await regularSize(directory, 'skin.json')
   if (total > LIMITS.manifestBytes) throw new Error('形象包无效：skin.json 过大')
   const skin = normalizeSkin(JSON.parse(await readFile(join(directory, 'skin.json'), 'utf8')), { strict })
   for (const name of skin.files) {
-    total += await regular(name)
+    total += await regularSize(directory, name)
     if (total > LIMITS.packageBytes) throw new Error('形象包无效：超过 20 MB')
-    const problem = imageProblem(name, await readFile(join(directory, name)))
-    if (problem) throw new Error(`形象包无效：${name} ${problem}`)
+    await checkedImage(directory, name)
   }
   return skin
 }
@@ -57,7 +66,11 @@ export async function readBuiltinSkins(root, warn) {
     try {
       const skin = await readSkin(directory, { strict: true })
       if (skin.id !== entry.name) throw new Error(`形象包无效：id ${skin.id} 与目录名不同`)
-      skins.set(skin.id, { skin, preview: await skinPreview(directory, skin) })
+      // 保留已校验的清单。并发请求共用一次读取，结束后不再持有整张图的 Base64。
+      let pending
+      skins.set(skin.id, { skin, loadPreview() {
+        return pending ??= skinPreview(directory, skin).finally(() => { pending = undefined })
+      } })
     } catch (error) { warn(`desktop-pet: skipped ${entry.name}: ${error.message}`) }
   }
   return skins

@@ -26,7 +26,9 @@
 - **Nur Antworten, keine Ausführung**: Liest keine neuen Dateien, ruft kein Internet auf, führt keine Befehle aus und ändert keinen Code.
 - **Unabhängige Antwortblasen**: Unterstützt Markdown, mathematische Formeln, Kopieren, Einklappen, Ausklappen und Schließen. Mehrere Antworten können gleichzeitig betrachtet werden.
 - **Hauptaufgabe ungestört weiterführen**: Nebenfragen werden separat beantwortet und standardmäßig nicht in den Hauptchat geschrieben.
-- **Rückmeldung nur auf Wunsch**: Bitten Sie in Ihrer Frage explizit darum („Sende die Antwort an die Hauptkonversation zurück“), damit per `send_message` eine vollständige Antwort übertragen wird. Ohne Aufforderung erfolgt keine Rückübertragung.
+- **Kurzzeit-Verlauf pro Hauptsitzung**: speichert bis zu den 20 letzten erfolgreichen Nebenfragen nur im Arbeitsspeicher (beim Neustart geleert), mit festen Längenlimits, Vergessen beim Löschen einzelner Blasen und bestätigtem Löschen pro Sitzung (auch nach dem Neuladen sichtbar); der Verlauf wird sicher als nicht vertrauenswürdige Referenz maskiert, ohne lange Zitate zu duplizieren oder alte Rücksende-Anweisungen zu übernehmen. **Protokollgrenze**: Die Kurzzeit-Verlaufsliste, einmalige Bestätigungs-Tokens und unbestätigte Vorschautexte werden nie in die Befehlsereignis-Logs der Hauptsitzung geschrieben; gemäß dem `CommandRuntime`-Vertrag des Hosts wird die endgültige Antwort jedes `btw-run` jedoch weiterhin im `command/done`-Ereignis des Hosts protokolliert (in der UI ausgeblendet und nicht Teil der Hauptnachrichten), und das Leeren des Plugin-Speichers löscht keine bestehenden Host-Logs. Unter DSH `0.3.x` können laufende Nebenfragen zudem eigenständige, vom Host verwaltete Unter-Sitzungsdatensätze anlegen, die beim Leeren des Plugin-Speichers ebenfalls nicht gelöscht werden.
+- **Blasen-Wiederherstellung und Tab-Synchronisierung**: Beim Neuladen der Seite werden abgeschlossene Nebenfragen-Blasen automatisch aus dem serverseitigen Kurzzeitverlauf wiederhergestellt. Tabs derselben Sitzung synchronisieren neue Antworten und Löschungen; das Schließen einer Blase entfernt auch ihren Verlaufseintrag, sodass spätere Nebenfragen sie nicht mehr sehen. Das Leeren des Speichers entfernt nur das, woran sich spätere Nebenfragen erinnern können, und lässt bereits geöffnete Blasen sichtbar; gelöschte Blasen werden nach dem Neuladen jedoch nicht wiederhergestellt. Wiederhergestellte Inhalte unterliegen den Längenlimits des Kurzzeitverlaufs und können gekürzt sein; der ursprünglich markierte Text wird nicht aufbewahrt.
+- **Rückmeldung nur auf Wunsch (Vorschau & Bestätigung)**: Bitten Sie explizit darum („Sende die Antwort an die Hauptkonversation zurück“). `send_message` sendet nicht sofort, sondern zeigt in der Blase den exakten Text und die direkte Hauptsitzung zur Bestätigung an; erst nach Bestätigung wird die Nachricht einmalig als Agent-Nachricht gesendet (bei Abbruch, Schließen, Leeren oder Ablauf ungültig). Oberflächen ohne Bestätigung melden ausdrücklich, dass nichts gesendet wurde.
 - **Jederzeit abbrechen**: Das Schließen einer antwortenden Blase bricht diese Nebenfrage sofort ab.
 - **Umfassende Lokalisierung & Themes**: Folgt dem hellen und dunklen DSH-Design. Alle 8 offiziellen Sprachen (Deutsch, Englisch, Chinesisch, Japanisch, Spanisch, Französisch, Russisch, Portugiesisch) werden nativ unterstützt.
 
@@ -83,9 +85,9 @@ Für eine vollwertige Desktop-Workbench laden Sie [DSH Codex Desktop](https://gi
 ## Voraussetzungen
 
 - DeepSeek Harness installiert.
-- Host-Kompatibilitätsbereich: DeepSeek Harness ab `0.2.2-rc.1` (`>=0.2.2-rc.1 <0.4.0-0`), verifiziert mit `0.2.2-rc.1`, `0.2.2-rc.5`, `0.2.3-alpha.4` und `0.3.0-alpha.1`. Upgrades innerhalb derselben Generation erfordern keine neuen Plugin-Releases. Auf 0.3.x-Hosts wählt die Subagent-Laufzeit die geerbte Historie selbst (nur abgeschlossene Runden); die Nebenfrage übergibt die laufende Runde der Hauptunterhaltung daher als reinen Lesetext, sodass das Verhalten älteren Hosts entspricht.
+- Host-Kompatibilitätsbereich: DeepSeek Harness ab `0.2.2-rc.1` (`>=0.2.2-rc.1 <0.5.0-0`), verifiziert mit `0.2.2-rc.1`, `0.2.2-rc.5`, `0.3.0-rc.1`, `0.3.0-rc.4`, `0.3.0-rc.5`, `0.4.0-alpha.1` und `0.4.0-alpha.2`. Upgrades innerhalb derselben Generation erfordern keine neuen Plugin-Releases. Auf 0.3.x- und 0.4.x-Hosts wählt die Subagent-Laufzeit nur abgeschlossene Runden; bei einer laufenden Runde bewahrt BTW Frage, Tool-Aufrufe und vollständige Ergebnisse über einen temporären geforkten Child-Agent ohne erneute Ausführung laufender Aufrufe (Rückmeldungen sind strikt als Agent-Nachricht markiert) und fällt auf eingeschränkten Hosts auf eine schreibgeschützte Zusammenfassung zurück.
 - Sprachunterstützung: Alle 8 integrierten Sprachen (Deutsch, Englisch, Chinesisch, Japanisch, Spanisch, Französisch, Russisch, Portugiesisch) sind nativ auswählbar.
-- Ältere Hosts vor `0.2.2-rc.1` (einschließlich 0.2.0 und 0.2.1) werden nicht mehr unterstützt. Nicht unterstützte Hosts und destruktive Änderungen der `0.4.0`-Generation werden durch die Versionsschranke abgefangen. Benutzer früherer Hosts sollten auf `1.3.12` bleiben, Benutzer von `0.1.x` sollten Version `0.1.24` installieren.
+- Ältere Hosts vor `0.2.2-rc.1` (einschließlich 0.2.0 und 0.2.1) werden nicht mehr unterstützt. Nicht unterstützte Hosts und destruktive Änderungen der `0.5.0`-Generation werden durch die Versionsschranke abgefangen. Benutzer früherer Hosts sollten auf `1.3.12` bleiben, Benutzer von `0.1.x` sollten Version `0.1.24` installieren.
 - Node.js 22+, Befehl `dsh` im Terminal verfügbar.
 
 ## Installation
@@ -153,8 +155,8 @@ BTW akzeptiert ausschließlich Text. Sind im Eingabefeld Bilder oder Dateien ang
 
 ### Anwendungshinweise
 
-- Jede Nebenfrage ist unabhängig und bezieht sich auf die beim Absenden abgeschlossenen Inhalte der Hauptsitzung; sie enthält keine gerade generierten Antworten oder vorherige Nebenfragen.
-- Beim Aktualisieren der Seite bleiben die Sprechblasen nicht erhalten; kopieren Sie benötigte Antworten rechtzeitig.
+- Jede Nebenfrage wird eigenständig beantwortet; erfolgreiche aktuelle Nebenfragen derselben Hauptsitzung dienen jedoch als Kurzzeitgedächtnis für spätere Fragen. Es wird nicht mehr berücksichtigt, nachdem Einträge gelöscht, der Speicher geleert, Einträge verdrängt oder abgelaufen sind oder DSH neu gestartet wurde.
+- Beim Neuladen der Seite werden abgeschlossene Blasen aus dem serverseitigen Kurzzeitverlauf wiederhergestellt; nach einem DSH-Neustart sowie nach Ablauf oder Verdrängung des Speichers nicht mehr. Andere Tabs derselben Sitzung synchronisieren Hinzufügungen und Löschungen regelmäßig. Das Leeren des Speichers löscht nur das Modellgedächtnis und schließt keine offenen Blasen; diese werden nach einem späteren Neuladen jedoch nicht wiederhergestellt.
 
 ## Konfiguration
 
@@ -210,7 +212,7 @@ npm run check
 
 `npm run check` führt Typprüfung, Tests und den Build aus.
 
-Die Entwicklungs- und Build-Basislinie ist `0.3.0-alpha.1`. `npm run test:compat` kompiliert mit dieser Basislinie und führt die Testsuite auf den isolierten Host-Versionen aus. DOM-Komponententests ersetzen keine manuelle Browserabnahme.
+Die Entwicklungs- und Build-Basislinie ist `0.4.0-alpha.2`. `npm run test:compat` kompiliert mit dieser Basislinie und führt die Testsuite auf den isolierten Host-Versionen aus. DOM-Komponententests ersetzen keine manuelle Browserabnahme.
 
 Sowohl GitHub als auch npm enthalten das ausführbare Verzeichnis `lib`; führen Sie nach Änderungen am Quellcode vor dem Commit `npm run build` aus.
 

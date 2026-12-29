@@ -8,7 +8,7 @@ import { stampProfile, sweepProfiles } from './profile-cleanup.js'
 import { guardFor, guarded, privateNetworkMessage, readable, readableTabs } from './private-guard.js'
 import { ManagedBrowser, managedBrowserOwners } from './managed-browser.js'
 import { decideBrowserPermission, sensitiveActions } from './permission.js'
-import { applyOutboundGuard } from './outbound-guard.js'
+import { applyOutboundGuard, browserAccess } from './outbound-guard.js'
 
 export const name = 'tool-browser'
 export const inject = ['tools', 'fs', 'permissionPresets', 'browserUse', 'profileContext']
@@ -62,7 +62,7 @@ export function apply(ctx) {
       }, { warn: message => ctx.logger.warn(message) })
       // Installed before the first page loads anything; a context without the guard is not handed out.
       const guard = guardFor(agent)
-      guard.unrestrictedProvider = () => ctx.permissionPresets.current(agent.session) === 'danger-full-access'
+      guard.unrestrictedProvider = () => browserAccess(ctx, agent.session) === 'full'
       try { await guard.install(context) } catch (error) { await context.close().catch(() => {}); throw error }
       void stampProfile(profile)
       return context
@@ -104,7 +104,7 @@ export function apply(ctx) {
     async execute(args, exec) {
       requireAgentWorkspace(exec)
       const guard = guardFor(exec.agent)
-      guard.unrestricted = ctx.permissionPresets.current(exec.agent.session) === 'danger-full-access'
+      guard.unrestricted = browserAccess(ctx, exec.agent.session) === 'full'
       return owners.run(exec.agent, exec.signal, (browser, signal) => guarded(guard, async () => {
         if (args.action === 'close') {
           await browser.close()

@@ -22,5 +22,5 @@ Delete, move, archive, flag mutation, contacts, rules, polling, auto-reply, HTML
 
 - The plugin can be open-sourced and composed by Web or desktop DSH without depending on a particular product composition.
 - Users keep a professional mail client for mailbox-state management; the Agent focuses on retrieval, understanding, and authorized sending.
-- Full Access matches other DSH write tools and skips per-call approval, while the independent sending capability remains mandatory.
+- In the school edition, Full Access requires both the sending switch and native confirmation for each message.
 - Any future background or mutation boundary requires another ADR, threat model, and migration plan.

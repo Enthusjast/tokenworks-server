@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "repository": "https://github.com/deepseek-ai/deepseek-harness.git",
-  "commit": "181d6850adc0aee018af2e4d66def7f42f23e3be",
-  "version": "0.3.0-rc.3",
+  "commit": "42235f1263a2e7bd2e07617d27f498dcbb77a261",
+  "version": "0.3.0-rc.5",
   "node": "24.24.0",
   "nodeWindowsSHA256": "97cde0e6f2bfc44422cdb37ea507ca06f257b8bd70852ee532d44684e46561fc",
   "nodeLinuxSHA256": "e18f625c59096773a08eabc889e41a9b44a265478ca3ad36441b66f8216dde17",
@@ -17,5 +17,5 @@
   "pnpm": "11.29.1",
   "pnpmIntegrity": "sha512-wTrf2/a6mt25cUyk3JU4gZ1JwW7T8UL/HVCcJZ34JTePaISqbGc7DGfe1dCOfKXgUjk6TWOPcu85gUcpiYNscw==",
   "appId": "cn.edu.ustc.tokenworks.dev",
-  "productVersion": "0.3.3"
+  "productVersion": "0.3.4"
 }

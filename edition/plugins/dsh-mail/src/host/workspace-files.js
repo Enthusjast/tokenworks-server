@@ -93,6 +93,8 @@ export async function writeWorkspaceAttachment(ctx, file, exec) {
   ])
   if (!within(realWorkspace, realDirectory)) throw new Error('Attachment destination resolves outside the session workspace')
 
+  // 只在批准后、路径通过检查时创建，已有文件保持不变。
+  await writeFile(join(realDirectory, '..', '.gitignore'), '*\n', { flag: 'wx', mode: 0o600 }).catch(() => {})
   const filename = `${randomUUID()}-${sanitizeFilename(file.filename)}`
   const destination = join(realDirectory, filename)
   if (!within(realDirectory, destination)) throw new Error('Invalid attachment filename')

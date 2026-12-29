@@ -27,4 +27,10 @@ const workspaceDescriptors=[['pending','sessionId','SessionId',z.string().min(1)
   invocation:{kind:'direct'},parameters:[{name,wire:name,source:'json',codec:codec(type,schema)}],
   result:codec('WorkspaceSkills',workspaceSkills),sourceLocation:{file:'edition/plugins/tokenworks-desktop/lib/workspace-skills-service.js',line:1,column:1},
 }))
-export const descriptors=[...updateDescriptors,...workspaceDescriptors]
+const historyProgress={
+  id:packageName+'#tokenworksHistoryIndex/progress',service:'tokenworksHistoryIndex',namespace:'tokenworksHistoryIndex',method:'progress',
+  invocation:{kind:'direct'},parameters:[{name:'callId',wire:'callId',source:'json',codec:codec('HistoryToolCallId',z.string().min(1).max(512))}],
+  result:codec('HistoryProgress',z.object({processed:count,total:count}).strict().nullable()),
+  sourceLocation:{file:'edition/plugins/tokenworks-desktop/lib/index.js',line:1,column:1},
+}
+export const descriptors=[...updateDescriptors,...workspaceDescriptors,historyProgress]

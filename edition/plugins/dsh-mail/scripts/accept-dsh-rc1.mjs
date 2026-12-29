@@ -68,7 +68,7 @@ async function setup(preset, outcome) {
     approvals += 1
     return Promise.resolve(outcome)
   })
-  ctx.on('tools/pre-execute', (exec, next) => decideMailPermission(ctx, exec, next))
+  ctx.on('tools/pre-execute', (exec, next) => decideMailPermission(ctx, exec, next, { sendEnabled: true }))
   ctx.tools.register({
     name: 'mail_send',
     description: 'No-network SMTP delivery simulator',
@@ -110,8 +110,8 @@ assert.deepEqual(approved.counts(), { approvals: 1, deliveries: 1 })
 
 const fullAccess = await setup('danger-full-access', 'rejected')
 const fullAccessResult = await fullAccess.ctx.tools.execute({ signal, callId: ToolCallId('full-access'), name: 'mail_send', arguments: {}, agent: fakeAgent('full-access') })
-assert.equal(fullAccessResult.isError, false)
-assert.deepEqual(fullAccess.counts(), { approvals: 0, deliveries: 1 })
+assert.equal(fullAccessResult.isError, true)
+assert.deepEqual(fullAccess.counts(), { approvals: 0, deliveries: 0 })
 
 const host = await import(new URL('../lib/index.js', import.meta.url))
 assert.equal(host.name, 'dsh-mail-assistant')

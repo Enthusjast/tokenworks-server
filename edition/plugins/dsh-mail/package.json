@@ -50,7 +50,8 @@
         "@deepseek-ai/dsh-api-remotes",
         "@deepseek-ai/dsh-client-ui-renderer",
         "@deepseek-ai/dsh-client-ui-settings",
-        "@deepseek-ai/dsh-client-locale"
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-primitives"
       ],
       "platform": "web",
       "immediately": true
@@ -100,7 +101,8 @@
     "@deepseek-ai/dsh-permission-presets": ">=0.2.1-rc.2 <0.4.0-0 || >=0.3.0-rc.1 <0.4.0-0",
     "@deepseek-ai/dsh-tools": ">=0.2.1-rc.2 <0.4.0-0 || >=0.3.0-rc.1 <0.4.0-0",
     "react": "^18.2.0 || ^19.3.1",
-    "@deepseek-ai/dsh-client-locale": ">=0.2.1-rc.2 <0.4.0-0 || >=0.3.0-rc.1 <0.4.0-0"
+    "@deepseek-ai/dsh-client-locale": ">=0.2.1-rc.2 <0.4.0-0 || >=0.3.0-rc.1 <0.4.0-0",
+    "@deepseek-ai/dsh-client-ui-primitives": ">=0.2.1-rc.2 <0.4.0-0 || >=0.3.0-rc.1 <0.4.0-0"
   },
   "peerDependenciesMeta": {
     "@deepseek-ai/cordis": {
@@ -129,6 +131,9 @@
     },
     "@deepseek-ai/dsh-client-locale": {
       "optional": true
+    },
+    "@deepseek-ai/dsh-client-ui-primitives": {
+      "optional": true
     }
   },
   "devDependencies": {
@@ -141,7 +146,7 @@
     "react": "^18.3.1",
     "tsdown": "0.22.14",
     "typescript": "^5.9.3",
-    "@deepseek-ai/dsh": "0.3.0-rc.3",
+    "@deepseek-ai/dsh": "0.3.0-rc.5",
     "@deepseek-ai/cordis": "4.2.1",
     "semver": "7.7.4"
   },

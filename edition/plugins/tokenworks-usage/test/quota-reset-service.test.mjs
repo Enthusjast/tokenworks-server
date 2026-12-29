@@ -280,3 +280,19 @@ test('status：平台暂不可用或限流（503）时沿用上次状态或隐�
     assert.equal((await fresh.service.status(zh)).visible, false, '没有上次状态时隐藏按钮')
   }
 })
+
+test('议题 68：重置前发出的查询晚回来，不会盖掉重置后的状态', async () => {
+  for (const late of [() => json(STATUS), () => json({}, 404), () => json({ error: 'busy' }, 503), () => { throw new Error('offline') }]) {
+    let release
+    const { service, calls, warnings } = makeService({ status: () => new Promise((resolve, reject) => { release = () => { try { resolve(late()) } catch (error) { reject(error) } } }) })
+    const early = service.status(zh)
+    while (release === undefined) await new Promise(resolve => setImmediate(resolve))
+    assert.equal((await service.reset(zh)).status.remainingToday, 0)
+    release()
+    assert.equal((await early).remainingToday, 0) // 迟到的查询自己也返回新状态
+    const now = await service.status(zh)
+    assert.deepEqual([now.visible, now.available, now.remainingToday], [true, false, 0])
+    assert.equal(calls.status, 1)
+    assert.deepEqual(warnings, [])
+  }
+})

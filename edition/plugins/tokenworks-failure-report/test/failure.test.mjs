@@ -46,7 +46,7 @@ test('only platform errors are reportable', () => {
     ['RATE_LIMIT', '429: {"message":"Rate limit exceeded for api_key: …"}'],
     ['INVALID_REQUEST', '这次发送的内容太大（413）…\nustc-llm API error (413): payload too large'],
     ['PI_AI_ERROR', 'ustc-llm API error (422): {"message":"other wording"}'],
-    ['GATEWAY_KEY_INVALID', '学校模型的访问凭据已失效（401），正在自动重新获取。'],
+    ['GATEWAY_KEY_INVALID', '学校模型的访问凭据已失效（401），正在尝试重新获取配置。'],
     ['GATEWAY_FORBIDDEN', '你的账号目前不能使用「x」（403）。\nustc-llm API error (403): {}'],
   ]) assert.equal(gate(code, message), null, message)
   for (const [code, message] of [
@@ -110,6 +110,23 @@ test('huge turns stay under the size cap', () => {
   assert.ok(bytes <= MAX_BYTES)
   assert.equal(body.truncated, true)
   assert.equal(body.events.at(-1).type, 'turn/end')
+})
+
+test('oversized event arrays keep the start and the longest fitting suffix', () => {
+  seq = 0
+  const events = [ev('turn/start', { turn: 1 })]
+  const content = Array(20).fill('中🙂\n"'.repeat(24))
+  for (let i = 0; i < 70; i++) events.push(ev('tool/result', { step: i, content }))
+  events.push(ev('turn/end', { turn: 1, reason: empty }))
+  const { body, bytes, eventCount } = buildFailureRecord(input(events))
+  assert.equal(eventCount, events.length)
+  assert.equal(body.truncated, true)
+  assert.equal(bytes, Buffer.byteLength(JSON.stringify(body)))
+  assert.ok(bytes <= MAX_BYTES)
+  const firstKept = body.events[1].seq
+  assert.ok(firstKept > 1)
+  assert.deepEqual(body.events, [events[0], ...events.slice(firstKept)])
+  assert.ok(bytes + Buffer.byteLength(JSON.stringify(events[firstKept - 1])) + 1 > MAX_BYTES)
 })
 
 test('not reportable turns build nothing', () => {
@@ -252,6 +269,26 @@ test('an oversized request shortens earlier messages and keeps the last two whol
   assert.equal(kept.at(-1).content[0].text.length, long.length + 2)
   assert.equal(kept.at(-2).content[0].text.length, long.length + 2)
   assert.ok(kept[0].content[0].text.length < 20_000)
+})
+
+test('middle message removal counts UTF-8, escapes and commas at the exact byte limit', () => {
+  const messages = Array.from({ length: 9 }, (_, i) => ({ role: 'user', content: i + '中🙂\n"'.repeat(24) }))
+  const build = system => buildRequestRecord({ ...input(lastTurnLog()), request: { ...failedRequest(messages), system }, capturedAt: AT })
+  const kept = [messages[0], ...messages.slice(5)]
+  const { body } = build('')
+  const target = { ...body, truncated: true, request: { ...body.request, messages: kept } }
+  const filler = 'x'.repeat(MAX_REQUEST_BYTES - Buffer.byteLength(JSON.stringify(target)))
+  const exact = build(filler)
+  assert.equal(exact.eventCount, messages.length)
+  assert.equal(exact.body.truncated, true)
+  assert.equal(exact.bytes, MAX_REQUEST_BYTES)
+  assert.equal(exact.bytes, Buffer.byteLength(JSON.stringify(exact.body)))
+  assert.deepEqual(exact.body.request.messages, kept)
+  const over = build(filler + 'x')
+  assert.deepEqual(over.body.request.messages, [messages[0], ...messages.slice(6)])
+  assert.equal(over.bytes, Buffer.byteLength(JSON.stringify(over.body)))
+  assert.equal(build('x'.repeat(MAX_REQUEST_BYTES)), null, 'the first and last two messages cannot be removed')
+  assert.equal(messages.length, 9)
 })
 
 test('preview prefers the failed request and falls back to the turn record', () => {

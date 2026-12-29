@@ -16,7 +16,7 @@
   [![Pacote npm](https://img.shields.io/npm/v/%40michengai%2Fdsh-archive-manager.svg?label=npm%20package)](https://www.npmjs.com/package/@michengai/dsh-archive-manager)
   [![Downloads npm](https://img.shields.io/npm/dt/%40michengai%2Fdsh-archive-manager.svg?label=npm%20downloads)](https://www.npmjs.com/package/@michengai/dsh-archive-manager)
   [![DSH Web Plugin](https://img.shields.io/badge/DSH%20Web-Plugin-0f766e.svg)](https://github.com/MichengAI/dsh-archive-manager)
-  [![Compatível com DSH até 0.3.0-rc.1](https://img.shields.io/badge/DSH-up%20to%200.3.0--rc.1-2563eb.svg)](#instalação)
+  [![Compatível com DSH até 0.3.0-rc.4](https://img.shields.io/badge/DSH-up%20to%200.3.0--rc.4-2563eb.svg)](#instalação)
 </div>
 
 > DSH Archive Manager é um plugin mantido pela comunidade para o DeepSeek Harness (DSH), não sendo um produto oficial da DeepSeek AI.
@@ -65,7 +65,7 @@ Clique com o botão direito em qualquer linha de espaço de trabalho ou sessão 
 
 É necessário um ambiente DeepSeek Harness em funcionamento. Os exemplos abaixo usam o perfil `web`; ajuste conforme o seu ambiente.
 
-- **Compatibilidade com o host**: Séries DeepSeek Harness `0.2.x`–`0.3.x` (`>=0.2.2-rc.1 <0.4.0-0`), verificada nas versões de marco `0.2.2-rc.1`, `0.2.2-rc.5`, `0.2.3-alpha.4` e `0.3.0-rc.1`.
+- **Compatibilidade com o host**: Séries DeepSeek Harness `0.2.x`–`0.3.x` (`>=0.2.2-rc.1 <0.4.0-0`), verificada nas versões de marco `0.2.2-rc.1`, `0.2.2-rc.5`, `0.3.0-rc.1`, `0.3.0-rc.2`, `0.3.0-rc.3` e `0.3.0-rc.4`.
 - Hosts anteriores a `0.2.2-rc.1` não são mais suportados, e alterações incompatíveis da linha `0.4.0` são bloqueadas pela verificação de versão. Usuários em hosts de `0.2.0-rc.1` a `0.2.1-rc.5` devem permanecer na versão `1.3.7`; usuários em `0.1.x` devem instalar `1.0.20`.
 - **Suporte a proxy reverso**: Funciona atrás de proxies reversos com prefixo de caminho (ex.: `/app/dsh/`).
 
@@ -106,7 +106,9 @@ Abra **Barra lateral → Plugins → `Archive Manager`** para configurar:
 | Ação | Como fazer |
 | --- | --- |
 | **Arquivar sessões** | Escolha **Arquivar sessão** no menu de contexto da barra lateral, ou selecione sessões em **Não arquivadas** para arquivar em lote |
-| **Arquivar espaço / grupo** | Escolha **Arquivar espaço de trabalho** no menu do espaço, ou use o menu **…** de um grupo em **Não arquivadas** (ignora filtros de busca) |
+| **Arquivar todas as conversas do projeto** | Escolha **Arquivar todas as conversas** no menu do espaço, ou use o menu **…** de um grupo em **Não arquivadas** (ignora filtros de busca) |
+| **Arquivar espaço de trabalho** | Escolha **Arquivar espaço de trabalho** no menu do espaço para ocultá-lo da barra lateral sem apagar registros do host nem alterar o vínculo ou estado das sessões; adicionar novamente a pasta ou abrir uma sessão não arquivada o restaura automaticamente |
+| **Aba Espaços de trabalho e histórico** | Em **Configurações → Sessões arquivadas → Espaços de trabalho**, restaure espaços arquivados, revincule sessões históricas não vinculadas a espaços existentes ou recrie espaços a partir de pastas locais existentes para recuperar o histórico |
 | **Buscar e filtrar** | A busca cobre títulos e mensagens; combine **Apenas favoritas**, ordenação, projeto e intervalo de datas (calendário com predefinições e navegação por teclado) |
 | **Pré-visualização rápida** | Clique em um trecho encontrado ou em **Mais ações → Pré-visualização rápida** para ver o contexto sem restaurar |
 | **Visualizar ou restaurar** | Clique no título para ler e continuar conversando mantendo arquivada; clique em restaurar ou **Mais ações → Restaurar e abrir** |

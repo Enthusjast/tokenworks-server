@@ -1,9 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {mkdtemp,writeFile,readFile,readdir,rm,access} from 'node:fs/promises'
+import {mkdtemp,writeFile,readFile,readdir,rm,access,mkdir,chmod} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {createMacOSSpeechProvider,parseMacVoices,runMacSpeechCommand} from '../packages/artifact-services/lib/speech-macos.js'
+import {run} from '../packages/artifact-services/lib/transcription-local.js'
 import {SpeechService,createSystemSpeechProvider,waveDuration} from '../packages/artifact-services/lib/speech.js'
 import {createMediaProviders} from '../packages/artifact-services/lib/providers.js'
 
@@ -135,4 +136,48 @@ test('media registry enables system speech only on supported operating systems',
   assert.equal(providers.speechService.has('system'),['win32','darwin'].includes(process.platform))
   if(process.platform==='win32')assert.equal(createSystemSpeechProvider().title,'Windows 本地语音')
   if(process.platform==='darwin')assert.equal(createSystemSpeechProvider().title,'macOS 本地语音')
+})
+
+// 用假的 powershell.exe 走 Windows 语音的流程。议题 74：返回时日志已经写完，顺序不乱。
+test('Windows speech returns only after its log is written, in order and within the limit',{skip:process.platform==='win32'},async t=>{
+  const root=await directory(t),bin=join(root,'bin')
+  await mkdir(bin)
+  await writeFile(join(root,'sample.wav'),wave())
+  await writeFile(join(bin,'powershell.exe'),`#!${process.execPath}
+const fs=require('fs')
+fs.copyFileSync(${JSON.stringify(join(root,'sample.wav'))},process.env.TOKENWORKS_SPEECH_OUTPUT)
+for(let i=0;i<200;i++)process.stdout.write('line '+i+'\\n')
+if(process.env.NOISY)process.stdout.write('x'.repeat(3*1024*1024))
+`)
+  await chmod(join(bin,'powershell.exe'),0o755)
+  const platform=Object.getOwnPropertyDescriptor(process,'platform'),path=process.env.PATH
+  t.after(()=>{process.env.PATH=path;delete process.env.NOISY;Object.defineProperty(process,'platform',platform)})
+  Object.defineProperty(process,'platform',{...platform,value:'win32'})
+  const provider=createSystemSpeechProvider()
+  Object.defineProperty(process,'platform',platform)
+  process.env.PATH=bin+':'+path
+  const quiet=join(root,'quiet')
+  await provider.synthesize({text:'你好',voice:'v',directory:quiet,name:'a'})
+  const lines=(await readFile(join(quiet,'speech.log'),'utf8')).trim().split('\n')
+  assert.match(lines[0],/speech PID=\d+$/)
+  assert.deepEqual(lines.slice(1),Array.from({length:200},(_,i)=>'line '+i))
+  process.env.NOISY='1'
+  const noisy=join(root,'noisy')
+  await provider.synthesize({text:'你好',voice:'v',directory:noisy,name:'a'})
+  assert.ok((await readFile(join(noisy,'speech.log'))).length<1.2*1024*1024)
+})
+
+// 议题 73：进程不理会 SIGTERM 时强制结束，并等它退出后才返回。
+test('cancelling a transcription process that ignores SIGTERM ends it and waits for it',{skip:process.platform==='win32'},async t=>{
+  const root=await directory(t),controller=new AbortController(),reason=new Error('user cancelled')
+  const running=run('/bin/bash',['-c',"trap '' TERM; echo ready; while :; do sleep 0.1; done"],root,'stubborn',controller.signal)
+  running.catch(()=>{})
+  while(!(await readFile(join(root,'stubborn.stdout.log'),'utf8').catch(()=>'')).includes('ready'))await new Promise(resolve=>setTimeout(resolve,20))
+  const started=Date.now()
+  controller.abort(reason)
+  await assert.rejects(running,error=>error===reason)
+  assert.ok(Date.now()-started<5000)
+  const receipt=JSON.parse(await readFile(join(root,'stubborn.process.json'),'utf8'))
+  assert.equal(receipt.cancelled,true)
+  assert.throws(()=>process.kill(receipt.pid,0))
 })

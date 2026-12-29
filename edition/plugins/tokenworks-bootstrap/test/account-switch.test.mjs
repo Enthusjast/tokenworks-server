@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
-import { accountSubject, accountSwitchStore, createAccountSwitch } from '../lib/account-switch.js'
+import { accountSubject, accountSwitchStore, createAccountSwitch, notifyAccountSwitch } from '../lib/account-switch.js'
 
 const memory = (initial = null) => {
   let value = initial
@@ -135,4 +135,15 @@ test('accountSubject：带登录令牌读 UserInfo 的 sub', async () => {
   assert.deepEqual(seen[0], ['ustc', 'https://id.example/oidc/userinfo'])
   assert.equal(await accountSubject(accounts({ ok: true, json: async () => ({}) }), 'ustc', 'u'), undefined)
   await assert.rejects(accountSubject(accounts({ ok: false, status: 401 }), 'ustc', 'u'), { code: 'userinfo_401' })
+})
+
+test('换账号时即使邮件助手停用也清除邮箱授权码，失败仍通知微信及邮件助手', async () => {
+  for (const fail of [true, false]) {
+    const calls = []
+    await notifyAccountSwitch({
+      get: name => name === 'credentials' && { unset: async key => { calls.push(key); if (fail) throw new Error('offline') } },
+      emit: (name, event) => calls.push([name, event]),
+    }, 'ustc')
+    assert.deepEqual(calls, ['DSH_MAIL_ASSISTANT_PASSWORD', ['tokenworks/account-switched', { profileID: 'ustc', mailPasswordCleared: !fail }]])
+  }
 })

@@ -62,7 +62,7 @@ export async function getMediaFFmpegPath({runtime,...options}={}) {
 
 /**
  * Remotion's macOS FFmpeg loads its libav*.dylib by leaf name from its own folder, as Remotion's own calls arrange.
- * Hardened-runtime signing ignores DYLD_* variables, so a notarized build must rewrite those install names instead.
+ * Hardened-runtime signing ignores DYLD_* variables, so the signed build rewrites those install names instead (tools/build/sign-campus-macos.mjs).
  * @returns {NodeJS.ProcessEnv|undefined} Environment for running the executable; undefined keeps the inherited one.
  */
 export function executableEnvironment(executable) {

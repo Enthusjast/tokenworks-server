@@ -1,12 +1,12 @@
 Patch-Id: archive-official-lifecycle-v3
 Package: @michengai/dsh-archive-manager
-Version: 1.8.2
+Version: 1.10.3
 File: lib/session-move.js
 Before-SHA256: 80a548c9b51eb18a6c99094909fd8d18dff1614055e3266329b748cf63da3da4
 After-SHA256: 9e41f27f6774050824fd5a6affad581c51229532cac8c5ef0f4ed3232f64b408
 File: lib/workspace.js
-Before-SHA256: a7ad2dc1553cd473ecb60b9096bd7f57efd221eb38174c7b003a7081ddc89f5c
-After-SHA256: c4006dba60d85640039871c8260840c8b15d77210ec8dde4f74041cb3b6c7324
+Before-SHA256: 3b4f2214bfebfae7d04e9a37ad66363735df0839781675e2939a6a7f6e666836
+After-SHA256: 003fd8730050a8332de8662953575badf8669c14160c485d3b507f3c2db501d3
 
 Session teardown through the owning agent loop. 1.4.1 refuses a
 cross-directory move while the host still holds the session; this retires an
@@ -345,10 +345,10 @@ index 350bf121c3d17699c1e7663d6fe8168562e682e0..5244ec59abc8e4b5262e0eeb47611570
          ok: true,
          moved: true,
 diff --git a/lib/workspace.js b/lib/workspace.js
-index 92269e28b56e6ca97524f3959cc6019546afff79..07ed9d316ce0326e63e8758cc8aa71fb36c7d9dc 100644
+index 58f61a21495021ee0c95303f3955b04ed1f15d61..78a6e226ba8e4683278c1bda0ab2a761ee2f240d 100644
 --- a/lib/workspace.js
 +++ b/lib/workspace.js
-@@ -971,25 +971,13 @@ var ArchiveWorkspaceRegistry = class extends WorkspaceRegistry {
+@@ -1069,25 +1069,13 @@ var ArchiveWorkspaceRegistry = class extends WorkspaceRegistry {
      }
      const sessions = this.ctx.get("sessions");
      const live = sessions?.get(sessionId);
@@ -381,7 +381,7 @@ index 92269e28b56e6ca97524f3959cc6019546afff79..07ed9d316ce0326e63e8758cc8aa71fb
      }
      const projCache = this.ctx.get("sessionProjectionCache");
      if (projCache !== void 0) await projCache.requireTable().delete(sessionId);
-@@ -1022,6 +1010,7 @@ var ArchiveWorkspaceRegistry = class extends WorkspaceRegistry {
+@@ -1120,6 +1108,7 @@ var ArchiveWorkspaceRegistry = class extends WorkspaceRegistry {
      this.headers.delete(sessionId);
      this.sessionPaths.delete(sessionId);
      this.invalidSessionPaths.delete(sessionId);
@@ -389,7 +389,7 @@ index 92269e28b56e6ca97524f3959cc6019546afff79..07ed9d316ce0326e63e8758cc8aa71fb
    }
    /** 官方 JSONL 已知布局清理会话专属目录；其他后端只删除定位到的工件。 */
    async removeTranscriptDirectory(sessionId) {
-@@ -1110,48 +1099,23 @@ var ArchiveWorkspaceRegistry = class extends WorkspaceRegistry {
+@@ -1208,48 +1197,23 @@ var ArchiveWorkspaceRegistry = class extends WorkspaceRegistry {
        if (entity !== void 0) entity.record = next;
      }
    }
@@ -452,7 +452,7 @@ index 92269e28b56e6ca97524f3959cc6019546afff79..07ed9d316ce0326e63e8758cc8aa71fb
      }
      return deletedIds;
    }
-@@ -1543,6 +1507,7 @@ var ArchiveWorkspaceRegistry = class extends WorkspaceRegistry {
+@@ -1789,6 +1753,7 @@ var ArchiveWorkspaceRegistry = class extends WorkspaceRegistry {
            sessionData: this.ctx.get("sessionData"),
            sessions: this.ctx.get("sessions"),
            agents: this.ctx.get("agents"),

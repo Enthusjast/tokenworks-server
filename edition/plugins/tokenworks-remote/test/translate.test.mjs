@@ -5,13 +5,97 @@ import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { validateItem } from '../vendor/companion-protocol/index.js'
+import { CompanionHost } from '../lib/companion-host.js'
+import { DshAdapter } from '../lib/dsh/adapter.js'
 import { ItemIndex } from '../lib/dsh/item-index.js'
+import { codePoints, truncateBytes } from '../lib/util.js'
 import { SessionTranslator, legacyApprovalId, unfinished, userParts, wireItem } from '../lib/dsh/translate.js'
 
 const T = 1795773829000
 const ev = (seq, type, data, extra = {}) => ({ seq, type, time: T + seq, data, ...extra })
 const call = args => JSON.stringify(args)
 const PHONE_REQUEST = '6691438e-ffe4-486b-9cf9-59bd42f8e105'
+
+test('会话列表和搜索只生成本页摘要，按工作区、时间和搜索顺序返回可见项', async () => {
+  const rows = Array.from({ length: 30 }, (_, i) => ({ sessionId: `s${i}`, updatedAt: i, cwd: '/other' }))
+  for (const i of [7, 8]) rows[i].projections = { values: { userQuestions: { active: [{}, {}] } } }
+  const hidden = [{ sessionId: 'blank', blank: true }, { sessionId: 'child', parentSessionId: 's1' }, { sessionId: 'agent', origin: 'subagent' }]
+  const dsh = {
+    list: async () => [...hidden, ...rows],
+    search: async () => [...hidden, { sessionId: 'missing' }, ...rows],
+    workspaces: () => [{ id: 'w', title: '项目', path: '/work', sessionIds: ['s2', 's7', 's8', 'agent'] }],
+    modelCatalog: async () => undefined,
+  }
+  const visited = []
+  const host = new CompanionHost({
+    dsh, hub: { summaryListeners: new Set(), existingView(id) { visited.push(id) } },
+    broker: { pendingApprovals: () => [], pendingQuestions: () => [{ sessionId: 's8' }] },
+  })
+  const request = async (method, params = {}) => (await host.execute(method, params, null, {})).result
+  const synthetic = DshAdapter.cwdWorkspace('/other').id
+  assert.deepEqual((await request('workspaces.list')).items.map(item => item.id), ['w', synthetic])
+  const first = await request('sessions.list', { workspaceId: 'w', limit: 2 })
+  assert.equal(first.nextCursor, '2')
+  assert.deepEqual(first.items.map(item => item.id), ['s8', 's7'])
+  assert.deepEqual(first.items.map(item => [item.state, item.pending.questions]), [['waiting', 1], ['waiting', 2]])
+  const last = await request('sessions.list', { workspaceId: 'w', limit: 2, cursor: first.nextCursor })
+  assert.equal(last.nextCursor, undefined)
+  assert.deepEqual(last.items.map(item => item.id), ['s2'])
+  const other = await request('sessions.list', { workspaceId: synthetic, limit: 1 })
+  assert.equal(other.items[0].id, 's29')
+  const hits = await request('sessions.search', { query: '项目' })
+  const expected = rows.slice(0, 20).map(item => item.sessionId)
+  assert.deepEqual(hits.items.map(item => item.id), expected)
+  assert.deepEqual(visited, ['s8', 's7', 's2', 's29', ...expected])
+})
+
+test('摘要先折叠空白再按码点取前 200 字，正确处理临界空格和长回复', () => {
+  const host = new CompanionHost({
+    hub: { summaryListeners: new Set(), existingView: () => undefined },
+    broker: { pendingApprovals: () => [], pendingQuestions: () => [] },
+  })
+  for (const response of [' \n短\t 句 ', ' '.repeat(500), '😀'.repeat(199) + '\r\n末', '字'.repeat(199) + '\t '.repeat(500),
+    '\uFEFF' + '文 😀\n'.repeat(5000), 'x'.repeat(199) + '🚀后']) {
+    const item = { sessionId: 's', projections: { values: { turnOutline: [{ response }] } } }
+    const expected = [...response.replace(/\s+/g, ' ').trim()].slice(0, 200).join('')
+    assert.equal(host.summaryOf(item, { owner: new Map() }).preview, expected || undefined)
+  }
+})
+
+test('逆向读日志保留游标和事件顺序，乱序或重叠时仍保留较早页的首条记录', async () => {
+  for (const overlap of [false, true]) {
+    const calls = []
+    const adapter = new DshAdapter({ sessionController: { async events({ throughSeq, beforeSeq }) {
+      calls.push([throughSeq, beforeSeq])
+      const seqs = beforeSeq === undefined ? [4, 7] : overlap ? [1, 4, 2, 2] : [1, 2]
+      return {
+        hasMore: beforeSeq === undefined,
+        records: [{ type: 'metadata' }, ...seqs.map((seq, i) => ({ type: 'event', event: { seq, beforeSeq, i } }))],
+      }
+    } } })
+    const events = await adapter.readLog('s', { throughSeq: 7 })
+    assert.deepEqual(calls, [[7, undefined], [7, 4]])
+    assert.deepEqual(events.map(event => event.seq), [1, 2, 4, 7])
+    assert.equal(events[1].i, overlap ? 2 : 1)
+    assert.equal(events[2].beforeSeq, overlap ? 4 : undefined)
+  }
+})
+
+test('手机文本按完整码点截到 UTF-8 上限，保留原始 UTF-16 内容', () => {
+  for (const value of ['', 'abc中😀x', '\uFEFFa\uD800x\uDC00', 'e\u0301🚀']) {
+    assert.equal(codePoints(value), [...value].length)
+    for (let bytes = 0; bytes <= Buffer.byteLength(value) + 1; bytes++) {
+      let text = ''
+      for (const point of value) {
+        if (Buffer.byteLength(text + point) > bytes) break
+        text += point
+      }
+      assert.deepEqual(truncateBytes(value, bytes), { text, truncated: text !== value })
+    }
+  }
+  const prefix = '文'.repeat(2730)
+  assert.deepEqual(truncateBytes(prefix + '😀'.repeat(100_000), 8192), { text: prefix, truncated: true })
+})
 
 export const EVENTS = [
   ev(0, 'permission/preset', { preset: 'workspace-write' }),

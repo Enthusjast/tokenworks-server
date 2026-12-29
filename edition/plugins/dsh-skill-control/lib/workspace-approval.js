@@ -7,7 +7,7 @@
 // 只记「允许」。「暂不启用」只在界面上收起，不落盘，下次启动会再问，用户随时可以改主意。
 import { createHash } from 'node:crypto'
 import { chmod, lstat, mkdir, readFile, readdir, readlink, realpath, rename, stat, writeFile } from 'node:fs/promises'
-import { basename, dirname, join, resolve } from 'node:path'
+import { basename, dirname, isAbsolute, join, resolve, sep } from 'node:path'
 
 export const WORKSPACE_SKILL_SOURCES = Object.freeze(['project-dsh', 'project-agents'])
 const SOURCES = new Set(WORKSPACE_SKILL_SOURCES)
@@ -185,9 +185,16 @@ export class WorkspaceSkillApprovals {
 export async function gateWorkspaceCandidates(candidates, approvals, { trustedDirs = [] } = {}) {
   const kept = [], pending = []
   for (const candidate of candidates) {
-    const path = candidate.locator?.path
+    const locator = candidate.locator
+    const path = locator?.path
     // 在主目录里工作时，项目目录下的 .dsh/skills 就是用户自己的技能目录，不当作工作区技能。
-    if (!isWorkspaceCandidate(candidate) || insideAny(path, trustedDirs)) { kept.push(candidate); continue }
+    if (!isWorkspaceCandidate(candidate)) { kept.push(candidate); continue }
+    // 远端路径的内容和审批不能由本机同名路径证明。
+    if (locator?.host !== undefined) {
+      pending.push({ candidate, projectRoot: projectRootOf(path), sha256: undefined, tooLarge: false })
+      continue
+    }
+    if (await insideAny(path, locator?.directory, trustedDirs)) { kept.push(candidate); continue }
     const projectRoot = projectRootOf(path)
     const { sha256, tooLarge } = await fingerprintSkill(path, candidate.locator?.directory)
     let allowed = false
@@ -198,10 +205,25 @@ export async function gateWorkspaceCandidates(candidates, approvals, { trustedDi
   return { candidates: kept, pending }
 }
 
-function insideAny(path, dirs) {
-  if (typeof path !== 'string') return false
-  const normalized = path.replaceAll('\\', '/')
-  return dirs.some(dir => typeof dir === 'string' && dir && normalized.startsWith(dir.replaceAll('\\', '/').replace(/\/+$/u, '') + '/'))
+async function insideAny(path, directory, dirs) {
+  if (!dirs.length || typeof path !== 'string' || !isAbsolute(path)) return false
+  const base = directory === undefined ? dirname(path) : directory
+  if (typeof base !== 'string' || !isAbsolute(base)) return false
+  // 由文件系统解析大小写和目录别名，保留大小写敏感卷上不同文件夹的区别。
+  // 官方提供方用 locator.directory 加载附属资源，不能只信任入口文件的目标。
+  let file, resources
+  try {
+    file = await realpath(path)
+    resources = await realpath(base)
+    if (dirname(file) !== resources || await realpath(dirname(path)) !== resources) return false
+  } catch { return false }
+  for (const dir of dirs) {
+    if (typeof dir !== 'string' || !isAbsolute(dir)) continue
+    let root
+    try { root = await realpath(dir) } catch { continue }
+    if (resources === root || resources.startsWith(root.endsWith(sep) ? root : root + sep)) return true
+  }
+  return false
 }
 
 /** 把 gate 用在提供方的观察结果上（数组或 {candidates, complete}）。 */

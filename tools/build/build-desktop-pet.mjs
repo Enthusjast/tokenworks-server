@@ -1,6 +1,7 @@
 import {cpSync,existsSync,readFileSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {build} from 'tsdown'
+import {externalClientModule} from './campus-client.mjs'
 import {readSkin} from '../../edition/plugins/dsh-desktop-pet/lib/skin-files.js'
 
 /** Build the maintained settings client and copy validated, unmodified school artwork. */
@@ -15,9 +16,8 @@ export async function buildDesktopPet(root,destination,distribution){
     cpSync(original,target,{recursive:true})
   }
   cpSync(join(source,'cordis.patch.yml'),join(destination,'cordis.patch.yml'))
-  const external=name=>name==='react'||name.startsWith('react/')||name==='@deepseek-ai/dsh-client-ui-primitives'
   await build({config:false,entry:{client:join(source,'src/client.js')},outDir:join(destination,'lib'),format:'cjs',platform:'browser',target:'es2022',dts:false,sourcemap:false,clean:false,
-    deps:{neverBundle:external,alwaysBundle:name=>!external(name)},
+    deps:{neverBundle:externalClientModule,alwaysBundle:name=>!externalClientModule(name)},
     outputOptions:{entryFileNames:'client.js',banner:'window.__ModuleLoader__.load({id:"@eduwork/dsh-desktop-pet",factory:(require)=>{',
       footer:'return module.exports;}});',intro:'var module={exports:{}};var exports=module.exports;'}})
   const output=join(destination,'lib/client.js')

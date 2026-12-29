@@ -565,6 +565,7 @@ function recognizesLocalCommand(text) {
         parseModelCommand(text) !== null ||
         parsePermCommand(text) !== null ||
         parseReasoningCommand(text) !== null ||
+        parseTeamCommand(text) !== null ||
         parseEnterCommand(text) !== null ||
         parseHistoryCommand(text) !== null ||
         parseForkCommand(text) !== null ||
@@ -1002,6 +1003,23 @@ export function parseReasoningCommand(text) {
     }
 }
 /**
+ * Parse `/team`:
+ *   (bare) | status | on | off | toggle
+ *
+ * Same lowercase-English switch spelling as `/merge` and `/surface`. Anything
+ * else returns `null` so the mistyped-command rule answers with usage instead
+ * of forwarding a broken switch attempt to the agent.
+ */
+export function parseTeamCommand(text) {
+    const trimmed = text.trim().toLowerCase();
+    if (trimmed === "/team")
+        return { kind: "team", mode: "status" };
+    const m = trimmed.match(/^\/team\s+(on|off|toggle|status)\s*$/);
+    if (!m)
+        return null;
+    return { kind: "team", mode: m[1] };
+}
+/**
  * Parse `/enter` (alias `/busy`) — busy-time delivery behavior, shared with
  * the DSH General Settings 「繁忙时 Enter 键行为」 preference
  * (`ui-conversation.busyEnter`):
@@ -1408,6 +1426,7 @@ export function isBypassSlashCommand(text) {
         parseModelCommand(text) !== null ||
         parsePermCommand(text) !== null ||
         parseReasoningCommand(text) !== null ||
+        parseTeamCommand(text) !== null ||
         parseEnterCommand(text) !== null ||
         parseNotifyCommand(text) !== null ||
         parseHistoryCommand(text) !== null ||
@@ -1469,6 +1488,7 @@ export const LOCAL_COMMAND_NAMES = new Set([
     "perm",
     "permission",
     "reasoning",
+    "team",
     "enter",
     "busy",
     "steps",
@@ -1747,6 +1767,7 @@ const PROJECTION_GROUP = {
     plan: "mode",
     goal: "mode",
     subagent: "mode",
+    agentTeam: "mode",
     todos: "mode",
     // Usage / stats — numeric snapshots the user tracks
     contextPressure: "usage",
@@ -1822,6 +1843,18 @@ function renderSubagentProjection(v) {
     const status = str(v.status) ?? "active";
     const count = Array.isArray(v.children) ? v.children.length : num(v.count);
     return count !== undefined ? `${status} · ${count} 个子任务` : `${status}`;
+}
+function renderAgentTeamProjection(v) {
+    if (!isObj(v))
+        return undefined;
+    const enabled = bool(v.enabled);
+    if (enabled === undefined)
+        return undefined;
+    const label = enabled ? "on" : "off";
+    if (!Array.isArray(v.tasks) || v.tasks.length === 0)
+        return label;
+    const open = v.tasks.filter((t) => !isObj(t) || str(t.status) !== "completed").length;
+    return `${label} · ${v.tasks.length} 个共享任务（${open} 未完成）`;
 }
 function renderTodosProjection(v) {
     if (v === null)
@@ -1982,6 +2015,7 @@ const PROJECTION_RENDERERS = {
     plan: renderPlanProjection,
     goal: renderGoalProjection,
     subagent: renderSubagentProjection,
+    agentTeam: renderAgentTeamProjection,
     todos: renderTodosProjection,
     contextPressure: renderContextPressureProjection,
     contextBreakdown: renderContextBreakdownProjection,

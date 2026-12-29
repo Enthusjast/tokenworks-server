@@ -67,17 +67,34 @@ interface GuideForm {
 }
 
 /** 登录后的界面就绪：账户入口显示已登录。 */
-const signedIn = () => document.querySelector('[data-tokenworks-account="signed-in"]') !== null
+const accountSelector = '[data-tokenworks-account="signed-in"]'
+const signedIn = () => document.querySelector(accountSelector) !== null
+
+// 个人模型模式下可能一直等不到学校登录。对话每次追加内容时只检查新增的子树。
+function observeSignIn(check: () => void) {
+  let overlay = opened || tourRunning()
+  const observer = new MutationObserver(records => {
+    const wasOpen = overlay
+    overlay = opened || tourRunning()
+    if (wasOpen && !overlay) return check()
+    for (const record of records) {
+      if (record.type === 'attributes') return check()
+      for (const node of record.addedNodes) {
+        if (node.nodeType !== 1 || !node.isConnected) continue
+        const element = node as Element
+        if (element.matches(accountSelector) || (element.firstElementChild && element.querySelector(accountSelector))) return check()
+      }
+    }
+  })
+  observer.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-tokenworks-account'] })
+  return () => observer.disconnect()
+}
 
 /**
  * 首次登录成功后自动播放一次引导；看完或跳过都记为已看过。设置尚未加载、
  * 尚未登录、已有面板或引导时不启动。返回停止监听的函数。
  */
-export function watchFirstRun(form: GuideForm, { delay = 1200, observe = (fn: () => void) => {
-  const observer = new MutationObserver(fn)
-  observer.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-tokenworks-account'] })
-  return () => observer.disconnect()
-} } = {}): () => void {
+export function watchFirstRun(form: GuideForm, { delay = 1200, observe = observeSignIn } = {}): () => void {
   let started = false
   let stopped = false
   let timer: ReturnType<typeof setTimeout> | undefined

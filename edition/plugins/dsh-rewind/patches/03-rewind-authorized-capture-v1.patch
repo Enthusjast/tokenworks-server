@@ -1,0 +1,264 @@
+Patch-Id: rewind-authorized-capture-v1
+Package: dsh-rewind-plugin
+Version: 0.28.0
+File: lib/index.js
+Before-SHA256: e18162a504f20016a59758c97a6a797d5250041bb90495ba994174eb7b590e5e
+After-SHA256: 6de57a1c1f2e88bc1249a6482aea97c2d7cd57b98ebeba0cd7b8c4d5b416e592
+
+Backport of the 0.29.1 fix for GHSA-25cq-78h3-3hjh (medium, <= 0.29.0):
+upstream commit 26683879. 0.28.0 copied a file into the checkpoint store, and
+made its path restorable, before the host's file sandbox had decided on the
+write. A denied write outside the workspace still left a copy there, and a
+later rewind could rewrite or delete that file without the sandbox.
+
+The pre-touch state is now held in memory while the tool runs. It is written to
+the store only for paths the same call reports through fs/observed, which the
+official write, edit and apply_patch tools emit after a successful mutation.
+Upstream stages the copy on disk and removes it afterwards; keeping it in
+memory means a denied call writes nothing at all. Parallel calls on one path
+share the first state.
+
+Checkpoints written by earlier versions are not cleaned: a path recorded there
+by a denied write stays restorable until its session is pruned.
+
+Retire when the bundled version is 0.29.1 or later. 0.29.x replaced the store
+with prebuilt native binaries, which need their own review first.
+
+diff --git a/lib/index.js b/lib/index.js
+index 7722e01c1cfb4bdca1db81564e16cf0c8c23f641..1df4db5767a03c673e5bbbe3ba9ef61fb172a377 100644
+--- a/lib/index.js
++++ b/lib/index.js
+@@ -431,6 +431,7 @@ var SnapshotStore = class {
+   async abandonCurrent(sessionId) {
+     await this.withLock(sessionId, async (state) => {
+       state.current = void 0;
++      state.staged?.clear();
+     });
+   }
+   /**
+@@ -439,12 +440,25 @@ var SnapshotStore = class {
+    * later rows can never migrate into the previous message's manifest.
+    */
+   async captureFirstTouch(sessionId, path) {
++    const { stage, warnings } = await this.stageFirstTouch(sessionId, path);
++    if (stage === void 0) return { recorded: false, warnings };
++    const result = await this.commitFirstTouch(sessionId, stage);
++    return { recorded: result.recorded, warnings: [...warnings, ...result.warnings] };
++  }
++  /** Hold the pre-touch state in memory; nothing reaches the store before commitFirstTouch. */
++  async stageFirstTouch(sessionId, path) {
+     return await this.withLock(sessionId, async (state) => {
+       if (!state.loaded) throw new Error(`checkpoint store for ${sessionId} is not loaded`);
+       if (state.unavailable !== void 0) throw state.unavailable;
+       const current = state.current;
+-      if (current === void 0) return { recorded: false, warnings: [] };
+-      if (Object.hasOwn(current.files, path)) return { recorded: false, warnings: [] };
++      if (current === void 0) return { warnings: [] };
++      if (Object.hasOwn(current.files, path)) return { warnings: [] };
++      state.staged ??= /* @__PURE__ */ new Map();
++      const pending = state.staged.get(path);
++      if (pending !== void 0 && pending.checkpoint === current) {
++        pending.holders += 1;
++        return { stage: pending, warnings: [] };
++      }
+       const warnings = [];
+       let live;
+       try {
+@@ -452,38 +466,64 @@ var SnapshotStore = class {
+       } catch (error) {
+         if (!isEnoent(error)) {
+           warnings.push(`first-touch probe failed for ${path}: ${messageOf(error)}`);
+-          return { recorded: false, warnings };
++          return { warnings };
+         }
+       }
+       const parent = await locationPin(path);
+       if (parent === void 0) {
+         warnings.push(`first-touch skipped ${path}: no location pin`);
+-        return { recorded: false, warnings };
++        return { warnings };
+       }
+-      let row;
+-      if (live === void 0) {
+-        row = { v: 1, blob: null, parent };
+-      } else {
+-        if (!live.isFile() || live.nlink > 1) return { recorded: false, warnings };
+-        if (this.isOverFileCap(live.size)) return { recorded: false, warnings };
+-        let written;
++      const stage = { path, checkpoint: current, parent, holders: 1 };
++      if (live !== void 0) {
++        if (!live.isFile() || live.nlink > 1) return { warnings };
++        if (this.isOverFileCap(live.size)) return { warnings };
+         try {
+-          written = await this.writeVersion(sessionId, path, 1);
++          stage.bytes = await readFile(path);
+         } catch (error) {
+           warnings.push(`first-touch copy failed for ${path}: ${messageOf(error)}`);
+-          return { recorded: false, warnings };
++          return { warnings };
+         }
+-        row = { v: 1, blob: written.name, size: written.size, mode: live.mode & 4095, parent };
++        if (this.isOverFileCap(stage.bytes.length)) return { warnings };
++        stage.mode = live.mode & 4095;
+       }
+-      current.files[path] = row;
++      state.staged.set(path, stage);
++      return { stage, warnings };
++    });
++  }
++  /** Record a staged state in the checkpoint it was taken for. */
++  async commitFirstTouch(sessionId, stage) {
++    return await this.withLock(sessionId, async (state) => {
++      if (state.staged?.get(stage.path) !== stage) return { recorded: false, warnings: [] };
++      state.staged.delete(stage.path);
++      const { path, checkpoint, parent, bytes, mode } = stage;
++      if (!state.order.includes(checkpoint) || Object.hasOwn(checkpoint.files, path)) return { recorded: false, warnings: [] };
++      let row = { v: 1, blob: null, parent };
++      if (bytes !== void 0) {
++        try {
++          const written = await this.writeVersion(sessionId, path, 1, bytes);
++          row = { v: 1, blob: written.name, size: written.size, mode, parent };
++        } catch (error) {
++          return { recorded: false, warnings: [`first-touch copy failed for ${path}: ${messageOf(error)}`] };
++        }
++      }
++      checkpoint.files[path] = row;
+       try {
+-        await writeJsonAtomic(current.file, checkpointToJson(current));
++        await writeJsonAtomic(checkpoint.file, checkpointToJson(checkpoint));
+       } catch (error) {
+-        delete current.files[path];
++        delete checkpoint.files[path];
+         throw error;
+       }
+       state.tracked.add(path);
+-      return { recorded: true, warnings };
++      return { recorded: true, warnings: [] };
++    });
++  }
++  /** Drop a staged state once no in-flight call still needs it. */
++  async discardFirstTouch(sessionId, stage) {
++    await this.withLock(sessionId, async (state) => {
++      if (state.staged?.get(stage.path) !== stage) return;
++      stage.holders -= 1;
++      if (stage.holders === 0) state.staged.delete(stage.path);
+     });
+   }
+   /**
+@@ -833,7 +873,7 @@ var SnapshotStore = class {
+     }
+   }
+   /** Copy current bytes into a version file (temp + rename). */
+-  async writeVersion(sessionId, path, v) {
++  async writeVersion(sessionId, path, v, bytes) {
+     const dir = this.versionsDir(sessionId);
+     await mkdir(dir, { recursive: true });
+     const name2 = versionFileName(path, v);
+@@ -841,7 +881,8 @@ var SnapshotStore = class {
+     const temp = `${dest}.tmp`;
+     try {
+       await rm2(temp, { force: true }).catch(() => void 0);
+-      await copyFile(path, temp, constants.COPYFILE_EXCL);
++      if (bytes === void 0) await copyFile(path, temp, constants.COPYFILE_EXCL);
++      else await writeFile(temp, bytes, { flag: "wx" });
+       const copied = await stat2(temp);
+       await rename2(temp, dest);
+       return { name: name2, size: copied.size };
+@@ -1123,6 +1164,7 @@ var SnapshotStore = class {
+     state.order = [];
+     state.current = void 0;
+     state.tracked.clear();
++    state.staged?.clear();
+     state.lastTime = 0;
+   }
+   /** Unload one session's in-memory manifests once its agent is disposed (safe reload on demand). */
+@@ -1561,7 +1603,7 @@ function mutationPathsOf(exec) {
+ function isFsAbort(error) {
+   return error?.code === "FS_ABORTED";
+ }
+-async function captureFirstTouch(ctx, fs, workingDirectory, store, exec) {
++async function stageFirstTouches(ctx, fs, workingDirectory, store, exec, active) {
+   if (!TRACKED_TOOLS.has(exec.name)) return;
+   const agent = exec.agent;
+   if (agent === void 0) return;
+@@ -1571,6 +1613,7 @@ async function captureFirstTouch(ctx, fs, workingDirectory, store, exec) {
+   if (paths.length === 0) return;
+   const cwd = await workingDirectory.ensure(agent, exec.signal);
+   await ensureStoreSession(store, agent.session, (message) => ctx.logger.warn(message));
++  const call = { sessionId: agent.session.id, stages: /* @__PURE__ */ new Map(), observed: /* @__PURE__ */ new Set() };
+   for (const path of paths) {
+     let target;
+     try {
+@@ -1581,9 +1624,33 @@ async function captureFirstTouch(ctx, fs, workingDirectory, store, exec) {
+       }
+       continue;
+     }
+-    if (fs.processPathFromHostPath(target.displayPath) === void 0) continue;
+-    const { warnings } = await store.captureFirstTouch(agent.session.id, target.displayPath);
+-    for (const warning of warnings) ctx.logger.warn(`[dsh-rewind] ${warning}`);
++    try {
++      if (fs.processPathFromHostPath(target.displayPath) === void 0) continue;
++      if (call.stages.has(target.displayPath)) continue;
++      const { stage, warnings } = await store.stageFirstTouch(call.sessionId, target.displayPath);
++      for (const warning of warnings) ctx.logger.warn(`[dsh-rewind] ${warning}`);
++      if (stage !== void 0) call.stages.set(target.displayPath, stage);
++    } catch (error) {
++      ctx.logger.warn(`[dsh-rewind] first-touch capture failed for ${path}: ${error instanceof Error ? error.message : String(error)}`);
++    }
++  }
++  if (call.stages.size === 0) return;
++  active.set(exec, call);
++  return call;
++}
++async function finishFirstTouches(ctx, store, active, exec, call) {
++  active.delete(exec);
++  for (const [path, stage] of call.stages) {
++    try {
++      if (!call.observed.has(path)) {
++        await store.discardFirstTouch(call.sessionId, stage);
++        continue;
++      }
++      const { warnings } = await store.commitFirstTouch(call.sessionId, stage);
++      for (const warning of warnings) ctx.logger.warn(`[dsh-rewind] ${warning}`);
++    } catch (error) {
++      ctx.logger.warn(`[dsh-rewind] first-touch commit failed for ${path}: ${error instanceof Error ? error.message : String(error)}`);
++    }
+   }
+ }
+ function isRecord(value) {
+@@ -1953,24 +2020,33 @@ function apply(ctx, config) {
+     scope.effect(() => () => {
+       fsService = void 0;
+     }, "dsh-rewind fs capture");
++    const active = /* @__PURE__ */ new Map();
++    scope.on("fs/observed", (target, _observation, actor) => {
++      if (actor !== void 0) active.get(actor)?.observed.add(target.displayPath);
++    });
+     scope.on("tools/execute", async (exec, next) => {
+       if (lifecycle.signal.aborted) return next();
+       const session = exec.agent?.session;
+       if (session !== void 0 && !isSubagentSession(session)) {
+         void maybeRunAutoCleanup(ctx, store, session.id, config, lifecycle.signal, cleanupGate);
+       }
++      let call;
+       try {
+         if (!isFileCheckpointingEnabled(config)) {
+           if (session !== void 0 && !isSubagentSession(session)) {
+             await store.abandonCurrent(session.id).catch(() => void 0);
+           }
+         } else {
+-          await captureFirstTouch(ctx, fs, workingDirectory, store, exec);
++          call = await stageFirstTouches(ctx, fs, workingDirectory, store, exec, active);
+         }
+       } catch (error) {
+         ctx.logger.warn(`[dsh-rewind] first-touch capture failed for ${exec.name}: ${error instanceof Error ? error.message : String(error)}`);
+       }
+-      return next();
++      try {
++        return await next();
++      } finally {
++        if (call !== void 0) await finishFirstTouches(ctx, store, active, exec, call);
++      }
+     });
+   });
+ }

@@ -26,7 +26,9 @@
 - **Réponse uniquement, aucune exécution** : ne lit pas de nouveaux fichiers, ne navigue pas sur le web, n'exécute pas de commandes et ne modifie aucun code.
 - **Bulles de réponse indépendantes** : prise en charge du Markdown, des formules mathématiques, de la copie, du repli, du déploiement et de la fermeture. Plusieurs réponses peuvent être consultées simultanément.
 - **N'interrompt pas la tâche principale** : les questions secondaires sont traitées à part et ne sont pas ajoutées à la conversation principale par défaut.
-- **Renvoi sur demande** : demandez explicitement dans votre question de « renvoyer la réponse à la conversation principale » pour que `send_message` transmette une réponse autonome à la session principale. Aucun renvoi n'est effectué sans demande expresse.
+- **Mémoire courte de suivi** : conserve en mémoire jusqu'aux 20 échanges réussis les plus récents par session principale (effacés au redémarrage), avec budgets bornés, oubli à la fermeture d'une bulle et bouton de suppression confirmée par session visible même après rechargement ; l'historique est échappé comme référence non fiable sans dupliquer les longues citations ni réappliquer d'anciennes demandes de renvoi. **Limite de journalisation** : la mémoire courte, les justificatifs de confirmation à usage unique et le texte d'aperçu non confirmé ne sont jamais écrits dans les journaux d'événements de commandes de la session principale ; toutefois, selon le contrat `CommandRuntime` de l'hôte, la réponse finale de chaque `btw-run` reste enregistrée dans l'événement `command/done` de l'hôte (masquée dans l'interface et exclue des messages principaux), et effacer la mémoire du plugin ne supprime pas les journaux hôtes existants. Sur DSH `0.3.x`, les questions secondaires en cours peuvent également créer des journaux de session enfant indépendants gérés par l'hôte, qui ne sont pas non plus supprimés par l'effacement de la mémoire du plugin.
+- **Restauration et synchronisation entre onglets** : après un rechargement de la page, les bulles de questions secondaires terminées sont restaurées automatiquement depuis la mémoire courte du serveur. Les onglets ouverts sur la même session synchronisent les nouvelles réponses et les suppressions ; fermer une bulle supprime aussi son entrée mémoire afin que les questions suivantes ne la voient plus. Effacer la mémoire ne vide que ce que les prochaines questions peuvent rappeler et laisse visibles les bulles déjà ouvertes, mais celles-ci ne sont plus restaurées après un rechargement. Le contenu restauré respecte les limites de la mémoire courte et peut être tronqué ; la citation d'origine sélectionnée n'est pas conservée.
+- **Renvoi sur demande (aperçu et confirmation)** : demandez explicitement de « renvoyer la réponse à la conversation principale ». L'appel `send_message` n'envoie jamais automatiquement : la bulle affiche le texte exact et la session parente directe, puis envoie le message une seule fois en tant que message d'Agent après confirmation (invalidé en cas d'annulation, fermeture, effacement mémoire ou expiration). Sans interface de confirmation, il est indiqué que rien n'a été envoyé.
 - **Annulation à tout moment** : fermer la bulle pendant la génération annule immédiatement la question secondaire.
 - **Internationalisation complète & thèmes** : suit le thème clair/sombre de DSH. Les 8 langues officielles (français, anglais, chinois, japonais, espagnol, allemand, russe, portugais) sont prises en charge nativement.
 
@@ -83,9 +85,9 @@ Pour utiliser l'espace de travail sur bureau, téléchargez [DSH Codex Desktop](
 ## Prérequis
 
 - DeepSeek Harness installé.
-- Compatibilité de l'hôte : DeepSeek Harness `0.2.2-rc.1` et ultérieur (`>=0.2.2-rc.1 <0.4.0-0`), validée sur `0.2.2-rc.1`, `0.2.2-rc.5`, `0.2.3-alpha.4` et `0.3.0-alpha.1`. Les mises à niveau de la même génération ne nécessitent pas de nouvelles versions du plugin. Sur les hôtes 0.3.x, le runtime de sous-agents choisit lui-même l'historique hérité (tours terminés uniquement) ; la question secondaire transmet donc le tour en cours de la conversation principale comme texte de référence en lecture seule, comme sur les hôtes antérieurs.
+- Compatibilité de l'hôte : DeepSeek Harness `0.2.2-rc.1` et ultérieur (`>=0.2.2-rc.1 <0.5.0-0`), validée sur `0.2.2-rc.1`, `0.2.2-rc.5`, `0.3.0-rc.1`, `0.3.0-rc.4`, `0.3.0-rc.5`, `0.4.0-alpha.1` et `0.4.0-alpha.2`. Les mises à niveau de la même génération ne nécessitent pas de nouvelles versions du plugin. Sur les hôtes 0.3.x et 0.4.x, le runtime de sous-agents ne sélectionne que les tours terminés ; lorsqu'un tour est en cours, BTW conserve la question, les appels et les résultats complets via un sous-agent temporaire bifurqué sans rejouer les appels en cours (tout renvoi est attribué comme message d'agent) et se replie sur un résumé en lecture seule sur les hôtes restreints.
 - Support linguistique : l'ensemble des 8 langues intégrées (français, anglais, chinois, japonais, espagnol, allemand, russe, portugais) est nativement sélectionnable.
-- Les hôtes antérieurs à `0.2.2-rc.1` (y compris les séries 0.2.0 et 0.2.1) ne sont plus pris en charge. Les hôtes incompatibles et les modifications destructives de la génération `0.4.0` sont interceptés par la barrière de version. Les utilisateurs d'hôtes antérieurs doivent rester sur `1.3.12` ; pour `0.1.x`, installez `0.1.24`.
+- Les hôtes antérieurs à `0.2.2-rc.1` (y compris les séries 0.2.0 et 0.2.1) ne sont plus pris en charge. Les hôtes incompatibles et les modifications destructives de la génération `0.5.0` sont interceptés par la barrière de version. Les utilisateurs d'hôtes antérieurs doivent rester sur `1.3.12` ; pour `0.1.x`, installez `0.1.24`.
 - Node.js 22+, avec la commande `dsh` disponible dans le terminal.
 
 ## Installation
@@ -153,8 +155,8 @@ BTW n'accepte que du texte. Si des images ou des fichiers sont attachés à la s
 
 ### Instructions d'utilisation
 
-- Chaque question secondaire est autonome et prend comme référence le contenu achevé de la session principale au moment de la demande ; elle n'inclut ni les réponses en cours ni les questions secondaires précédentes.
-- Les bulles ne sont pas conservées après actualisation de la page ; copiez au préalable les réponses que vous souhaitez conserver.
+- Chaque question secondaire reçoit une réponse autonome, mais les questions récentes réussies de la même session principale servent de mémoire courte aux suivantes. Elles ne sont plus reprises après suppression, effacement, éviction, expiration ou redémarrage de DSH.
+- Après actualisation de la page, les bulles terminées sont restaurées depuis la mémoire courte du serveur ; elles ne le sont plus après un redémarrage de DSH, l'expiration ou l'éviction de la mémoire. Les autres onglets de la même session synchronisent périodiquement ajouts et suppressions. Effacer la mémoire ne vide que la mémoire du modèle et ne ferme pas les bulles ouvertes, mais celles-ci ne seront pas restaurées lors d'une actualisation ultérieure.
 
 ## Configuration
 
@@ -210,7 +212,7 @@ npm run check
 
 `npm run check` exécute la vérification de types, les tests et le build.
 
-La version de référence pour le développement est `0.3.0-alpha.1`. `npm run test:compat` compile avec cette référence et exécute la suite de tests sur chaque version isolée de l'hôte. Les tests de composants DOM ne remplacent pas la validation sur un navigateur réel.
+La version de référence pour le développement est `0.4.0-alpha.2`. `npm run test:compat` compile avec cette référence et exécute la suite de tests sur chaque version isolée de l'hôte. Les tests de composants DOM ne remplacent pas la validation sur un navigateur réel.
 
 GitHub et npm contiennent tous deux le dossier `lib` directement exécutable ; après modification du code source, exécutez `npm run build` avant de valider votre commit.
 

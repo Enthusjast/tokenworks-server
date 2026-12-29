@@ -86,21 +86,23 @@ export function stableStringify(value) {
   return `{${Object.keys(value).sort().map(key => `${JSON.stringify(key)}:${stableStringify(value[key])}`).join(',')}}`
 }
 
-export const codePoints = text => [...text].length
+export function codePoints(text) {
+  let count = 0
+  for (const _ of text) count++
+  return count
+}
+
+const encoder = new TextEncoder()
 
 /** 按码点截断；返回 `{text, truncated}`，长度按 UTF-8 字节限制（companion-v1 §4.3 的 8 KiB）。 */
 export function truncateBytes(text, maxBytes) {
   const value = typeof text === 'string' ? text : JSON.stringify(text ?? '')
-  if (Buffer.byteLength(value) <= maxBytes) return { text: value, truncated: false }
-  let used = 0
-  let out = ''
-  for (const point of value) {
-    const size = Buffer.byteLength(point)
-    if (used + size > maxBytes) break
-    used += size
-    out += point
-  }
-  return { text: out, truncated: true }
+  if (value.length <= maxBytes && Buffer.byteLength(value) <= maxBytes) return { text: value, truncated: false }
+  // 大段工具输出只编码能装入协议上限的前缀。read 是完整码点占用的 UTF-16 单元数。
+  const { read } = encoder.encodeInto(value, new Uint8Array(Math.max(0, maxBytes)))
+  // 拷贝前缀，避免会话条目长期引用整段原文；保留未配对的代理项和开头的 BOM。
+  const prefix = Buffer.from(value.slice(0, read), 'utf16le').toString('utf16le')
+  return { text: prefix, truncated: true }
 }
 
 /** 重连退避：从 1 秒起每次翻倍，最长 60 秒，带随机抖动（relay.md §10）。 */

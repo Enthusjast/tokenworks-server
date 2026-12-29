@@ -18,7 +18,7 @@ DSH Host
   ├─ ctx.tools                five tools, capability guard, execution pipeline
   ├─ ctx.permissionPresets
   │    ├─ ordinary preset     one approval for mail_send
-  │    └─ Full Access         no per-call prompt
+  │    └─ Full Access         native confirmation for each message
   ├─ ctx.fs                   workspace resolution and bounded binary reads
   ├─ ctx.notifications        new-mail reminders (optional, notification protocol v1, off by default)
   ├─ ImapFlow                 read-only IMAP (tools connect per operation; reminders may reuse one read-only session)

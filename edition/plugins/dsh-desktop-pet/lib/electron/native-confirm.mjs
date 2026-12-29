@@ -34,6 +34,17 @@ function exactKeys(body,keys){
 export function validateConfirmRequest(body){
   if(body===null||typeof body!=='object'||Array.isArray(body))throw Error('Confirmation request required')
   switch(body.kind){
+    case 'mail-send': {
+      exactKeys(body,['kind','from','fromName','to','cc','bcc','subject','body','attachments','reply'])
+      // 不裁剪、不清洗后继续发送。会改变字段显示顺序、仿造下一行的输入直接拒绝。
+      const plain=value=>typeof value==='string'&&!/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(value)
+      const list=(items,max)=>Array.isArray(items)&&items.length<=max&&items.every(item=>plain(item)&&item.trim())
+      if(!plain(body.from)||!body.from||!plain(body.fromName)||!plain(body.subject)||!body.subject||
+        !list(body.to,50)||!body.to.length||!list(body.cc,50)||!list(body.bcc,50)||!list(body.attachments,10)||
+        typeof body.reply!=='boolean'||typeof body.body!=='string'||!body.body.trim()||
+        !plain(body.body.replace(/\r?\n|\t/g,''))||Buffer.byteLength(JSON.stringify(body))>8192)throw Error('Invalid mail confirmation')
+      return body
+    }
     case 'trust-device':
       exactKeys(body,['kind','name','platform','code'])
       if(typeof body.code!=='string'||!/^[0-9 ]{1,32}$/u.test(body.code))throw Error('Invalid confirmation code')
@@ -58,6 +69,19 @@ export function validateConfirmRequest(body){
 export function confirmationDialog(request,zh){
   const cancel=zh?'取消':'Cancel'
   switch(request.kind){
+    case 'mail-send': {
+      const row=(cn,en,value)=>(zh?cn:en)+' · '+value
+      const fields=[
+        row('发件人','From',request.from),row('发件人名称','Sender name',request.fromName||'—'),
+        row('收件人','To',request.to.join(', ')),row('抄送','Cc',request.cc.join(', ')||'—'),
+        row('密送','Bcc',request.bcc.join(', ')||'—'),row('主题','Subject',request.subject),
+        row('附件','Attachments',request.attachments.length?JSON.stringify(request.attachments):'—'),
+        row('正文','Body',request.body),
+      ]
+      return {title:zh?'邮件助手':'Mail assistant',
+        message:request.reply?(zh?'确认发送这封回复？':'Send this reply?'):(zh?'确认发送这封邮件？':'Send this email?'),
+        detail:fields.join('\n'),buttons:[cancel,zh?'发送':'Send']}
+    }
     case 'trust-device':return {title:zh?'信任这台手机':'Trust this phone',
       message:zh?`信任「${request.name}」（${request.platform}）远程控制这台电脑？`:`Let “${request.name}” (${request.platform}) control this computer remotely?`,
       detail:zh?`核对码：${request.code}\n\n只有手机上显示的核对码与这里一致、并且这是你本人的手机时才点「信任」。信任后，这台手机可以查看会话、发起任务和处理审批。如果你没有在手机上发起接入，请点「取消」。`

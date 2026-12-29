@@ -46,7 +46,8 @@ async function bundle(plugin) {
     target: 'es2022',
     minify: true,
     logLevel: 'warning',
-    // 打进产物的依赖（zod、typert 协议）只从锁定的工具链目录解析。
+    // nodePaths 优先级低于工作树里的 node_modules，防止本地开发版 zod 改变入库产物。
+    alias: { zod: join(toolchain, 'node_modules/zod') },
     nodePaths: [join(toolchain, 'node_modules')],
     // 界面里引用的图片（tokenworks-bootstrap 的产品标识）以 data URL 内联，安装包里不另带图片文件。
     loader: { '.png': 'dataurl' },

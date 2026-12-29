@@ -57,7 +57,7 @@ try {
   try {
     const required = ['tokenworks-desktop', 'enterprise-oidc', 'tokenworks-bootstrap', 'tokenworks-models',
       'tokenworks-usage', 'tokenworks-failure-report', 'tokenworks-skins', 'tokenworks-hero-scenes', 'tokenworks-guide', 'mermaid', 'export-pdf',
-      'dsh-mail-assistant', 'tokenworks-mail-guard', 'tokenworks-tool-search', 'eduwork-workbench-native',
+      'dsh-mail-assistant', 'uicard', 'tokenworks-qoder', 'tokenworks-tool-search', 'eduwork-workbench-native',
       'literature', 'literature-dblp', 'literature-arxiv', 'tool-literature',
       'dsh-artifact-services', 'dsh-knowledge-studio', 'media-openai', 'eduwork-annotation', 'michengai-btw', 'ui-workspace-archive-manager', 'dsh-rewind-plugin',
       'eduwork-desktop-services', 'eduwork-plugin-notifications', 'eduwork-desktop-pet', 'dsh-wechat', 'eduwork-concurrency',
@@ -94,7 +94,7 @@ try {
     // —— Runtime 自己的三条 ——
     assert.equal(app.ctx.get('profileContext')?.name, 'tokenworks', 'The headless Runtime boots its own profile name')
     const dependencies = [...app.ctx.loader.entries()].find(entry => entry.id === 'include:workspace-dependencies')
-    assert.equal(dependencies?.disabled, false, 'workspace-dependencies must be enabled for the tokenworks profile (deepseek.patch P28)')
+    assert.equal(dependencies?.disabled, false, 'workspace-dependencies must be enabled for the tokenworks profile (deepseek.patch P31)')
     assert.equal(typeof app.ctx.get('oidcAccounts')?.completeLogin, 'function', 'The paste callback method must be exposed by the web backend')
     const desktop = app.ctx.get('desktopServices')
     assert.equal(typeof desktop?.canConfirm === 'function' ? desktop.canConfirm() : false, false, 'There must be no desktop bridge in the Runtime')

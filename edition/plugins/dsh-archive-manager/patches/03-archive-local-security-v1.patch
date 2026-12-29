@@ -1,9 +1,9 @@
 Patch-Id: archive-local-security-v1
 Package: @michengai/dsh-archive-manager
-Version: 1.8.2
+Version: 1.10.3
 File: lib/index.js
-Before-SHA256: 5a9b61cb5acd5244821de7c08e142476763413699efe70bf40b864717cbd5c27
-After-SHA256: 5eb6d3c38c4dcd3299110cf49f4915bcfcb75357adb904463de1d681206b54db
+Before-SHA256: a9900c2150c219546158491f1b298f6aa7bc67d836359fcbf95e6197e7318c33
+After-SHA256: 93c204978da0663ce354d64c971d2474d7df6fcd8a847e746786131dcf5e72d2
 
 Local HTTP route hardening: strict loopback IP validation (no 127.evil.com
 prefix bypass, IPv6 zone ids stripped, IPv4-mapped loopback in dotted and hex
@@ -11,10 +11,10 @@ form) and a bounded JSON body reader that rejects payloads over 64 KiB instead
 of parsing a truncated prefix, detaching its listeners once settled.
 
 diff --git a/lib/index.js b/lib/index.js
-index 40aa999e7615ef2ecf95706d57b27ffea4a658ab..7859b00d68dc9d1e8643a4baa36e02c87ec4da8b 100644
+index 5e5fda93fe8e9b43be2feb60f7b1f69c4e2764ff..0bcc0730d5ea9fcaca5422f9f099283beb80d542 100644
 --- a/lib/index.js
 +++ b/lib/index.js
-@@ -12,9 +12,26 @@ function header(request, name) {
+@@ -20,9 +20,26 @@ function header(request, name) {
    const value = request.headers?.[name];
    return Array.isArray(value) ? value[0] : value;
  }
@@ -43,7 +43,7 @@ index 40aa999e7615ef2ecf95706d57b27ffea4a658ab..7859b00d68dc9d1e8643a4baa36e02c8
  }
  function isTrustedLocalRequest(request) {
    if (header(request, TRUSTED_MUTATION_HEADER) !== "1") return false;
-@@ -26,7 +43,8 @@ function isTrustedLocalRequest(request) {
+@@ -34,7 +51,8 @@ function isTrustedLocalRequest(request) {
    const origin = header(request, "origin");
    if (origin === void 0 || origin === "") {
      try {
@@ -53,7 +53,7 @@ index 40aa999e7615ef2ecf95706d57b27ffea4a658ab..7859b00d68dc9d1e8643a4baa36e02c8
      } catch {
        return false;
      }
-@@ -68,22 +86,55 @@ function readJsonBody(request) {
+@@ -76,22 +94,55 @@ function readJsonBody(request) {
    return new Promise((resolve) => {
      const chunks = [];
      let bytes = 0;
