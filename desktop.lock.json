@@ -17,5 +17,5 @@
   "pnpm": "11.29.1",
   "pnpmIntegrity": "sha512-wTrf2/a6mt25cUyk3JU4gZ1JwW7T8UL/HVCcJZ34JTePaISqbGc7DGfe1dCOfKXgUjk6TWOPcu85gUcpiYNscw==",
   "appId": "cn.edu.ustc.tokenworks.dev",
-  "productVersion": "0.3.4"
+  "productVersion": "0.3.5"
 }
