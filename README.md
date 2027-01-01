@@ -15,12 +15,18 @@ Linux x64，装最新正式版；`TOKENWORKS_VERSION` / `TOKENWORKS_CHANNEL` / `
 | 目录 | 内容 |
 | --- | --- |
 | `edition/runtime/` | `tokenworks` 命令、监督进程、覆盖层与安装脚本；使用与发行说明见 `edition/runtime/README.md` |
-| `edition/plugins/` | 随包插件（粘贴登录、口令密钥盒与 owner 口令确认、离线导入签名配置） |
+| `edition/plugins/` | 随包插件（粘贴登录、手机远控、会话树、下一句建议、外部模型接入等） |
 | `edition/desktop/` | 上游补丁 `deepseek.patch`、补丁清单与媒体浏览器锁文件 |
 | `edition/shared/` | 插件共用的文件 |
 | `edition/publisher/` | 发行方配置（更新源地址与公钥） |
 | `tools/` | 构建（`Build-Runtime.sh`、`build/`）、探针（`probes/`）、更新源（`release/`）、来源审计（`upstream/`）与单测（`test/`） |
 | `.github/workflows/`、`.github/actions/` | CI、构建与发布流水线，以及两边共用的构建动作 |
+
+## 外部模型与浏览器
+
+Codex 和 Antigravity 默认不启用模型。请在「插件」中查看数据流向，按需安装服务器端 CLI、登录并单独授权模型。浏览器登录时从 WebUI 打开官方链接；如果回调指向 `localhost`，须将浏览器所在机器的对应端口通过 SSH 转发到服务器。也可选择终端登录，在运行服务的系统账号下执行页面给出的命令。
+
+浏览器工具和视频渲染使用服务器上的浏览器，不使用访问 WebUI 的设备上的浏览器。未安装独立的 `browser` 组件时，先查找系统浏览器，找不到才在首次使用时下载并校验。离线使用请提前运行 `tokenworks component install browser`；视频渲染还需要 `tokenworks component install media`。安装后重启服务。
 
 ## 本地开发
 

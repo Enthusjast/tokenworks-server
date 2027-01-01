@@ -33,9 +33,28 @@ test('accent text stays readable on the content background (WCAG AA)', () => {
 })
 
 test('body text stays readable on tinted surfaces', () => {
-  const surfaces = ['--dsw-specific-sidebar-fill', '--dsw-specific-bubble', '--dsw-specific-bubble-highlight', '--dsw-alias-state-business-tertiary']
+  const surfaces = [
+    '--dsw-specific-sidebar-fill',
+    '--dsw-specific-sidebar-nav-item-active',
+    '--dsw-specific-bubble',
+    '--dsw-specific-bubble-highlight',
+    '--dsw-alias-state-business-tertiary',
+    '--dsw-alias-markdown-inline-code',
+    '--dsw-alias-markdown-code-block',
+    '--dsw-alias-card-fill',
+  ]
   for (const skin of SKINS) for (const name of surfaces) (skin.tokens[name] ?? []).forEach((color, mode) =>
     assert.ok(contrast(TEXT[mode], color) >= 7, `${skin.id} ${name} ${mode}`))
+})
+
+test('default light skin uses minimalist neutral surfaces and ink primary button while preserving dark palette', () => {
+  const skin = SKINS.find(item => item.id === DEFAULT_SKIN)
+  assert.equal(skin.tokens['--dsw-specific-sidebar-fill'][0], '#F3F4F6')
+  assert.equal(skin.tokens['--dsw-specific-bubble'][0], '#F2F3F5')
+  assert.equal(skin.tokens['--dsw-alias-button-info-fill'][0], '#18181B')
+  assert.equal(skin.tokens['--dsw-alias-markdown-inline-code'][0], '#F1F2F4')
+  assert.equal(skin.tokens['--dsw-specific-sidebar-fill'][1], '#1E2A3D')
+  assert.equal(skin.tokens['--dsw-alias-button-info-fill'][1], '#6FA3E8')
 })
 
 test('stylesheet scopes each skin by the html attribute and leaves neutral tokens alone', () => {

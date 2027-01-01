@@ -1,9 +1,10 @@
 // 插件主体。index.js 只补上数据目录，这样单测不需要官方底座。
 import { existsSync } from 'node:fs'
-import { isAbsolute } from 'node:path'
+import { basename, dirname, isAbsolute } from 'node:path'
 import { startBrowserLogin } from './browser-login.js'
 import { createHome } from './home.js'
-import { createInstaller } from './installer.js'
+import { createVersionCheck } from './cli-version.js'
+import { CLI_VERSION, createInstaller } from './installer.js'
 import { PROVIDER, createQoderModels } from './llm.js'
 import { CONTEXT_WINDOWS, createModels, readModel } from './models.js'
 import { createOneShotRunner } from './one-shot.js'
@@ -42,7 +43,21 @@ export function applyPlugin(ctx, rawConfig, { root, platform = process.platform,
   const terminal = platform !== 'win32'
   // 用户自己装的优先；没有时用词元工坊替用户装的那份。
   const installer = createInstaller({ root: `${root}-cli`, subprocess: ctx.subprocess, platform, onDone: () => { if (signIn.done()) void refreshModels() }, ...installOptions })
-  const cli = () => config.cliPath || find() || installer.path()
+  const versions = createVersionCheck({ subprocess: ctx.subprocess, configDir: root, tested: CLI_VERSION })
+  // 用户自己装的比测试过的旧，而词元工坊已经下载了测试过的版本：用后者，不改动用户自己的。
+  const cli = () => {
+    if (config.cliPath) return config.cliPath
+    const theirs = find(), own = installer.path()
+    return own && (!theirs || (versions.outdated(theirs) && basename(dirname(own)) === CLI_VERSION)) ? own : theirs
+  }
+  /** 登录后才读版本，见 cli-version.js。 */
+  const checkVersion = async () => { if (supported && !deleting && signIn.done()) await versions.check(config.cliPath || find() || installer.path()) }
+  const outdated = () => {
+    const found = versions.outdated(cli())
+    const install = found && !config.cliPath ? installer.state() : undefined
+    return found && { ...found, ...(install ? { install } : {}) }
+  }
+  const withOutdated = now => { const old = outdated(); return old ? { ...now, outdated: old } : now }
   const installed = () => isRunnable(cli(), platform)
   const say = (zh, en) => usesChinese(ctx) ? zh : en
   let current // 正在运行的一次调用：{ controller, finished }
@@ -55,6 +70,7 @@ export function applyPlugin(ctx, rawConfig, { root, platform = process.platform,
   }
   ctx.effect(() => stopCurrent, 'tokenworks-qoder: stop running call')
   ctx.effect(() => () => installer.stop(), 'tokenworks-qoder: stop installing')
+  ctx.effect(() => () => versions.stop(), 'tokenworks-qoder: stop reading the CLI version')
 
   const checkReady = async () => {
     if (current || deleting) throw new QoderError('busy')
@@ -105,8 +121,10 @@ export function applyPlugin(ctx, rawConfig, { root, platform = process.platform,
   const models = createModels(root)
   const qoder = createQoderModels({
     subprocess: ctx.subprocess, cliPath: cli, configDir: root, models, Base: Adapter,
+    readImage: (ref, signal) => ctx.get('attachments')?.readImage(ref, signal),
     onSignedOut: () => { void signIn.expire().then(refresh) },
     onTurn: () => { void refreshCredits() },
+    outdated: () => versions.outdated(cli()),
     providerName: () => providerView().name, providerNote: () => providerView().note, ...modelOptions,
   })
   ctx.effect(() => () => qoder.close(), 'tokenworks-qoder: stop Qoder models')
@@ -133,9 +151,15 @@ export function applyPlugin(ctx, rawConfig, { root, platform = process.platform,
     llm = scope.llm
     listModels()
     scope.effect(() => () => { llm = undefined; unlist = undefined }, 'tokenworks-qoder: model list')
-    // 用户停止了这一轮，或关掉了对话：Qoder 不用再等。
-    scope.on('agent/status', ({ agent, status }) => { if (status === 'idle') void qoder.idle(agent.session.id) })
-    scope.on('session/disposed', session => { void qoder.forget(session.id) })
+    // 用户停止了这一轮，或关掉了对话：Qoder 不用再等；子代理进入 idle 立即回收进程。
+    scope.on('agent/status', ({ agent, status }) => {
+      const sid = agent?.session?.id
+      if (!sid) return
+      const isSub = agent?.session?.header?.origin === 'subagent'
+      if (isSub) qoder.markSubagent(sid)
+      if (status === 'idle') void (isSub ? qoder.forget(sid) : qoder.idle(sid))
+    })
+    scope.on('session/disposed', session => { if (session?.id) void qoder.forget(session.id) })
   })
 
   let refreshing, refreshFailed = false
@@ -304,7 +328,7 @@ export function applyPlugin(ctx, rawConfig, { root, platform = process.platform,
         if (action === 'on') return commandOn(false)
         if (action === 'on agree') return commandOn(true)
         if (action === 'off') return commandOff()
-        if (!action || action === 'status') return describe(state())
+        if (!action || action === 'status') { await checkVersion(); return describe(state()) }
         return { kind: 'error', text: say('可以输入：/qoder on 开启，/qoder off 关闭，/qoder 查看状态。', 'Try /qoder on, /qoder off, or /qoder to see the status.') }
       },
     })
@@ -338,18 +362,18 @@ export function applyPlugin(ctx, rawConfig, { root, platform = process.platform,
     if (!supported) return { state: 'unsupported' }
     const signedIn = refresh()
     if (watcher && signedIn) stopWatching()
-    if (signedIn) return installed() ? { state: 'on', running: Boolean(current), models: models.all(), contexts: CONTEXT_WINDOWS, agreed: models.agreed(), refreshing: Boolean(refreshing), refreshFailed, used: qoder.usage() } : missing(true)
+    if (signedIn) return installed() ? withOutdated({ state: 'on', running: Boolean(current), models: models.all(), contexts: CONTEXT_WINDOWS, agreed: models.agreed(), refreshing: Boolean(refreshing), refreshFailed, used: qoder.usage() }) : missing(true)
     if (browser) return { state: 'signing', via: 'browser', link: Boolean(browser.link()), terminal }
     if (watcher) return { state: 'signing', via: 'terminal', fellBack, ...(terminalOpened ? {} : { command: signIn.command(script) }) }
     if (!installed()) return missing(false)
-    return { state: signIn.expired() ? 'expired' : 'off', incomplete, terminal, ...(ownCli() ? { ownCli: true } : {}) }
+    return withOutdated({ state: signIn.expired() ? 'expired' : 'off', incomplete, terminal, ...(ownCli() ? { ownCli: true } : {}) })
   }
 
-  // ── 替用户安装 CLI：只有用户在页面上点了才开始。指定了 cliPath 时不装，装了也用不上 ──
+  // ── 替用户安装或更新 CLI：只有用户在页面上点了才开始。指定了 cliPath 时不装，装了也用不上 ──
   const missing = signedIn => { const install = config.cliPath ? undefined : installer.state(); return { state: 'missing', signedIn, ...(install ? { install } : {}) } }
   const ownCli = () => { const own = installer.path(); return Boolean(own) && cli() === own }
   async function installCli() {
-    if (!deleting && supported && !config.cliPath && !installed()) installer.start()
+    if (!deleting && supported && !config.cliPath && (!installed() || outdated())) installer.start()
     return state()
   }
   async function cancelInstall() { await installer.stop(); return state() }
@@ -450,7 +474,7 @@ export function applyPlugin(ctx, rawConfig, { root, platform = process.platform,
   const reply = text => ({ kind: 'success', text })
   const problem = text => ({ kind: 'error', text })
 
-  function describe({ state: now, running, incomplete: failed, via, command, install, fellBack: failedOver }) {
+  function describe({ state: now, running, outdated: old, incomplete: failed, via, command, install, fellBack: failedOver }) {
     if (now === 'unsupported') return problem(say('Qoder 暂不支持这个系统。', 'Qoder is not supported on this system yet.'))
     if (now === 'missing' && install) return problem(install.stage
       ? say('正在安装 Qoder CLI，进度见“插件 → Qoder”。', 'Installing Qoder CLI. See Plugins → Qoder for progress.')
@@ -464,6 +488,9 @@ export function applyPlugin(ctx, rawConfig, { root, platform = process.platform,
       ? say('上次登录没有完成。输入 /qoder on 再试一次。', 'The last sign-in did not finish. Type /qoder on to try again.')
       : say('Qoder 未开启。输入 /qoder on 开启，需要登录你自己的 Qoder 账号。', 'Qoder is off. Type /qoder on to turn it on with your own Qoder account.'))
     if (running) return reply(say('Qoder 正在回答。可以在“后台任务”里停止。', 'Qoder is answering. You can stop it under Background jobs.'))
+    if (old) return reply(say(
+      `Qoder 已开启，但 Qoder CLI ${old.version} 比较旧，读文件或运行命令时可能出错。请到“插件 → Qoder”更新到 ${old.tested}。`,
+      `Qoder is on, but Qoder CLI ${old.version} is old and may fail when it reads files or runs commands. Update to ${old.tested} in Plugins → Qoder.`))
     // 读到了模型但一个都没打开：说清楚下一步，否则用户会以为模型列表里已经有 Qoder。
     if (models.all().length > 0 && models.enabled().length === 0) return reply(say(
       'Qoder 已开启，但还没有打开任何模型。到“插件 → Qoder”打开模型后才会出现在模型列表里；也可以说“请 Qoder 看看……”，确认后才发送。',
@@ -473,8 +500,8 @@ export function applyPlugin(ctx, rawConfig, { root, platform = process.platform,
 
   // 与页面上的提示内容相同。第一行就要说清楚会共享，因为界面会把回复收成一行。
   const notice = () => reply(say(
-    '登录前请先看：你确认的内容，以及选用 Qoder 模型时的整段对话，会发到 Qoder 云端，并可能用于改进它的服务。同意请输入 /qoder on agree。\nQoder 使用第三方模型时，内容也会发给对应的厂商。共享模式已开启，用于改进服务的内容会去除身份信息。\n不要发送涉密内容、未公开的研究数据或他人的个人信息。\nQoder 由第三方公司运营，登录即表示你同意按它的用户协议使用。协议链接在“插件 → Qoder”。\n学校共享额度在 tokenworks.ustc.edu.cn/qoder 领取。',
-    'Read this first: the text you confirm, and the whole conversation when you pick a Qoder model, goes to the Qoder cloud and may be used to improve its service. To agree, type /qoder on agree.\nWhen Qoder uses a third-party model, that provider receives it too. Sharing is on; identifying details are removed from content used for improvement.\nNever send classified content, unpublished research data or other people\u2019s personal information.\nQoder is run by a third party. By signing in, you agree to use it under its user agreement, linked in Plugins → Qoder.\nClaim shared USTC credits at tokenworks.ustc.edu.cn/qoder.'))
+    '登录前请先看：你确认的内容，以及选用 Qoder 模型时的整段对话（含图片），会发到 Qoder 云端，并可能用于改进它的服务。同意请输入 /qoder on agree。\nQoder 使用第三方模型时，内容也会发给对应的厂商。共享模式已开启，用于改进服务的内容会去除身份信息。\n不要发送涉密内容、未公开的研究数据或他人的个人信息。\nQoder 由第三方公司运营，登录即表示你同意按它的用户协议使用。协议链接在“插件 → Qoder”。\n学校共享额度在 tokenworks.ustc.edu.cn/qoder 领取。',
+    'Read this first: the text you confirm, and the whole conversation (including images) when you pick a Qoder model, goes to the Qoder cloud and may be used to improve its service. To agree, type /qoder on agree.\nWhen Qoder uses a third-party model, that provider receives it too. Sharing is on; identifying details are removed from content used for improvement.\nNever send classified content, unpublished research data or other people\u2019s personal information.\nQoder is run by a third party. By signing in, you agree to use it under its user agreement, linked in Plugins → Qoder.\nClaim shared USTC credits at tokenworks.ustc.edu.cn/qoder.'))
 
   async function commandOn(agreed) {
     if (deleting) return problem(say('正在关闭 Qoder，请稍后再试。', 'Qoder is being turned off. Try again in a moment.'))
@@ -512,6 +539,6 @@ export function applyPlugin(ctx, rawConfig, { root, platform = process.platform,
 
   refresh()
   // 已经登录过：启动时重读一次模型和额度，免得模型列表一直用上次留下的旧数据。
-  if (startupRefresh && signIn.done() && installed()) void refreshModels()
-  return { state, signIn: () => startSignIn('browser'), signInWithTerminal: () => startSignIn('terminal'), turnOff, installCli, cancelInstall, removeCli, refreshModels, setModel, setContext, sessionUsage: sessionId => qoder.usage(sessionId) ?? null, quota: quotaNow }
+  if (startupRefresh && signIn.done() && installed()) void checkVersion().then(refreshModels)
+  return { state, /** 页面用：顺便在后台读一次 CLI 版本，读到后下次刷新就会显示。 */ status: () => { void checkVersion(); return state() }, signIn: () => startSignIn('browser'), signInWithTerminal: () => startSignIn('terminal'), turnOff, installCli, cancelInstall, removeCli, refreshModels, setModel, setContext, sessionUsage: sessionId => qoder.usage(sessionId) ?? null, quota: quotaNow }
 }

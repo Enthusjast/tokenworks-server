@@ -1,7 +1,5 @@
 import { lookup as dnsLookup } from 'node:dns/promises'
-import fs from 'node:fs'
-import path from 'node:path'
-import { bundledBrowser } from '@eduwork/dsh-artifact-services/runtime'
+import { canPrepareBrowser, ensureMediaBrowser, findMediaBrowser } from '@eduwork/dsh-artifact-services/runtime'
 
 const allowedProtocols = new Set(['http:', 'https:'])
 // Names that only resolve inside a LAN, VPN or this machine. Single-label hosts
@@ -242,27 +240,28 @@ export function directSearchResultURL(engine, raw) {
   }
 }
 
-export function browserExecutable(explicit, { environment = process.env, platform = process.platform } = {}) {
-  const installed = (root, ...parts) => root ? path.join(root, ...parts) : undefined
-  const candidates = [
-    explicit,
-    environment.EDUWORK_BROWSER_EXECUTABLE,
-    environment.CHATECNU_WORK_BROWSER_EXECUTABLE,
-    // The desktop host resolves this relocatable path from desktop-resources.json.
-    // Search and interactive browsing share the Chromium shipped for media rendering.
-    environment.DSH_MEDIA_BROWSER,
-    environment.ECNU_AGENT_REMOTION_BROWSER,
-    bundledBrowser,
-    ...(platform === 'win32' ? [
-      ...['ProgramFiles(x86)', 'ProgramFiles', 'LOCALAPPDATA'].map(key => installed(environment[key], 'Microsoft', 'Edge', 'Application', 'msedge.exe')),
-      ...['ProgramFiles', 'ProgramFiles(x86)', 'LOCALAPPDATA'].map(key => installed(environment[key], 'Google', 'Chrome', 'Application', 'chrome.exe')),
-    ] : []),
-    ...(platform === 'darwin' ? ['/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'] : []),
-    ...(platform === 'linux' ? ['/usr/bin/microsoft-edge', '/usr/bin/google-chrome', '/usr/bin/chromium'] : []),
-  ].filter(Boolean)
-  const found = candidates.find(candidate => { try { return fs.statSync(candidate).isFile() } catch { return false } })
-  if (!found) throw new Error('No supported browser was found. Restore the complete TokenWorks package, install Microsoft Edge/Chrome, or set EDUWORK_BROWSER_EXECUTABLE.')
+function browserOptions(explicit, { environment = process.env, ...options } = {}) {
+  return { ...options, environment, explicit: explicit || environment.EDUWORK_BROWSER_EXECUTABLE || environment.CHATECNU_WORK_BROWSER_EXECUTABLE }
+}
+
+// Synchronous discovery is also used by service readiness checks. Never
+// download until the user actually needs browser automation or search.
+export function browserExecutable(explicit, options) {
+  const found = findMediaBrowser(browserOptions(explicit, options))
+  if (!found) throw new Error('No supported browser was found. Install Microsoft Edge/Chrome, or set EDUWORK_BROWSER_EXECUTABLE.')
   return found
+}
+
+export function hasLocalBrowser() {
+  return !!findMediaBrowser(browserOptions())
+}
+
+export function browserAvailable() {
+  return hasLocalBrowser() || canPrepareBrowser()
+}
+
+export function ensureBrowserExecutable(signal) {
+  return ensureMediaBrowser(browserOptions(undefined, {signal}))
 }
 
 export function compactText(value, limit = 18_000) {

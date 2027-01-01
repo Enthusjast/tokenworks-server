@@ -5,7 +5,7 @@
 // 学校没开放手机远程、这两页不出现时，微信照旧是它自己的一项，排在同一个位置。
 export const SETTINGS_GROUPS = [
   ['常用', ['general', 'models', 'agent-presets']],
-  ['功能', ['mail-assistant', 'tokenworks-remote', 'tokenworks-wechat', 'wechat', 'desktop-pet', 'plugins']],
+  ['功能', ['mail-assistant', 'tokenworks-remote', 'tokenworks-wechat', 'wechat', 'desktop-pet', 'tokenworks-next-turn-ghost', 'plugins']],
   ['数据', ['activity-insights', 'archive-manager']],
   ['维护', ['tokenworks-about']],
 ]

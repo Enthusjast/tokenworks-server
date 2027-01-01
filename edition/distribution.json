@@ -451,6 +451,54 @@
     },
     {
       "root": "edition",
+      "source": "edition/plugins/tokenworks-codex",
+      "id": "tokenworks-codex",
+      "name": "@ustc/tokenworks-codex",
+      "config": {},
+      "vendorPackages": [
+        {
+          "name": "@agentclientprotocol/sdk",
+          "version": "2.16.1",
+          "integrity": "sha512-3+rJtBJ5DIKW6pqMV1Ny1rLi3SNlnOrvOZleS5TzFHpj/kvzqhrqIjW6duuroxxy0Wluiykw6uOM487Qda78QA==",
+          "files": [
+            "LICENSE",
+            "dist/core/app-handlers.d.ts",
+            "dist/core/app-handlers.js",
+            "dist/core/connection-access.d.ts",
+            "dist/core/connection-access.js",
+            "dist/core/jsonrpc.d.ts",
+            "dist/core/jsonrpc.js",
+            "dist/core/line-buffer.js",
+            "dist/core/schema-deserialize.js",
+            "dist/core/stream-limits.d.ts",
+            "dist/core/stream-limits.js",
+            "dist/core/stream.d.ts",
+            "dist/core/stream.js",
+            "dist/transports/connection.d.ts",
+            "dist/v1/schema/guards.gen.d.ts",
+            "dist/v1/schema/guards.gen.js",
+            "dist/v1/schema/index.d.ts",
+            "dist/v1/schema/index.js",
+            "dist/v1/schema/types.gen.d.ts",
+            "dist/v1/schema/zod.gen.js",
+            "dist/v1/stable/acp.d.ts",
+            "dist/v1/stable/acp.js",
+            "dist/v1/stable/bindings.d.ts",
+            "dist/v1/stable/bindings.js",
+            "dist/v1/stable/methods.d.ts",
+            "dist/v1/stable/methods.js",
+            "package.json",
+            "schema/v1/schema.json"
+          ]
+        }
+      ],
+      "tests": {
+        "group": "repo"
+      },
+      "upstream": "first-party"
+    },
+    {
+      "root": "edition",
       "source": "edition/plugins/tokenworks-qoder",
       "id": "tokenworks-qoder",
       "name": "@ustc/tokenworks-qoder-pilot",
@@ -500,6 +548,40 @@
         "group": "none"
       },
       "upstream": "npm"
+    },
+    {
+      "id": "tokenworks-session-tree",
+      "name": "@ustc/tokenworks-session-tree",
+      "source": "edition/plugins/tokenworks-session-tree",
+      "tests": {
+        "group": "repo"
+      },
+      "upstream": "fork"
+    },
+    {
+      "root": "edition",
+      "id": "tokenworks-next-turn-ghost",
+      "name": "@ustc/tokenworks-next-turn-ghost",
+      "source": "edition/plugins/tokenworks-next-turn-ghost",
+      "config": {
+        "enabled": true,
+        "maxLength": 160
+      },
+      "tests": {
+        "group": "repo"
+      },
+      "upstream": "first-party"
+    },
+    {
+      "root": "edition",
+      "id": "tokenworks-antigravity",
+      "name": "@ustc/tokenworks-antigravity-pilot",
+      "source": "edition/plugins/tokenworks-antigravity",
+      "config": {},
+      "tests": {
+        "group": "repo"
+      },
+      "upstream": "first-party"
     }
   ],
   "skills": [
@@ -623,6 +705,10 @@
         "smtpPort": 465,
         "smtpTls": "implicit"
       }
+    },
+    {
+      "id": "ui-workspace",
+      "disabled": true
     }
   ],
   "petSkins": [

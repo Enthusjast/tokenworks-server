@@ -1,0 +1,148 @@
+/* 项目行顶格左对齐，字号收小为 12px 灰字，箭头紧跟名称右侧。 */
+.hst-project-label { flex: 0 1 auto; }
+span.hst-project-label {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.hst-project-arrow {
+  flex: none;
+  width: 5px;
+  height: 5px;
+  margin-inline: 2px auto;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  color: var(--dsw-alias-label-tertiary);
+  transform: rotate(-45deg);
+}
+
+[aria-expanded='true'] > .hst-project-arrow {
+  transform: translateY(-1px) rotate(45deg);
+}
+
+/* 有子会话的父行在标题右侧显示紧凑计数胶囊，不占左侧缩进列。 */
+.hst-session-toggle {
+  position: relative;
+  z-index: 2;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  height: 18px;
+  padding: 0 5px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--dsw-alias-bg-layer-2);
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 11px;
+  line-height: 16px;
+  cursor: pointer;
+}
+.hst-session-toggle:hover {
+  color: var(--dsw-alias-label-primary);
+  background: var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-bg-layer-2));
+}
+.hst-session-toggle[data-hst-pinned='true'] {
+  cursor: default;
+  opacity: .72;
+}
+.hst-session-toggle:focus-visible {
+  outline: 2px solid var(--dsw-alias-brand-primary);
+  outline-offset: -1px;
+}
+.hst-session-count {
+  font-variant-numeric: tabular-nums;
+}
+.hst-session-arrow {
+  width: 4.5px;
+  height: 4.5px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg);
+}
+.hst-session-toggle[aria-expanded='true'] .hst-session-arrow {
+  transform: translateY(-1px) rotate(45deg);
+}
+
+/* Archive Manager injects the star after render and hides the leading slot
+   on hover. Keep the status visible even when the session is favorited. */
+[data-hst-session] > .dsham_starSlot { display: none !important; }
+[data-hst-session] > [data-hst-slot] { opacity: 1 !important; }
+
+/* 光标算在文字里：无可见状态内容时隐藏占位槽，让文字与光标及上方项目名完全顶格左对齐。 */
+[data-hst-session] > [data-hst-slot]:not(:has(:not([data-slot], [data-slot-item]))) {
+  display: none;
+}
+
+/* 会话标题保持正常字号与主色；深浅色由别名变量适配。 */
+[data-hst-session] [data-hst-title] { color: var(--dsw-alias-label-primary); }
+
+/* 子会话略微收紧为 28px 高 + 12.5px 字号，与 32px 主对话形成清晰主次层次。 */
+[data-hst-depth] > [data-hst-session] {
+  min-height: 28px;
+  height: 28px;
+  padding-inline-start: 14px;
+}
+[data-hst-depth] > [data-hst-session] [data-hst-title] {
+  font-size: 12.5px;
+}
+
+/* 紧凑缩进与平滑展开收起；仅在允许动效时启用过渡与入场动画。 */
+.hst-children {
+  display: grid;
+  grid-template-rows: 1fr;
+  padding-inline-start: calc(var(--dsh-workspace-indent, 0px) + 12px);
+}
+.hst-children[data-hst-collapsed='true'] { grid-template-rows: 0fr; }
+.hst-children-inner { min-height: 0; overflow: hidden; }
+.hst-children[data-hst-collapsed='true'] > .hst-children-inner {
+  visibility: hidden;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .hst-session-arrow {
+    transition: transform .16s var(--ds-ease-in-out, ease);
+  }
+  .hst-children {
+    transition: grid-template-rows .18s var(--ds-ease-in-out, ease);
+  }
+  .hst-children[data-hst-collapsed='true'] > .hst-children-inner {
+    transition: visibility 0s linear .18s;
+  }
+  .hst-children:not([data-hst-collapsed='true']) > .hst-children-inner {
+    animation: hst-children-in .18s var(--ds-ease-in-out, ease);
+  }
+}
+@keyframes hst-children-in {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: none; }
+}
+
+.hst-subtree {
+  --dsh-workspace-indent: 0px;
+  position: relative;
+}
+
+.hst-subtree::before,
+.hst-subtree::after {
+  content: '';
+  position: absolute;
+  inset-inline-start: 0;
+  pointer-events: none;
+  color: var(--dsw-alias-label-caption);
+  opacity: .55;
+}
+
+.hst-subtree::before {
+  inset-block: 0;
+  border-inline-start: 1px solid currentColor;
+}
+
+/* 子会话行高 28px，末项竖线在 14px 中点截断，横枝 10px 刚好接至子会话左侧。 */
+.hst-subtree:last-child::before { height: 14px; inset-block-end: auto; }
+.hst-subtree::after {
+  inset-block-start: 14px;
+  width: 10px;
+  border-block-start: 1px solid currentColor;
+}

@@ -10,16 +10,22 @@ export default async function run(dir, argv) {
   const log = row => appendFileSync(join(dirname(dir), 'acp.jsonl'), JSON.stringify({ pid: process.pid, ...row }) + '\n')
   const configAt = argv.indexOf('--mcp-config')
   const config = configAt < 0 ? undefined : JSON.parse(readFileSync(argv[configAt + 1], 'utf8')).mcpServers.tokenworks
-  log({ start: argv, cwd: process.cwd(), timeout: config?.timeout, url: config?.url, env: Object.keys(process.env).filter(key => /^QODER/i.test(key)) })
+  const promptAt = argv.indexOf('--system-prompt-file')
+  log({ start: argv, cwd: process.cwd(), timeout: config?.timeout, url: config?.url, env: Object.keys(process.env).filter(key => /^QODER/i.test(key)), systemPrompt: promptAt < 0 ? undefined : readFileSync(argv[promptAt + 1], 'utf8') })
+  // 旧版 CLI 不认识 --system-prompt-file：照实报错退出，插件应当换一种传法重试。
+  if (how === 'old-cli' && promptAt >= 0) { process.stderr.write("error: unknown option '--system-prompt-file'\n"); process.exit(1) }
   if (how === 'hang-once' && !existsSync(join(dir, 'hung'))) { writeFileSync(join(dir, 'hung'), ''); await new Promise(() => setInterval(() => {}, 1000)) }
   const write = message => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...message }) + '\n')
   const update = value => write({ method: 'session/update', params: { sessionId: 's1', update: value } })
   const say = text => update({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text } })
   const think = text => update({ sessionUpdate: 'agent_thought_chunk', content: { type: 'text', text } })
+  const textOf = prompt => (Array.isArray(prompt) ? prompt : [prompt]).filter(block => block?.type === 'text').map(block => block.text).join('')
   let rpc = 0
   const mcp = async (method, params) => (await (await fetch(config.url, { method: 'POST', headers: { ...config.headers, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: ++rpc, method, params }) })).json()).result
-  const tool = (name, args) => { update({ sessionUpdate: 'tool_call', toolCallId: `c${rpc}`, status: 'pending', title: 'mcp_call', _meta: { qoder: { toolName: 'mcp_call' } } }); return mcp('tools/call', { name, arguments: args }) }
-  let prompts = 0, model, effort
+  // 有的模型不经 mcp_call，直接用完整工具名调用；Qoder 照样转给同一个 MCP 服务（2026-12-27 用户日志，CLI 1.1.113，dfmodel）。
+  const announce = toolName => update({ sessionUpdate: 'tool_call', toolCallId: `c${rpc}`, status: 'pending', title: toolName, _meta: { qoder: { toolName } } })
+  const tool = (name, args, direct = how.startsWith('direct')) => { announce(direct ? `mcp__tokenworks__${name}` : 'mcp_call'); return mcp('tools/call', { name, arguments: args }) }
+  let prompts = 0, model, effort, waiting
   // 思考强度按模型给出，没有列出档位的模型不支持。形状和顺序照 CLI 1.2.6 真实账号的返回：Auto 没有档位，档位顺序不固定，含 none。
   const MODELS = [
     { modelId: 'auto', name: 'Auto (default)', description: 'Reasoning · Vision · 0.30x Credit' },
@@ -39,23 +45,28 @@ export default async function run(dir, argv) {
     return options
   }
   const answer = async id => {
-    const done = (stopReason = 'end_turn', credits = 0.05) => write({ id, result: { stopReason, _meta: { quota: { total_credits: credits * prompts } } } })
+    const settle = message => { if (waiting === id) waiting = undefined; write(message) }
+    const done = (stopReason = 'end_turn', credits = 0.05) => settle({ id, result: { stopReason, _meta: { quota: { total_credits: credits * prompts } } } })
     prompts++
-    if (how === 'hang') { say('partial'); return }
+    // 只卡住第一轮，等用户停止；之后（含重开的会话）照常回答。
+    if (how === 'hang' && !existsSync(join(dir, 'hung'))) { writeFileSync(join(dir, 'hung'), ''); say('partial'); return }
     if (how === 'builtin') { update({ sessionUpdate: 'tool_call', toolCallId: 'x', title: 'Bash', _meta: { qoder: { toolName: 'Bash' } } }); say('SECRET-DETAIL'); return done() }
-    if (how === 'quota') return write({ id, error: { code: -32603, message: 'SECRET-DETAIL', data: { error_code: 118 } } })
-    if (how === 'expired') return write({ id, error: { code: -32000, message: 'Authentication required SECRET-DETAIL' } })
+    if (how === 'quota') return settle({ id, error: { code: -32603, message: 'SECRET-DETAIL', data: { error_code: 118 } } })
+    if (how === 'expired') return settle({ id, error: { code: -32000, message: 'Authentication required SECRET-DETAIL' } })
     if (how === 'refusal') return done('refusal')
     if (how === 'empty') return done()
     if (how === 'exit') process.exit(1)
-    if (how === 'tools' && prompts === 1) {
+    if (how === 'too-long') return settle({ id, error: { code: -32603, message: 'SECRET-DETAIL', data: { error_code: 80411 } } })
+    if (how === 'max-turns') return done('max_turn_requests')
+    if (how.startsWith('announce:')) { announce(how.slice(9)); say('SECRET-DETAIL'); return done() }
+    if ((how === 'tools' || how === 'direct-tools') && prompts === 1) {
       think('need files'); say('Let me look. ')
       const both = await Promise.all([tool('read_file', { path: '数据/a.txt' }), tool('read_file', { path: 'b.txt' })])
       const ran = await tool('bash', { command: 'ls' })
       say(`got ${both.map(row => row.content[0].text).join('+')} then ${ran.content[0].text}${ran.isError ? ' (failed)' : ''}`)
       return done()
     }
-    if (how === 'unknown-tool') { const row = await tool('mail_send', {}); say(row.content[0].text); return done() }
+    if (how === 'unknown-tool' || how === 'direct-unknown') { const row = await tool('mail_send', {}); say(row.content[0].text); return done() }
     think('hm'); say(`answer ${prompts}`); say(` from ${model}`)
     done()
   }
@@ -78,7 +89,9 @@ export default async function run(dir, argv) {
       if (params.configId !== 'reasoning_effort' || !efforts.includes(params.value)) { write({ id, error: { code: -32602, message: `Invalid value for config option ${params.configId}: ${params.value}` } }); continue }
       effort = params.value
       write({ id, result: { configOptions: configOptions() } })
-    } else if (method === 'session/prompt') { leaveTraces(dir, params.prompt[0].text); void answer(id) }
+    } else if (method === 'session/prompt') { waiting = id; leaveTraces(dir, textOf(params.prompt)); void answer(id) }
+    // 取消只结束这一轮，会话和已经输出的内容都留着（实测 CLI 1.2.6）。
+    else if (method === 'session/cancel') { if (waiting !== undefined) { write({ id: waiting, result: { stopReason: 'cancelled' } }); waiting = undefined } }
     else if (method === 'session/delete') write({ id, result: {} })
   }
   process.exit(0)

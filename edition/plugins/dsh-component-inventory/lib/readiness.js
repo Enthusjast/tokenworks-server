@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { officeSitePackages } from './office-site-packages.js'
 import { officialOfficeRuntime } from '@eduwork/dsh-artifact-services/official-office'
-import { inspectMediaRuntime } from '@eduwork/dsh-artifact-services/runtime'
+import { inspectMediaRuntime, findMediaBrowser, canPrepareBrowser, bundledBrowser } from '@eduwork/dsh-artifact-services/runtime'
 
 /** Reuse the maintained, read-only runtime inspectors; never prepare a converter or a browser. */
 export async function capabilityReadiness(environment) {
@@ -22,5 +22,10 @@ export async function capabilityReadiness(environment) {
   } catch (error) {
     // This read-only page explicitly reports incomplete capability files, without logging local paths.
   }
-  return { mediaAvailable: media.available, office }
+  // 只报告来源，不把本机路径带到客户端。查询组件清单不能触发下载。
+  const found = findMediaBrowser({ environment })
+  const browserSource = found === bundledBrowser && found ? 'release-bundled'
+    : found ? (found === findMediaBrowser({ environment, pinnedOnly: true }) ? 'managed-data' : 'system')
+    : canPrepareBrowser() ? 'network-managed' : undefined
+  return { mediaAvailable: media.available, office, browserSource }
 }

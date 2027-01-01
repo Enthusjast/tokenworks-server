@@ -37,7 +37,7 @@ window.__ModuleLoader__.load({ id: '@ustc/tokenworks-qoder-pilot', factory: requ
     offTitle: '未开启', offText: '登录你自己的 Qoder 账号后就能用。',
     incompleteText: '上次登录没有完成，可以再试一次。',
     noticeTitle: '登录前请先看',
-    noticeSent: '你确认发送的内容，以及选用 Qoder 模型时的整段对话，会发到 Qoder 的云端。Qoder 使用第三方模型时，也会发给对应的厂商。',
+    noticeSent: '你确认发送的内容，以及选用 Qoder 模型时的整段对话（含图片），会发到 Qoder 的云端。Qoder 使用第三方模型时，也会发给对应的厂商。',
     noticeShared: '共享模式已开启：Qoder 可能把去除身份信息后的内容用于改进服务。',
     noticeNever: '不要发送涉密内容、未公开的研究数据或他人的个人信息。',
     noticeTerms: 'Qoder 由第三方公司运营，学校只提供共享额度。登录即表示你同意按它的用户协议使用。', terms: '查看 Qoder 用户协议',
@@ -51,6 +51,8 @@ window.__ModuleLoader__.load({ id: '@ustc/tokenworks-qoder-pilot', factory: requ
     installOffline: '下载没有完成，请检查网络后重试。', installDamaged: '下载的文件没有通过校验，没有安装。请重试。', installSpace: '磁盘空间不够，请先清出约 500 MB。',
     installBlocked: 'Qoder CLI 装好后不能运行，可能被安全软件拦截，或系统版本太旧。请检查安全软件的拦截记录后重试。', installFailed: '安装没有成功，请重试，或按安装说明自己安装。',
     removeCli: '删除 Qoder CLI',
+    outdatedTitle: 'Qoder CLI 需要更新', outdatedText: '现在用的是 {version}，词元工坊测试过的是 {tested}。旧版本在读文件或运行命令时可能出错。',
+    outdatedManual: '请按安装说明更新，更新后这条提示会自动消失。', updateSource: '词元工坊可以从 Qoder 官网下载 {version} 版（约 {size} MB），核对校验值后只给自己用，不改动你电脑上原来的 Qoder CLI。', updateCli: '下载新版', updateManual: '自己更新',
     install: '安装说明', check: '重新检查',
     signingTitle: '正在登录', browserText: '请在浏览器里完成登录。完成后这里会自动更新。',
     signingText: '请在打开的终端窗口里完成登录。完成后这里会自动更新。',
@@ -69,7 +71,7 @@ window.__ModuleLoader__.load({ id: '@ustc/tokenworks-qoder-pilot', factory: requ
     rate: '{rate}x', used: '本次打开应用后，Qoder 模型共用了 {used} 额度。', details: '在 Qoder 查看明细',
     quotaTitle: '额度', quotaUsed: '已用 {used} / {total} · 剩余 {left}', expires: '{date} 到期', planRefresh: '套餐额度 {date} 刷新', refresh: '刷新', reading: '正在读取额度…',
     quotaFailed: '暂时读不到额度，可以在 Qoder 查看。', quotaGone: '额度已用完。请领取更多额度，或在对话里换回学校模型。', claimMore: '领取更多额度',
-    agreeTitle: '使用 Qoder 模型前请先看', agreeWhole: '选用后，整段对话都会发给 Qoder，包括之前的内容、引用到的本地记忆和模型读到的文件，不再逐次确认。中途切换过来也一样。',
+    agreeTitle: '使用 Qoder 模型前请先看', agreeWhole: '选用后，整段对话都会发给 Qoder，包括之前的内容、图片、引用到的本地记忆和模型读到的文件，不再逐次确认。中途切换过来也一样。',
     agreeTools: '读写文件、运行命令仍由词元工坊执行，照常按你的权限设置确认。邮件、微信发送和记忆检索工具不提供给 Qoder 模型。', agreeCredits: '每轮回答都会用你自己的 Qoder 额度，长对话用得更多。',
     agree: '同意并打开', notNow: '暂不',
     sessionUsed: 'Qoder：上一轮 {last} 额度，本对话共 {total}',
@@ -82,7 +84,7 @@ window.__ModuleLoader__.load({ id: '@ustc/tokenworks-qoder-pilot', factory: requ
     offTitle: 'Off', offText: 'Sign in with your own Qoder account to start using it.',
     incompleteText: 'The last sign-in did not finish. You can try again.',
     noticeTitle: 'Read this before you sign in',
-    noticeSent: 'Text you confirm goes to the Qoder cloud, and so does the whole conversation when you pick a Qoder model. When Qoder uses a third-party model, that provider receives it too.',
+    noticeSent: 'Text you confirm goes to the Qoder cloud, and so does the whole conversation (including images) when you pick a Qoder model. When Qoder uses a third-party model, that provider receives it too.',
     noticeShared: 'Sharing is on: Qoder may use your content, with identifying details removed, to improve its service.',
     noticeNever: 'Never send classified content, unpublished research data or other people’s personal information.',
     noticeTerms: 'Qoder is run by a third party; the university only provides shared credits. By signing in, you agree to use it under its user agreement.', terms: 'Read the Qoder user agreement (Chinese)',
@@ -96,6 +98,8 @@ window.__ModuleLoader__.load({ id: '@ustc/tokenworks-qoder-pilot', factory: requ
     installOffline: 'The download did not finish. Check your network and try again.', installDamaged: 'The downloaded file did not pass the check, so nothing was installed. Try again.', installSpace: 'Not enough disk space. Free up about 500 MB first.',
     installBlocked: 'Qoder CLI was installed but cannot run. Security software may have blocked it, or this system is too old. Check your security software and try again.', installFailed: 'The installation did not succeed. Try again, or follow the guide to install it yourself.',
     removeCli: 'Delete Qoder CLI',
+    outdatedTitle: 'Update Qoder CLI', outdatedText: 'You are using {version}. TokenWorks was tested with {tested}. Older versions may fail when they read files or run commands.',
+    outdatedManual: 'Update it with the installation guide. This notice then goes away by itself.', updateSource: 'TokenWorks can download version {version} from Qoder (about {size} MB), check it, and keep it for its own use. The Qoder CLI already on your computer is not changed.', updateCli: 'Download the update', updateManual: 'Update it yourself',
     install: 'How to install', check: 'Check again',
     signingTitle: 'Signing in', browserText: 'Finish signing in in your browser. This page updates by itself.',
     signingText: 'Finish signing in in the Terminal window. This page updates by itself.',
@@ -114,7 +118,7 @@ window.__ModuleLoader__.load({ id: '@ustc/tokenworks-qoder-pilot', factory: requ
     rate: '{rate}x', used: 'Qoder models have used {used} credits since you opened the app.', details: 'See details on Qoder',
     quotaTitle: 'Credits', quotaUsed: '{used} of {total} used · {left} left', expires: 'Expires {date}', planRefresh: 'Plan credits refresh {date}', refresh: 'Refresh', reading: 'Loading credits…',
     quotaFailed: 'Credits cannot be read right now. You can check them on Qoder.', quotaGone: 'Your credits are used up. Claim more credits, or switch to a school model in the chat.', claimMore: 'Claim more credits',
-    agreeTitle: 'Read this before you use Qoder models', agreeWhole: 'Once you pick one, the whole conversation goes to Qoder, including earlier messages, any local memory it cites and files the model reads. You are not asked each time. This also applies if you switch in the middle of a conversation.',
+    agreeTitle: 'Read this before you use Qoder models', agreeWhole: 'Once you pick one, the whole conversation goes to Qoder, including earlier messages, images, any local memory it cites and files the model reads. You are not asked each time. This also applies if you switch in the middle of a conversation.',
     agreeTools: 'TokenWorks still reads and writes files and runs commands, with your usual permission settings. Email, WeChat sending and memory search tools are not offered to Qoder models.', agreeCredits: 'Every reply uses your own Qoder credits. Long conversations use more.',
     agree: 'Agree and turn on', notNow: 'Not now',
     sessionUsed: 'Qoder: {last} credits last turn, {total} in this conversation',
@@ -194,6 +198,22 @@ window.__ModuleLoader__.load({ id: '@ustc/tokenworks-qoder-pilot', factory: requ
       now.refreshFailed && rows.length ? h('p', { role: 'alert', style: text }, t('refreshFailed')) : null)
   }
 
+  /** Qoder CLI 比测试过的旧：请用户更新，不挡住其他操作。 */
+  function Outdated({ t, old: { version, tested, install }, busy, actions }) {
+    const stage = install?.stage, failed = install?.failed
+    const link = (key, href) => h('a', { key, href, target: '_blank', rel: 'noopener noreferrer', style: { ...text, color: 'var(--dsw-alias-link)' } }, t(key))
+    const line = (key, content) => h('p', { key, style: { ...text, color: label('primary') } }, content)
+    return h('section', { 'data-qoder-outdated': '', 'aria-label': t('outdatedTitle'), style: { padding: '12px 16px', borderRadius: 8, border: '1px solid var(--dsw-alias-state-warn-primary)', background: 'var(--dsw-alias-state-warn-tertiary)', display: 'flex', flexDirection: 'column', gap: 8 } },
+      h('div', { style: row }, h(StateDot, { state: stage ? 'ongoing' : 'warning' }), h('strong', { style: { fontSize: 14, lineHeight: '20px', fontWeight: 600, color: label('primary') } }, t(stage ? `${stage}Title` : 'outdatedTitle'))),
+      line('text', fill(t(stage ? `${stage}Text` : 'outdatedText'), stage ? { percent: install.percent } : { version, tested })),
+      stage ? h('progress', { max: 100, value: stage === 'downloading' ? install.percent : undefined, 'aria-label': t(`${stage}Title`), style: { width: '100%', maxWidth: 360, accentColor: 'var(--dsw-alias-brand-primary)' } })
+        : line('how', install ? fill(t('updateSource'), { version: install.version, size: Math.ceil(install.size / 1_000_000) }) : t('outdatedManual')),
+      failed && !stage ? h('p', { role: 'alert', style: { ...text, color: label('primary') } }, t(`install${failed[0].toUpperCase()}${failed.slice(1)}`)) : null,
+      h('div', { style: row }, ...(stage
+        ? [h(Button, { key: 'cancelInstall', variant: 'ghost', disabled: busy, onClick: actions.cancelInstall }, t('cancelInstall'))]
+        : [install && h(Button, { key: 'updateCli', variant: 'primary', disabled: busy, onClick: actions.installCli }, t(failed ? 'installRetry' : 'updateCli')), link(install ? 'updateManual' : 'install', INSTALL_URL)])))
+  }
+
   /** 只按状态画界面，不发请求。actions：signIn、signInWithTerminal、turnOff、check、copy。 */
   function QoderView({ t, now, busy, error, copied, asking, quota, actions }) {
     if (!now) return h('p', { style: text, role: 'status' }, t(error ?? 'loading'))
@@ -210,6 +230,7 @@ window.__ModuleLoader__.load({ id: '@ustc/tokenworks-qoder-pilot', factory: requ
       now.state === 'unsupported' ? null : h('p', { 'data-qoder-claim': '', style: { ...text, fontSize: 12 } }, t('claimText'), ' ',
         h('a', { href: CLAIM_URL, target: '_blank', rel: 'noopener noreferrer', style: { color: 'var(--dsw-alias-link)' } }, t('claim'))))
 
+    const old = now.outdated ? h(Outdated, { t, old: now.outdated, busy, actions }) : null
     switch (now.state) {
       case 'unsupported': return panel('idle', 'unsupportedTitle', 'unsupportedText', [])
       case 'missing': if (now.install) {
@@ -248,6 +269,7 @@ window.__ModuleLoader__.load({ id: '@ustc/tokenworks-qoder-pilot', factory: requ
         // 已登录：状态和额度一块、模型列表一块、关闭和一行说明一块，不再把提示散在各处。
         const [dot, title, body] = now.running ? ['ongoing', 'runningTitle', 'runningText'] : ['done', 'onTitle', 'onText']
         return h('div', { 'data-qoder-state': now.state, style: { display: 'flex', flexDirection: 'column', gap: 16 } },
+          old,
           h('section', { style: { display: 'flex', flexDirection: 'column', gap: 8 } },
             h('div', { role: 'status', style: { display: 'flex', flexDirection: 'column', gap: 4 } },
               h('div', { style: row }, h(StateDot, { state: dot }), h('strong', { style: { fontSize: 14, lineHeight: '20px', fontWeight: 500, color: label('primary') } }, t(title))),
@@ -259,8 +281,8 @@ window.__ModuleLoader__.load({ id: '@ustc/tokenworks-qoder-pilot', factory: requ
             h('p', { style: { ...text, fontSize: 12 } }, t('turnOffHint'))),
           error ? h('p', { role: 'alert', style: { ...text, color: label('primary') } }, t(error)) : null)
       }
-      case 'expired': return panel('warning', 'expiredTitle', now.incomplete ? 'incompleteText' : 'expiredText', [button('signInAgain', actions.signIn, 'primary'), now.incomplete && now.terminal && button('useTerminal', actions.signInWithTerminal), button('turnOff', actions.turnOff), now.ownCli && button('removeCli', actions.removeCli, 'ghost')], h(Notice, { t }))
-      default: return panel('idle', 'offTitle', now.incomplete ? 'incompleteText' : 'offText', [button('signIn', actions.signIn, 'primary'), now.incomplete && now.terminal && button('useTerminal', actions.signInWithTerminal), now.ownCli && button('removeCli', actions.removeCli, 'ghost')], h(Notice, { t }))
+      case 'expired': return panel('warning', 'expiredTitle', now.incomplete ? 'incompleteText' : 'expiredText', [button('signInAgain', actions.signIn, 'primary'), now.incomplete && now.terminal && button('useTerminal', actions.signInWithTerminal), button('turnOff', actions.turnOff), now.ownCli && button('removeCli', actions.removeCli, 'ghost')], [old, h(Notice, { key: 'notice', t })])
+      default: return panel('idle', 'offTitle', now.incomplete ? 'incompleteText' : 'offText', [button('signIn', actions.signIn, 'primary'), now.incomplete && now.terminal && button('useTerminal', actions.signInWithTerminal), now.ownCli && button('removeCli', actions.removeCli, 'ghost')], [old, h(Notice, { key: 'notice', t })])
     }
   }
 

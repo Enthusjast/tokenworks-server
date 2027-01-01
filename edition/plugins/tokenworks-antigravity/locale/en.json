@@ -1,0 +1,7 @@
+{
+  "meta": { "title": "Antigravity CLI (Opt-in)" },
+  "title": "Antigravity CLI (Opt-in)",
+  "consent": "Opt-in only for users in Antigravity-supported regions, age 18+, using personal quota. Confirmed prompts are sent to Google under Google Consumer Terms of Service.",
+  "degradedNotice": "Isolation level is degraded: built-in web search and subagents cannot be reliably disabled at startup in agy CLI, and any such activity stops the reply at once. Neither path passes your workspace: side-questions offer no tools and need your confirmation each time, while picking an Antigravity model from the model list lets TokenWorks offer its tools through a local 127.0.0.1 tool bridge (excluding email, WeChat, local memory and side-question tools); calls are still confirmed and run by TokenWorks.",
+  "quotaUnavailable": "Temporarily unavailable"
+}

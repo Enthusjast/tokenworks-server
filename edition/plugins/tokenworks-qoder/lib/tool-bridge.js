@@ -48,7 +48,10 @@ export async function startToolBridge({ tools, onCall, onBroken }) {
 
   return {
     config: { type: 'http', url: `http://127.0.0.1:${server.address().port}/mcp`, headers: { Authorization: `Bearer ${secret}` } },
-    answer(id, text, isError) { waiting.get(id)?.answer({ content: [{ type: 'text', text }], ...(isError ? { isError: true } : {}) }) },
+    answer(id, content, isError) {
+      const parts = typeof content === 'string' ? [{ type: 'text', text: content }] : content
+      waiting.get(id)?.answer({ content: parts, ...(isError ? { isError: true } : {}) })
+    },
     close() { waiting.clear(); server.closeAllConnections(); server.close() },
   }
 }

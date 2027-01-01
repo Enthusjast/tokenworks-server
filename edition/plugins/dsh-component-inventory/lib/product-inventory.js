@@ -32,7 +32,13 @@ export function productInventory({ identity, coreRoot, artifactRoot, browserRoot
   }[release.platform] ?? 'chrome-win64/chrome.exe'
   // Mac 的浏览器在应用 Resources/media-browser，见 dsh-artifact-services 的 runtime.js。
   const browserFolder = release.platform === 'darwin-arm64' ? join(artifactRoot, '..', '..', '..', '..', '..', 'media-browser') : join(artifactRoot, 'media/browser')
-  const browser = file(join(browserFolder, browserExecutable))
+  const source = readiness.browserSource
+  const pending = source === 'network-managed'
+  const browser = source ? !pending : file(join(browserFolder, browserExecutable))
+  const chromium = row('chromium', 'capability', source === 'system' ? null : versions.chromium, browser,
+    source && source !== 'release-bundled' ? null : 'media/browser', [], ['browser-automation', 'video-production'])
+  if (source) chromium.source = source
+  if (pending) chromium.status = 'not-initialized'
   // Linux 和 Mac 从源码编译 whisper-cli，Windows 用官方发布包的目录结构。
   const asr = file(join(artifactRoot, 'media/transcription', ['linux-x64', 'darwin-arm64'].includes(release.platform) ? 'bin/whisper-cli' : 'Release/whisper-cli.exe'))
     && file(join(artifactRoot, 'media/transcription/ggml-tiny-q5_1.bin'))
@@ -45,8 +51,8 @@ export function productInventory({ identity, coreRoot, artifactRoot, browserRoot
       row('nodejs', 'runtime', nodeVersion, true, null, [], ['dsh-core', 'video-production']),
       row('python', 'runtime', versions.python, python, null, [], ['office-suite']),
       row('office-suite', 'capability', readiness.office?.version ?? null, python && readiness.office !== null, null, ['python'], ['documents', 'pdfs', 'presentations', 'spreadsheets']),
-      row('chromium', 'capability', versions.chromium, browser, 'media/browser', [], ['browser-automation', 'video-production']),
-      row('browser-automation', 'capability', versions.playwright, browser && file(join(browserRoot, 'node_modules/playwright-core/package.json')), null, ['nodejs', 'chromium'], ['browser-plugin', 'browser-skill', 'web-search']),
+      chromium,
+      row('browser-automation', 'capability', versions.playwright, (browser || pending) && file(join(browserRoot, 'node_modules/playwright-core/package.json')), null, ['nodejs', 'chromium'], ['browser-plugin', 'browser-skill', 'web-search']),
       row('video-production', 'capability', versions.remotion, readiness.mediaAvailable, null, ['nodejs', 'chromium'], ['video-creation']),
       row('local-asr', 'capability', 'whisper-tiny-q5_1', asr, 'media/transcription', [], ['audio-transcription']),
       { ...row('system-tts', 'capability', null, true, null, [], ['audio-creation']), status: 'available', source: 'system' },

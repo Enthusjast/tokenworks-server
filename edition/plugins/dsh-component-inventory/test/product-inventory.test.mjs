@@ -63,3 +63,18 @@ test('an absent Python environment has no system fallback',async t=>{
  assert.equal(rows.find(x=>x.id==='python').status,'missing')
  assert.equal(rows.find(x=>x.id==='office-suite').status,'missing')
 })
+
+test('system browser hides the pinned version and an unprepared download is not an installed binary', async t => {
+  const { options, root } = await fixture(t)
+  await rm(join(options.artifactRoot, 'media/browser/chrome-win64/chrome.exe'))
+  for (const browserSource of ['system', 'managed-data', 'network-managed']) {
+    const result = productInventory({ ...options, readiness: { ...options.readiness, browserSource } })
+    componentSnapshotResult.schema.parse(result)
+    const browser = result.components.find(item => item.id === 'chromium')
+    assert.equal(browser.source, browserSource)
+    assert.equal(browser.status, browserSource === 'network-managed' ? 'not-initialized' : 'ready')
+    assert.equal(browser.version, browserSource === 'system' ? null : '149')
+    assert.equal(browser.path, null)
+    assert.ok(!JSON.stringify(result).includes(root))
+  }
+})

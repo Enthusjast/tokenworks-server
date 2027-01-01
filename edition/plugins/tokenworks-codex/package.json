@@ -1,0 +1,52 @@
+{
+  "name": "@ustc/tokenworks-codex",
+  "version": "0.0.0-dev",
+  "description": "Opt-in Codex ACP plugin: models in the model list and ask_codex side-question, using the user's own installed codex-acp and OpenAI account.",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "icon": "assets/icon.svg",
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js",
+    "./typert": "./lib/typert.host.js",
+    "./icon": "./assets/icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "assets",
+    "cordis.patch.yml",
+    "lib",
+    "locale",
+    "README.md",
+    "README_EN.md"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {},
+  "peerDependencies": {
+    "@deepseek-ai/dsh-home-paths": ">=0.3.0-rc.4 <0.4.0-0",
+    "@deepseek-ai/dsh-llm": ">=0.3.0-rc.4 <0.4.0-0",
+    "@deepseek-ai/dsh-typert-protocol": ">=0.3.0-rc.4 <0.4.0-0",
+    "zod": "4.6.6"
+  },
+  "engines": {
+    "dsh": ">=0.3.0-rc.5 <0.4.0-0"
+  },
+  "dsh": {
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-api-remotes",
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-plugin-manager",
+        "@deepseek-ai/dsh-client-ui-slots"
+      ]
+    },
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

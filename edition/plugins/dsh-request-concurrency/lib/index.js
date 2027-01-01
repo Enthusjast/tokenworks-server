@@ -43,6 +43,11 @@ export class RequestSlots {
   close(){this.closed=true;for(const entry of this.waiters.splice(0)){entry.abort();entry.reject(new Error('模型请求队列已关闭'))}}
 }
 
+// ACP channels enforce their own process-level concurrency pool (shared across
+// Qoder / Codex / Antigravity). Exempting them from the HTTP request FIFO avoids
+// AB-BA deadlock when paused tool-call sessions resume through llm/stream.
+export const ACP_PROVIDERS = new Set(['tokenworks-qoder', 'tokenworks-codex', 'tokenworks-antigravity'])
+
 // All Host LLM streams share one FIFO, including root sessions, subagents,
 // compaction and auxiliary requests. Release before tools/descendants run;
 // holding a slot for an entire agent turn would deadlock nested delegation.
@@ -50,6 +55,7 @@ export function installConcurrency(ctx,totalLimit) {
   const requests=new RequestSlots(totalLimit)
   ctx.effect(()=>()=>requests.close())
   ctx.on('llm/stream',async function*(options,next){
+    if(ACP_PROVIDERS.has(options?.provider)){options.signal?.throwIfAborted();yield*next();return}
     const release=await requests.acquire(options.signal)
     try {options.signal?.throwIfAborted();yield*next()} finally {release()}
   })

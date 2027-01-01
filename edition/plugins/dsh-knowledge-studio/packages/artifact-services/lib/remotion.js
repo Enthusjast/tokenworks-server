@@ -1,6 +1,7 @@
 import {existsSync,lstatSync,realpathSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import path from 'node:path'
+import {ensureMediaBrowser} from './media-browser.js'
 
 function removeTempBundleDir(serveUrl) {
   if (typeof serveUrl !== 'string' || serveUrl.trim() === '' || /^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(serveUrl)) return
@@ -28,8 +29,21 @@ export async function prepareComposition({entryPoint, outDir, publicDir, inputPr
       resolve:{...configuration.resolve,modules:[runtime.nodeModules],symlinks:false},
       resolveLoader:{...configuration.resolveLoader,modules:[runtime.nodeModules],symlinks:false}})}:{})})
   try {
-    const composition=await renderer.selectComposition({serveUrl,id,inputProps,...(runtime?.browserExecutable?{browserExecutable:runtime.browserExecutable}: {})})
-    return {renderer,serveUrl,composition,inputProps,...(runtime?.browserExecutable?{browserExecutable:runtime.browserExecutable}:{})}
+    let browserExecutable=runtime?.browserExecutable || await ensureMediaBrowser({signal:runtime?.signal})
+    const select=()=>renderer.selectComposition({serveUrl,id,inputProps,browserExecutable})
+    let composition
+    try { composition=await select() }
+    catch(error) {
+      // A system browser can be installed yet incompatible with Remotion. Retry
+      // only a browser startup failure, never a composition or user-code error.
+      runtime?.signal?.throwIfAborted()
+      if(!runtime?.fallbackBrowser || !/failed to launch (?:the )?browser|browser executable.*not found|chrome.*headless mode has been removed/i.test(error.message))throw error
+      const fallback=await runtime.fallbackBrowser()
+      if(fallback===browserExecutable)throw error
+      browserExecutable=fallback
+      composition=await select()
+    }
+    return {renderer,serveUrl,composition,inputProps,browserExecutable}
   } catch (error) {
     if (!outDir) removeTempBundleDir(serveUrl)
     throw error

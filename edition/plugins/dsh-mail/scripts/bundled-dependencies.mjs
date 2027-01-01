@@ -52,8 +52,8 @@ export function validateSecurityBaseline(inventory) {
   for (const row of inventory.dependencies) {
     assert.ok(semver.valid(row.version), `Invalid dependency version: ${row.name}`)
     // All nested Nodemailer copies must include the latest address-parser fixes.
-    if (row.name === 'nodemailer') assert.ok(semver.gte(row.version, '10.1.4'), `Vulnerable bundled Nodemailer: ${row.path}@${row.version}`)
-    if (row.name === 'mailparser') assert.ok(semver.gte(row.version, '3.12.4'), `Mailparser is below the reviewed security baseline: ${row.version}`)
+    if (row.name === 'nodemailer') assert.ok(semver.gte(row.version, '11.4.1'), `Vulnerable bundled Nodemailer: ${row.path}@${row.version}`)
+    if (row.name === 'mailparser') assert.ok(semver.gte(row.version, '3.15.17'), `Mailparser is below the reviewed security baseline: ${row.version}`)
   }
 }
 

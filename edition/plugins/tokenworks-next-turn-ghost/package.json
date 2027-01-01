@@ -1,0 +1,37 @@
+{
+  "name": "@ustc/tokenworks-next-turn-ghost",
+  "version": "0.0.0-dev",
+  "description": "Shows one predicted next message as ghost text in the empty composer; Tab fills the draft without sending. No extra model request.",
+  "private": true,
+  "type": "module",
+  "main": "lib/index.js",
+  "license": "MIT",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js",
+    "./locale/*": "./locale/*",
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/schemastery": "3.18.2",
+    "react": "^18.2.0 || ^19.3.1"
+  },
+  "engines": {
+    "dsh": ">=0.3.0-rc.5 <0.4.0-0"
+  },
+  "dsh": {
+    "client": {
+      "platform": "web",
+      "immediately": true
+    }
+  },
+  "files": [
+    "lib",
+    "locale",
+    "NOTICE.md",
+    "LICENSE"
+  ]
+}

@@ -12,13 +12,13 @@ import { childEnvironment } from './one-shot.js'
 import { isRunnable } from './sign-in.js'
 
 /** 换版本时：从 https://static.qoder.com.cn/qoder-cli-cn/channels/<版本>/manifest.json 取地址和校验值，重新核实 README 里的真实 CLI 结果。 */
-export const CLI_VERSION = '1.2.6'
+export const CLI_VERSION = '1.2.7'
 const BASE = `https://static.qoder.com.cn/qoder-cli-cn/releases/${CLI_VERSION}`
 export const PACKAGES = Object.freeze({
-  'darwin-arm64': { url: `${BASE}/qoderclicn-darwin-arm64.tar.gz`, size: 85_354_276, sha256: '2c9c39a7f3f3a61d57c9de83e15899a55a275dd2922fbe9ec692f77a2fda23a4' },
-  'linux-x64': { url: `${BASE}/qoderclicn-linux-x64.tar.gz`, size: 96_114_397, sha256: '25638ac73809e5a48d93adee11e894325cab918879215018c5ebee3d374efbf8' },
+  'darwin-arm64': { url: `${BASE}/qoderclicn-darwin-arm64.tar.gz`, size: 85_358_283, sha256: '3ca8f897d8ab7af691b8fa35ca68c79ce8f25ec3cec5e0bbe955632880d4732a' },
+  'linux-x64': { url: `${BASE}/qoderclicn-linux-x64.tar.gz`, size: 96_131_687, sha256: 'f6616fcec55fda31d18a58cad45661fad13196d21f5571e2e438326cd7becf0a' },
   // 清单里写明要 Windows 10 1809（17763）以上；更旧的系统只给安装说明。
-  'win32-x64': { url: `${BASE}/qoderclicn-windows-x64.zip`, size: 115_213_793, sha256: '9497616cad9063f26b229e9ffbeb241ea2e7e6399ba30c7bd3faff074925ca95', minBuild: 17_763 },
+  'win32-x64': { url: `${BASE}/qoderclicn-windows-x64.zip`, size: 115_234_062, sha256: '39d600a78c40b58a4d9aa55667de4ef66c9973160f1ccd968c04b92ae070c649', minBuild: 17_763 },
 })
 const VERSION_DIR = /^(\d+)\.(\d+)\.(\d+)$/
 const PARTIAL = '.partial-'

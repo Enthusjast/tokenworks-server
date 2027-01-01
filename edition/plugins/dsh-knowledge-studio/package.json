@@ -204,7 +204,8 @@
     "cross-spawn": "7.1.1",
     "ws": "8.23.2",
     "terser": "5.51.3",
-    "semver": "7.8.6"
+    "semver": "7.8.6",
+    "postcss-selector-parser": "7.2.1"
   },
   "repository": {
     "type": "git",

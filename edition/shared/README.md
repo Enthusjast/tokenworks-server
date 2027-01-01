@@ -7,8 +7,10 @@ tools、签名端（`tools/release/sign-content.mjs`）和插件共用的代码�
 | `content-update-protocol.mjs` | 签名配置的清单格式、验签、地址限定 | tokenworks-desktop |
 | `software-update-protocol.mjs` | 软件更新清单格式、验签、版本比较 | tokenworks-desktop；官方补丁按 `lib/software-update-protocol.mjs` 从已装插件加载它 |
 | `authenticode.mjs` | Windows 安装包的 Authenticode 发布者校验 | tokenworks-desktop |
+| `acp-tools.mjs` | 过滤邮件、记忆、微信发送和三个外部旁问工具 | tokenworks-qoder、tokenworks-antigravity、tokenworks-codex |
 | `atomic-write.mjs` | 同目录写临时文件、fsync、改名，Windows 上改名被占用时退避重试。微信插件只复用同步改名重试 | tokenworks-bootstrap、tokenworks-desktop、tokenworks-remote、workbench-native、dsh-wechat |
 | `product-agent.mjs` | 桌面壳给的产品记号（`TOKENWORKS_USER_AGENT_PRODUCT`）：User-Agent、完整版本、纯数字版本 | tokenworks-bootstrap、tokenworks-remote、tokenworks-failure-report |
+| `acp-context.mjs` | ACP 模型窗口与发送前容量检查 | tokenworks-antigravity、tokenworks-codex |
 | `campus.mjs` | 学校地址、域名、邮件主机、邮箱凭据引用、登录档案 id；与 `distribution.json` 由 `tools/test/shared-campus.test.mjs` 核对一致 | tokenworks-bootstrap、dsh-mail、tokenworks-remote（tokenworks-bootstrap、tokenworks-models 的界面打包时内联） |
 | `typert-manifest.mjs` | 自研插件 `typert.host.js`、`typert.remote-client.js` 的按包名生成函数 | tokenworks-bootstrap、tokenworks-desktop、tokenworks-failure-report、tokenworks-models、tokenworks-remote、tokenworks-usage、workbench-native |
 

@@ -9,6 +9,7 @@ import { leaveTraces } from './traces.mjs'
 
 const dir = process.env.QODERCN_CONFIG_DIR
 const argv = process.argv.slice(2)
+if (argv[0] === '--version') { console.log('1.2.7'); process.exit(0) }
 if (argv[0] === 'login') {
   const leaked = Object.keys(process.env).filter(key => /^QODER/i.test(key) && !['QODERCN_CONFIG_DIR', 'QODER_PILOT_FAKE'].includes(key))
   const how = existsSync(join(dir, 'login')) ? readFileSync(join(dir, 'login'), 'utf8') : 'ok'

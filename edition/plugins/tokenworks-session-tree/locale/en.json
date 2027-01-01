@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Session tree",
+    "description": "Nests subagent sessions under their parent in the sidebar session list; expand branch by branch."
+  }
+}

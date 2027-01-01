@@ -1,5 +1,5 @@
 import { launchSandboxed } from './launch.js'
-import { browserExecutable, directSearchResultURL, isCiteableSearchResultURL, isSearchResultRelevant, searchURL, webSearchResult } from './core.js'
+import { browserAvailable, ensureBrowserExecutable, directSearchResultURL, isCiteableSearchResultURL, isSearchResultRelevant, searchURL, webSearchResult } from './core.js'
 
 export const name = 'web-search-browser'
 export const inject = ['web']
@@ -58,6 +58,7 @@ async function search(page, query) {
 }
 
 export function createBrowserSearchProvider(ctx, { idleMs = 3 * 60 * 1000 } = {}) {
+  const lifetime = new AbortController()
   let browserPromise
   let closingPromise
   let disposed = false
@@ -89,8 +90,8 @@ export function createBrowserSearchProvider(ctx, { idleMs = 3 * 60 * 1000 } = {}
     if (disposed) throw new Error('Browser search provider has been disposed')
     if (browserPromise === undefined) {
       // Keep playwright-core off the Host startup path; load it with the first search.
-      const pending = import('playwright-core').then(({ chromium }) => launchSandboxed(options => chromium.launch(options), {
-        executablePath: browserExecutable(),
+      const pending = import('playwright-core').then(async ({ chromium }) => launchSandboxed(options => chromium.launch(options), {
+        executablePath: await ensureBrowserExecutable(lifetime.signal),
         headless: true,
         args: ['--disable-component-update', '--no-default-browser-check'],
       }, { warn: message => { if (ctx.logger) ctx.logger.warn(message); else console.warn(message) } })).then(async browser => {
@@ -151,14 +152,13 @@ export function createBrowserSearchProvider(ctx, { idleMs = 3 * 60 * 1000 } = {}
 
   const provider = {
     id: WEB_SEARCH_PROVIDER_ID,
-    available() {
-      try { browserExecutable(); return true } catch { return false }
-    },
+    available: browserAvailable,
     search: providerSearch,
   }
 
   ctx.effect(() => () => {
     disposed = true
+    lifetime.abort()
     clearIdleTimer()
     return Promise.allSettled([
       browserPromise?.then(browser => browser.close()).catch(() => {}),

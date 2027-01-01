@@ -27,11 +27,17 @@ export function readEfforts(configOptions) {
   return { efforts, ...(efforts.some(row => row.id === option.currentValue) ? { defaultEffort: option.currentValue } : {}) }
 }
 
-/** ACP 只在说明文字里给倍率，如 “Reasoning · Vision · New · 0.40x Credit”。 */
+/** ACP 只在说明文字里给倍率和能力，如 “Reasoning · Vision · New · 0.40x Credit”。 */
 export function readModel(row) {
   if (typeof row?.modelId !== 'string' || !row.modelId || typeof row.name !== 'string' || !row.name) return undefined
   const rate = /(\d+(?:\.\d+)?)x Credit/i.exec(row.description ?? '')?.[1]
-  const model = { id: row.modelId.slice(0, 200), name: row.name.replace(/\s*\(default\)$/i, '').slice(0, 100), rate: rate === undefined ? null : Number(rate) }
+  const model = {
+    id: row.modelId.slice(0, 200),
+    name: row.name.replace(/\s*\(default\)$/i, '').slice(0, 100),
+    rate: rate === undefined ? null : Number(rate),
+    // Qoder 在说明里标出会看图的模型；没标出的不能发图片，否则会被网关拒绝。
+    vision: /\bVision\b/i.test(String(row.description ?? '')),
+  }
   const efforts = usable(Array.isArray(row.efforts) ? row.efforts : [])
   if (efforts.length > 0) {
     model.efforts = efforts

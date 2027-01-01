@@ -15,7 +15,7 @@ export default class TokenworksQoder extends TypertRemoteService {
     this.actions = applyPlugin(ctx, config, { root: dshHomePath('plugins', 'tokenworks-qoder'), Adapter: LlmAdapter })
     for (const initialize of initializers) initialize.call(this)
   }
-  async status() { return this.actions.state() }
+  async status() { return this.actions.status() }
   async signIn() { return this.actions.signIn() }
   async signInWithTerminal() { return this.actions.signInWithTerminal() }
   async turnOff() { return this.actions.turnOff() }

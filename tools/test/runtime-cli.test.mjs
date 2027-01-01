@@ -22,6 +22,8 @@ test('media 自带的 Chromium 与 Remotion 使用同一根目录；只装 brows
   t.after(() => rmSync(tree, { recursive: true, force: true }))
   const root = join(tree, 'node_modules/@eduwork/dsh-artifact-services')
   const browser = join(tree, 'standalone-chrome')
+  assert.deepEqual(mediaEnvironment(tree), {}, '开发版没有离线浏览器时应允许自动发现')
+  assert.deepEqual(mediaEnvironment(tree, browser), {}, '未安装 browser 组件时不能传递不存在的路径')
   writeFileSync(browser, '')
   assert.equal(mediaEnvironment(tree, browser).DSH_MEDIA_BROWSER, browser)
 

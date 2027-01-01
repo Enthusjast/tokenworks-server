@@ -1,0 +1,7 @@
+{
+  "meta": { "title": "Antigravity CLI（自选）" },
+  "title": "Antigravity CLI（自选）",
+  "consent": "本插件仅面向账号归属地在 Antigravity 支持地区、年满 18 岁、使用个人额度的师生自选开启。开启后，您确认发送的提问文本将发送至 Google（适用消费者服务条款）。",
+  "degradedNotice": "当前隔离等级为 degraded：因 agy CLI 启动期无法完全禁用内置联网与子代理，检测到这类活动会立即停止回答。两条路径都不传入工作区：旁问不提供任何工具，且每次外发都需您确认；在模型列表里选用 Antigravity 模型时，词元工坊会经本机 127.0.0.1 工具桥提供除邮件、微信、本地记忆和旁问之外的工具，调用仍由词元工坊确认并执行。",
+  "quotaUnavailable": "暂时读不到"
+}

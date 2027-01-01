@@ -35,6 +35,9 @@ const distribution = readDistribution(root)
 const entries = bundledPlugins(distribution)
 if (!process.env.DSH_OFFICE_PYTHON) throw Error('Build Studio with the official bundled DSH_OFFICE_PYTHON')
 let studioBuild = stageStudio(join(root, 'edition/plugins/dsh-knowledge-studio'), output)
+// Studio 独立构建和最终运行包使用同一份三平台浏览器锁。
+const browserLock = join(root, 'edition/desktop/media-browser.lock.json')
+cpSync(browserLock, join(studioBuild, 'packages/artifact-services/media-browser.lock.json'))
 // These packages keep their frozen dependency, bundle, license and protocol checks in isolated build roots.
 const isolatedBuilds = new Map()
 for (const entry of entries.filter(entry => entry.isolatedBuild)) {
@@ -97,7 +100,10 @@ for (const entry of entries) {
       const patches = await applyBuildPatchSet(root, patchSet('@remotion/renderer'), join(destination, 'node_modules'))
       writeFileSync(join(destination, 'runtime-patches.json'), JSON.stringify(patches, null, 2) + '\n')
       // Mac 的浏览器是带框架链接的应用包，不进逐文件登记的运行时目录，由打包放到应用的 Resources/media-browser。
-      await prepareMediaBrowser(process.platform === 'darwin' ? join(output, 'media-browser') : join(destination, 'media/browser'), mediaCache)
+      cpSync(browserLock, join(destination, 'media-browser.lock.json'))
+      const browserDir = process.platform === 'darwin' ? join(output, 'media-browser') : join(destination, 'media/browser')
+      if (process.env.TOKENWORKS_BUNDLE_BROWSER === '1') await prepareMediaBrowser(browserDir, mediaCache)
+      else if (process.platform === 'darwin') mkdirSync(browserDir, { recursive: true }) // electron-builder 的固定来源目录
       await prepareLocalTranscription(join(destination, 'media/transcription'), mediaCache)
     }
   } else if (isolatedBuilds.has(entry.id)) {
@@ -205,7 +211,7 @@ const patch = [
   // 师生在「插件 → 内置插件配置」打开时写进自己的配置档，那一层在这之后，仍然生效。
   { id: 'ui-cua', config: { enabled: false } },
   { insert: [{id:'eduwork-desktop-services',name:'@eduwork/dsh-desktop-pet/desktop-services'}, {id:'eduwork-plugin-notifications',name:'@eduwork/dsh-desktop-pet/notifications'}] },
-  ...distribution.patches.filter(({ id }) => ['agent-default-model', 'session-title-llm', 'llm-deepseek', 'llm-deepseek-account', 'subagent'].includes(id)),
+  ...distribution.patches.filter(({ id }) => ['agent-default-model', 'session-title-llm', 'llm-deepseek', 'llm-deepseek-account', 'subagent', 'ui-workspace'].includes(id)),
   // 预设 id 从 tw- 改为 ustc-：旧会话记录和已保存的默认值经别名找到新预设。
   { id: 'agent-preset-registry', config: { default: distribution.agentPresetDefaults.default, aliases: distribution.agentPresetAliases } },
   { insert: entries.map(entry => cordisEntry(entry.id === 'dsh-artifact-services' ? { ...entry, name: `${entry.name}/dsh` } : entry)) },

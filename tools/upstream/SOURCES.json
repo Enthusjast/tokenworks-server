@@ -87,14 +87,7 @@
       "path": "edition/shared/software-update-protocol.mjs",
       "commit": "1d375d8834a91dca6d954d954cd0ba9850eaf5b5",
       "upstreamSHA256": "87aaa470947176d7a3b1cc38a8c28037984f0c86981590d2884002e709cdd79f",
-      "localChange": "在官方桌面接入已验签学校配置、离线导入和隔离的软件更新验收。 校验封装的 nightly 通道和独立发行标识。 新增 verifiedComponentRelease：按需组件的签名清单，沿用同一把钥匙、渠道前缀与过期规则。"
-    },
-    {
-      "source": "dsh-desktop/internal/updater/updater.go",
-      "path": "edition/shared/software-update-protocol.mjs",
-      "commit": "1d375d8834a91dca6d954d954cd0ba9850eaf5b5",
-      "upstreamSHA256": "91344eff700e5e673e464965e22bbaad11655565e444498a21d0c415a91ffa0f",
-      "localChange": "在官方桌面接入已验签学校配置、离线导入和隔离的软件更新验收。 校验封装的 nightly 通道和独立发行标识。 新增 verifiedComponentRelease：按需组件的签名清单，沿用同一把钥匙、渠道前缀与过期规则。"
+      "localChange": "在官方桌面接入已验签学校配置、离线导入和隔离的软件更新验收。 校验封装的 nightly 通道和独立发行标识。"
     },
     {
       "source": "dsh-plugins/activity-insights-native/LICENSE",
@@ -522,7 +515,7 @@
       "path": "edition/plugins/dsh-component-inventory/lib/product-inventory.js",
       "upstreamSHA256": "ef7ca5e93935532f067007f90030ab8e3f952c7b9ba805b78cb9d99c613e6549",
       "commit": "1d375d8834a91dca6d954d954cd0ba9850eaf5b5",
-      "localChange": "从随包元数据与本地组件状态生成只读清单，不返回账号配置或用户路径。"
+      "localChange": "从随包元数据与本地组件状态生成只读清单，不返回账号配置或用户路径。按实际浏览器来源显示系统、缓存与待下载状态，不暴露本机路径。"
     },
     {
       "source": "dsh-plugins/component-inventory-native/lib/typert-schemas.js",
@@ -566,7 +559,7 @@
       "path": "edition/plugins/dsh-component-inventory/test/product-inventory.test.mjs",
       "upstreamSHA256": "19f9562d38687e4ff1496855784ff9f1691a52c3e377b58b082e02285cfa0add",
       "commit": "1d375d8834a91dca6d954d954cd0ba9850eaf5b5",
-      "localChange": "更新受影响的行为验证：从随包元数据与本地组件状态生成只读清单，不返回账号配置或用户路径。"
+      "localChange": "更新受影响的行为验证：从随包元数据与本地组件状态生成只读清单，不返回账号配置或用户路径。按实际浏览器来源显示系统、缓存与待下载状态，不暴露本机路径。"
     },
     {
       "source": "LICENSE",
@@ -1265,7 +1258,7 @@
       "path": "edition/plugins/dsh-knowledge-studio/package-lock.json",
       "upstreamSHA256": "3a6f162788c76a629f9a0324543786d156623dfd72349e18675519b36b80ff57",
       "commit": "d4285b4bbdb25bc0cc9aaa8a669e4458c7777644",
-      "localChange": "锁定本仓构建所需依赖与官方兼容范围，保留原包标识和许可证。"
+      "localChange": "锁定本仓构建所需依赖与官方兼容范围，保留原包标识和许可证。支持系统浏览器、按需校验下载及离线随包，使用锁定的 yauzl 3.4.0 解压。"
     },
     {
       "source": "packages/dsh-knowledge-studio/package.json",
@@ -1299,7 +1292,7 @@
       "path": "edition/plugins/dsh-knowledge-studio/packages/artifact-services/THIRD_PARTY_NOTICES.md",
       "upstreamSHA256": "c8022da9d79fe209f5442255489e0cd84d45b11554d345b7f9735dd2e462b283",
       "commit": "1d375d8834a91dca6d954d954cd0ba9850eaf5b5",
-      "localChange": "保留第三方署名与许可证，补充本仓维护及运行时适配说明。"
+      "localChange": "保留第三方署名与许可证，补充本仓维护及运行时适配说明。支持系统浏览器、按需校验下载及离线随包，使用锁定的 yauzl 3.4.0 解压。"
     },
     {
       "source": "packages/dsh-knowledge-studio/packages/artifact-services/contracts/presentation-metrics.json",
@@ -1437,13 +1430,13 @@
       "source": "packages/dsh-knowledge-studio/packages/artifact-services/lib/remotion.js",
       "path": "edition/plugins/dsh-knowledge-studio/packages/artifact-services/lib/remotion.js",
       "upstreamSHA256": "d22dacb6566d05363fcdb06532b218eb4dea71c553f99769c0a070930817fb6d",
-      "localChange": "新增严格限定在 tmpdir 内的 removeTempBundleDir 清理函数，在 selectComposition 失败及渲染结束后清理 Remotion 临时打包目录。"
+      "localChange": "新增严格限定在 tmpdir 内的 removeTempBundleDir 清理函数，在 selectComposition 失败及渲染结束后清理 Remotion 临时打包目录。支持系统浏览器、按需校验下载及离线随包，使用锁定的 yauzl 3.4.0 解压。"
     },
     {
       "source": "packages/dsh-knowledge-studio/packages/artifact-services/lib/runtime.js",
       "path": "edition/plugins/dsh-knowledge-studio/packages/artifact-services/lib/runtime.js",
       "upstreamSHA256": "f5002c6a0255c3c3a8f13f95ae03b080b1502ef2dfe9ac763a7e924340389493",
-      "localChange": "在本仓构建 Studio；官方 Office/媒体工具执行器、Ladybug 子进程、随包 Python/Chromium/转写资源；macOS 的 Chromium 在应用 Resources/media-browser，FFmpeg 的库路径。"
+      "localChange": "在本仓构建 Studio；官方 Office/媒体工具执行器、Ladybug 子进程、随包 Python/Chromium/转写资源；macOS 的 Chromium 在应用 Resources/media-browser，FFmpeg 的库路径。支持系统浏览器、按需校验下载及离线随包，使用锁定的 yauzl 3.4.0 解压。"
     },
     {
       "source": "packages/dsh-knowledge-studio/packages/artifact-services/lib/skills.js",
@@ -1620,7 +1613,7 @@
       "path": "edition/plugins/dsh-knowledge-studio/packages/artifact-services/package.json",
       "upstreamSHA256": "a61de87d731048fb50258d1c8bc3862df9bfc5cdd325fec576392e806a36b44a",
       "commit": "d4285b4bbdb25bc0cc9aaa8a669e4458c7777644",
-      "localChange": "锁定本仓构建所需依赖与官方兼容范围，保留原包标识和许可证。"
+      "localChange": "锁定本仓构建所需依赖与官方兼容范围，保留原包标识和许可证。支持系统浏览器、按需校验下载及离线随包，使用锁定的 yauzl 3.4.0 解压。"
     },
     {
       "source": "packages/dsh-knowledge-studio/packages/artifact-services/python/dsh_office/__init__.py",
@@ -2394,7 +2387,8 @@
     {
       "source": "packages/dsh-knowledge-studio/test/media-runtime.test.mjs",
       "path": "edition/plugins/dsh-knowledge-studio/test/media-runtime.test.mjs",
-      "upstreamSHA256": "fd483969e469d1246a48f11da99b920e00ef99f50890f9838f9216ba6f1f4104"
+      "upstreamSHA256": "fd483969e469d1246a48f11da99b920e00ef99f50890f9838f9216ba6f1f4104",
+      "localChange": "支持系统浏览器、按需校验下载及离线随包，使用锁定的 yauzl 3.4.0 解压。"
     },
     {
       "source": "packages/dsh-knowledge-studio/test/media-timeline.test.mjs",
@@ -2485,7 +2479,7 @@
       "source": "packages/dsh-knowledge-studio/test/studio-runtime-isolation.test.mjs",
       "path": "edition/plugins/dsh-knowledge-studio/test/studio-runtime-isolation.test.mjs",
       "upstreamSHA256": "5bc558b31a45e0404385ae0997cf4fafe4537bfe906a0cefb32de67c431e28af",
-      "localChange": "更新受影响的行为验证：在本仓构建 Studio；官方 Office/媒体工具执行器、Ladybug 子进程、随包 Python/Chromium/转写资源。"
+      "localChange": "更新受影响的行为验证：在本仓构建 Studio；官方 Office/媒体工具执行器、Ladybug 子进程、随包 Python/Chromium/转写资源。支持系统浏览器、按需校验下载及离线随包，使用锁定的 yauzl 3.4.0 解压。"
     },
     {
       "source": "packages/dsh-knowledge-studio/test/studio-slides.test.mjs",
@@ -3133,7 +3127,8 @@
     {
       "source": "packages/dsh-mail/scripts/bundled-dependencies.mjs",
       "path": "edition/plugins/dsh-mail/scripts/bundled-dependencies.mjs",
-      "upstreamSHA256": "8bb49bc879650acf6a7c7ab42f99485557a46f75a803209e7963b4a6f99f9ef3"
+      "upstreamSHA256": "8bb49bc879650acf6a7c7ab42f99485557a46f75a803209e7963b4a6f99f9ef3",
+      "localChange": "2026-12-29 升级随包 mailparser 至 3.15.17、nodemailer 至 11.4.1、semver 至 7.8.6（移除存在 6 个高危 DoS 公告的 domutils 3.2.2），同步提升安全基线与回归断言。"
     },
     {
       "source": "packages/dsh-mail/scripts/check-doc-links.mjs",
@@ -3261,7 +3256,8 @@
     {
       "source": "packages/dsh-mail/test/bundled-dependencies.test.js",
       "path": "edition/plugins/dsh-mail/test/bundled-dependencies.test.js",
-      "upstreamSHA256": "6074f6644f445acc05b405381a37b60fe7cd915cd9e0dc7e10c9fab3c1c4ae54"
+      "upstreamSHA256": "6074f6644f445acc05b405381a37b60fe7cd915cd9e0dc7e10c9fab3c1c4ae54",
+      "localChange": "2026-12-29 升级随包 mailparser 至 3.15.17、nodemailer 至 11.4.1、semver 至 7.8.6（移除存在 6 个高危 DoS 公告的 domutils 3.2.2），同步提升安全基线与回归断言。"
     },
     {
       "source": "packages/dsh-mail/test/bundled-mail-regression.test.js",
@@ -3952,7 +3948,8 @@
       "source": "dsh-plugins/request-concurrency/lib/index.js",
       "path": "edition/plugins/dsh-request-concurrency/lib/index.js",
       "commit": "1d375d8834a91dca6d954d954cd0ba9850eaf5b5",
-      "upstreamSHA256": "917449a3b3a82b0d07d7564144915202f949567edd23891bfd6cb1e28ea7380e"
+      "upstreamSHA256": "917449a3b3a82b0d07d7564144915202f949567edd23891bfd6cb1e28ea7380e",
+      "localChange": "Exempt ACP channels (tokenworks-qoder, tokenworks-codex, tokenworks-antigravity) from the HTTP request FIFO so they use the dedicated shared ACP process pool without AB-BA tool-continuation deadlock."
     },
     {
       "source": "dsh-plugins/request-concurrency/lib/native.js",
@@ -4322,35 +4319,35 @@
       "path": "edition/plugins/dsh-tool-browser/README.md",
       "commit": "1d375d8834a91dca6d954d954cd0ba9850eaf5b5",
       "upstreamSHA256": "3335da10a023a84551dc3f2decc66366228a467404b6a19307efeae41e8be7ea",
-      "localChange": "Official desktop migration: private pinned package, shared bundled Chromium, active config API, isolated profile home, cancellation, DNS permission check, current tests and usage. Audit 2026-11-24 (A1, A3, L16): request-time private-network guard with per-session approved origins, Chromium sandbox on launch with a Linux-only fallback, untrusted wrapper that page text cannot close. 根据有效权限预设区分完全访问、自动审查与人工确认，自动审查保留私网防护。"
+      "localChange": "Official desktop migration: private pinned package, shared bundled Chromium, active config API, isolated profile home, cancellation, DNS permission check, current tests and usage. Audit 2026-11-24 (A1, A3, L16): request-time private-network guard with per-session approved origins, Chromium sandbox on launch with a Linux-only fallback, untrusted wrapper that page text cannot close. 根据有效权限预设区分完全访问、自动审查与人工确认，自动审查保留私网防护。 托管浏览器和搜索改用共享运行时的按需准备，优先系统浏览器并保持独立会话。"
     },
     {
       "source": "dsh-plugins/tool-browser/README_EN.md",
       "path": "edition/plugins/dsh-tool-browser/README_EN.md",
       "commit": "1d375d8834a91dca6d954d954cd0ba9850eaf5b5",
       "upstreamSHA256": "00596ac221dd4cebc04952f1e815e8b007fd5c8712427e3d72615e6756efcbb2",
-      "localChange": "Official desktop migration: private pinned package, shared bundled Chromium, active config API, isolated profile home, cancellation, DNS permission check, current tests and usage. Audit 2026-11-24 (A1, A3, L16): request-time private-network guard with per-session approved origins, Chromium sandbox on launch with a Linux-only fallback, untrusted wrapper that page text cannot close. 根据有效权限预设区分完全访问、自动审查与人工确认，自动审查保留私网防护。"
+      "localChange": "Official desktop migration: private pinned package, shared bundled Chromium, active config API, isolated profile home, cancellation, DNS permission check, current tests and usage. Audit 2026-11-24 (A1, A3, L16): request-time private-network guard with per-session approved origins, Chromium sandbox on launch with a Linux-only fallback, untrusted wrapper that page text cannot close. 根据有效权限预设区分完全访问、自动审查与人工确认，自动审查保留私网防护。 托管浏览器和搜索改用共享运行时的按需准备，优先系统浏览器并保持独立会话。"
     },
     {
       "source": "dsh-plugins/tool-browser/lib/core.js",
       "path": "edition/plugins/dsh-tool-browser/lib/core.js",
       "commit": "1d375d8834a91dca6d954d954cd0ba9850eaf5b5",
       "upstreamSHA256": "aed8c5676eed86978c1229ba45d9311465effb167aa4e7f919b3e8b3f6b1afbe",
-      "localChange": "Official desktop migration: private pinned package, shared bundled Chromium, active config API, isolated profile home, cancellation, DNS permission check, current tests and usage. Audit 2026-11-24 (A1, A3, L16): request-time private-network guard with per-session approved origins, Chromium sandbox on launch with a Linux-only fallback, untrusted wrapper that page text cannot close. Hardening 2026-11-26: classifyLocalNetwork separates verified public results from uncacheable indeterminate DNS timeouts/errors/fake-IPs."
+      "localChange": "Official desktop migration: private pinned package, shared bundled Chromium, active config API, isolated profile home, cancellation, DNS permission check, current tests and usage. Audit 2026-11-24 (A1, A3, L16): request-time private-network guard with per-session approved origins, Chromium sandbox on launch with a Linux-only fallback, untrusted wrapper that page text cannot close. Hardening 2026-11-26: classifyLocalNetwork separates verified public results from uncacheable indeterminate DNS timeouts/errors/fake-IPs. 托管浏览器和搜索改用共享运行时的按需准备，优先系统浏览器并保持独立会话。"
     },
     {
       "source": "dsh-plugins/tool-browser/lib/index.js",
       "path": "edition/plugins/dsh-tool-browser/lib/index.js",
       "commit": "1d375d8834a91dca6d954d954cd0ba9850eaf5b5",
       "upstreamSHA256": "07438af4acea5820ddbcc2406fca0d6a585cb4282eaa94aab7e3e18de771d3e7",
-      "localChange": "Official desktop migration: private pinned package, shared bundled Chromium, active config API, isolated profile home, cancellation, DNS permission check, current tests and usage. Audit 2026-11-24 (A1, A3, L16): request-time private-network guard with per-session approved origins, Chromium sandbox on launch with a Linux-only fallback, untrusted wrapper that page text cannot close. Audit L13: stamp the session profile on launch and remove profiles unused for 30 days at start. Audit A2: after the session reads mail or web content, navigate and web_fetch ask before opening an address that did not appear verbatim in that content. Hardening 2026-11-26: block service workers, bind live unrestricted predicate, approve only explicitly prompted calls, fresh-check click/type/screenshot and unlink withheld screenshots. 根据有效权限预设区分完全访问、自动审查与人工确认，自动审查保留私网防护。"
+      "localChange": "Official desktop migration: private pinned package, shared bundled Chromium, active config API, isolated profile home, cancellation, DNS permission check, current tests and usage. Audit 2026-11-24 (A1, A3, L16): request-time private-network guard with per-session approved origins, Chromium sandbox on launch with a Linux-only fallback, untrusted wrapper that page text cannot close. Audit L13: stamp the session profile on launch and remove profiles unused for 30 days at start. Audit A2: after the session reads mail or web content, navigate and web_fetch ask before opening an address that did not appear verbatim in that content. Hardening 2026-11-26: block service workers, bind live unrestricted predicate, approve only explicitly prompted calls, fresh-check click/type/screenshot and unlink withheld screenshots. 根据有效权限预设区分完全访问、自动审查与人工确认，自动审查保留私网防护。 托管浏览器和搜索改用共享运行时的按需准备，优先系统浏览器并保持独立会话。"
     },
     {
       "source": "dsh-plugins/tool-browser/lib/managed-browser.js",
       "path": "edition/plugins/dsh-tool-browser/lib/managed-browser.js",
       "commit": "1d375d8834a91dca6d954d954cd0ba9850eaf5b5",
       "upstreamSHA256": "e41871954f2c338f34e179bdd62e8bbea011a07e9133f2e412e6c178e576ae53",
-      "localChange": "Official desktop migration: private pinned package, shared bundled Chromium, active config API, isolated profile home, cancellation, DNS permission check, current tests and usage."
+      "localChange": "Official desktop migration: private pinned package, shared bundled Chromium, active config API, isolated profile home, cancellation, DNS permission check, current tests and usage. 托管浏览器和搜索改用共享运行时的按需准备，优先系统浏览器并保持独立会话。"
     },
     {
       "source": "dsh-plugins/tool-browser/lib/permission.js",
@@ -4377,7 +4374,7 @@
       "path": "edition/plugins/dsh-tool-browser/lib/search-provider.js",
       "commit": "1d375d8834a91dca6d954d954cd0ba9850eaf5b5",
       "upstreamSHA256": "602bd8ef14b8faa05599783ec3f661e6d0d583e82ab3c6d5de1dbae04ecbdc4f",
-      "localChange": "Official desktop migration: private pinned package, shared bundled Chromium, active config API, isolated profile home, cancellation, DNS permission check, current tests and usage. Audit 2026-11-24 (A1, A3, L16): request-time private-network guard with per-session approved origins, Chromium sandbox on launch with a Linux-only fallback, untrusted wrapper that page text cannot close."
+      "localChange": "Official desktop migration: private pinned package, shared bundled Chromium, active config API, isolated profile home, cancellation, DNS permission check, current tests and usage. Audit 2026-11-24 (A1, A3, L16): request-time private-network guard with per-session approved origins, Chromium sandbox on launch with a Linux-only fallback, untrusted wrapper that page text cannot close. 托管浏览器和搜索改用共享运行时的按需准备，优先系统浏览器并保持独立会话。"
     },
     {
       "source": "dsh-plugins/tool-browser/locale/en.json",
@@ -5742,20 +5739,6 @@
       "localChange": "更新受影响的行为验证：在官方桌面接入已验签学校配置、离线导入和隔离的软件更新验收。"
     },
     {
-      "source": "dsh-desktop/internal/updater/signature_test.go",
-      "path": "edition/plugins/tokenworks-desktop/test/software-update-protocol.test.mjs",
-      "commit": "1d375d8834a91dca6d954d954cd0ba9850eaf5b5",
-      "upstreamSHA256": "0c20f1bcd9c9954734d05c6b5fb69e36816e13be937cbdaae4d0fb4c148cf445",
-      "localChange": "更新受影响的行为验证：在官方桌面接入已验签学校配置、离线导入和隔离的软件更新验收。"
-    },
-    {
-      "source": "dsh-desktop/internal/updater/download.go",
-      "path": "edition/plugins/tokenworks-desktop/lib/software-update-feed.mjs",
-      "commit": "1d375d8834a91dca6d954d954cd0ba9850eaf5b5",
-      "upstreamSHA256": "dcf6dd83febe07863a11e123f70ac0bf8fd57669b38db9b1e581b2417e1a04b3",
-      "localChange": "在官方桌面接入已验签学校配置、离线导入和隔离的软件更新验收。 nightly 只读取封装的独立更新源。"
-    },
-    {
       "source": "dsh-plugins/workbench-native/LICENSE",
       "path": "edition/plugins/workbench-native/LICENSE",
       "upstreamSHA256": "eb7a1d713eb919b146787629e22e4c975cb701f529a65d4d7e0fcd417558bf1c",
@@ -5868,6 +5851,13 @@
       "upstreamSHA256": "eb91f3268f98c8f014ca4452cde779f749bbdda97e7b7460125bf2810af17a39",
       "excerpt": "Filename and ZIP signature validation; save via official fileActions, add lifecycle and outcome states.",
       "localChange": "使用官方持久化服务导入旧会话，保留备份和父子引用；诊断导出脱敏。"
+    },
+    {
+      "source": "TokenWorks 构建产物：@deepseek-ai/dsh-client-ui-workspace 0.3.0-rc.5（已含本仓 P14/P18/P20 工作区补丁）的 lib/client.js",
+      "path": "edition/plugins/tokenworks-session-tree/vendor/ui-workspace.0.3.0-rc.5.client.js",
+      "commit": "42235f1263a2e7bd2e07617d27f498dcbb77a261",
+      "upstreamSHA256": "ee02586743882160ea13d0bc3f48d8bc9d30e45570956d8d33b74e2e7bacdef8",
+      "localChange": "原样保存，供 scripts/adapt.mjs 生成 lib/client.js；官方源码 MIT，Copyright (c) 2026 DeepSeek。"
     }
   ],
   "updates": [
@@ -6817,6 +6807,11 @@
       "description": "自研代码许可与独立授权内容范围。"
     },
     {
+      "path": "docs/releases/unreleased/campus-035.feature.md",
+      "source": "词元工坊本仓新增文件",
+      "description": "发布说明：同步校园会话树、下一句建议、模型插件和浏览器按需准备。"
+    },
+    {
       "path": "docs/releases/unreleased/runtime-optional-component-checks.fix.md",
       "source": "词元工坊本仓新增文件",
       "description": "发布说明：修复旧版升级时因未安装按需组件而误回退。"
@@ -7025,6 +7020,11 @@
       "path": "edition/plugins/dsh-desktop-pet/test/secure-storage.test.mjs",
       "source": "词元工坊本仓新增文件",
       "description": "secure-storage 的请求校验、不可用时拒绝、basic_text 算不可用。"
+    },
+    {
+      "path": "edition/plugins/dsh-knowledge-studio/packages/artifact-services/lib/media-browser.js",
+      "source": "词元工坊本仓新增文件",
+      "description": "按平台发现浏览器，校验锁定的下载并在用户数据目录原子安装，供托管浏览器、搜索和媒体渲染使用。"
     },
     {
       "path": "edition/plugins/dsh-knowledge-studio/packages/artifact-services/media/transcription/WHISPER-CPP-LICENSE.txt",
@@ -7527,6 +7527,173 @@
       "description": "合并上游 pan17/dsh-wechat 0.16.2（工作步骤展示三档与 /steps、扫码登录可取消、DSH 0.2.2 模型路由、关停时不留计时器）；保留本校默认「简洁」档与原有修改。"
     },
     {
+      "path": "edition/plugins/tokenworks-antigravity/README.md",
+      "source": "词元工坊本仓新增文件",
+      "description": "Antigravity 插件中文说明。"
+    },
+    {
+      "path": "edition/plugins/tokenworks-antigravity/README_EN.md",
+      "source": "词元工坊本仓新增文件",
+      "description": "Antigravity 插件英文说明。"
+    },
+    {
+      "path": "edition/plugins/tokenworks-antigravity/assets/icon.svg",
+      "source": "Antigravity 单色标志",
+      "description": "Antigravity 插件插件图标。"
+    },
+    {
+      "path": "edition/plugins/tokenworks-antigravity/cordis.patch.yml",
+      "source": "词元工坊本仓新增文件",
+      "description": "Antigravity 插件加载配置。"
+    },
+    {
+      "path": "edition/plugins/tokenworks-antigravity/lib/acp-context.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "转发共享的 ACP 模型窗口与容量检查。"
+    },
+    {
+      "path": "edition/plugins/tokenworks-antigravity/lib/acp-process-pool.mjs",
+      "source": "词元工坊 v0.3.5（af7dfb74）",
+      "description": "随上游正式版同步的 tokenworks-antigravity 插件文件。"
+    },
+    {
+      "path": "edition/plugins/tokenworks-antigravity/lib/acp-tools.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "转发外部模型共用的宿主工具过滤规则，打包时替换为共享实现。"
+    },
+    {
+      "path": "edition/plugins/tokenworks-antigravity/lib/acp.js",
+      "source": "词元工坊本仓新增文件",
+      "description": "Antigravity 插件ACP通信。"
+    },
+    {
+      "path": "edition/plugins/tokenworks-antigravity/lib/browser-login.js",
+      "source": "词元工坊 v0.3.5（af7dfb74）",
+      "description": "随上游正式版同步的 tokenworks-antigravity 插件文件。"
+    },
+    {
+      "path": "edition/plugins/tokenworks-antigravity/lib/client.js",
+      "source": "词元工坊本仓新增文件",
+      "description": "Antigravity 插件设置页面。",
+      "localChange": "无头模式展示主动登录返回的 Google 授权链接及远程回调提示。"
+    },
+    {
+      "path": "edition/plugins/tokenworks-antigravity/lib/index.js",
+      "source": "词元工坊本仓新增文件",
+      "description": "Antigravity 插件插件入口。"
+    },
+    {
+      "path": "edition/plugins/tokenworks-antigravity/lib/installer.js",
+      "source": "词元工坊本仓新增文件",
+      "description": "Antigravity 插件CLI安装。"
+    },
+    {
+      "path": "edition/plugins/tokenworks-antigravity/lib/llm.js",
+      "source": "词元工坊本仓新增文件",
+      "description": "Antigravity 插件模型适配。"
+    },
+    {
+      "path": "edition/plugins/tokenworks-antigravity/lib/models.js",
+      "source": "词元工坊本仓新增文件",
+      "description": "Antigravity 插件模型列表。"
+    },
+    {
+      "path": "edition/plugins/tokenworks-antigravity/lib/offsets.js",
+      "source": "词元工坊本仓新增文件",
+      "description": "Antigravity 插件偏移量处理。"
+    },
+    {
+      "path": "edition/plugins/tokenworks-antigravity/lib/plugin.js",
+      "source": "词元工坊本仓新增文件",
+      "description": "Antigravity 插件生命周期。",
+      "localChange": "无头模式通过登录操作返回官方链接，不在服务器桌面打开或通过状态轮询返回。"
+    },
+    {
+      "path": "edition/plugins/tokenworks-antigravity/lib/quota.js",
+      "source": "词元工坊本仓新增文件",
+      "description": "Antigravity 插件额度查询。"
+    },
+    {
+      "path": "edition/plugins/tokenworks-antigravity/lib/sign-in.js",
+      "source": "词元工坊本仓新增文件",
+      "description": "Antigravity 插件登录。"
+    },
+    {
+      "path": "edition/plugins/tokenworks-antigravity/lib/tool-bridge.js",
+      "source": "词元工坊本仓新增文件",
+      "description": "Antigravity 插件工具桥。"
+    },
+    {
+      "path": "edition/plugins/tokenworks-antigravity/lib/transcript.js",
+      "source": "词元工坊本仓新增文件",
+      "description": "Antigravity 插件会话转换。"
+    },
+    {
+      "path": "edition/plugins/tokenworks-antigravity/lib/typert-schemas.js",
+      "source": "词元工坊本仓新增文件",
+      "description": "Antigravity 插件配置类型。"
+    },
+    {
+      "path": "edition/plugins/tokenworks-antigravity/lib/typert.host.js",
+      "source": "词元工坊本仓新增文件",
+      "description": "Antigravity 插件宿主类型。"
+    },
+    {
+      "path": "edition/plugins/tokenworks-antigravity/locale/en.json",
+      "source": "词元工坊本仓新增文件",
+      "description": "Antigravity 插件英文文案。"
+    },
+    {
+      "path": "edition/plugins/tokenworks-antigravity/locale/zh.json",
+      "source": "词元工坊本仓新增文件",
+      "description": "Antigravity 插件中文文案。"
+    },
+    {
+      "path": "edition/plugins/tokenworks-antigravity/package.json",
+      "source": "词元工坊本仓新增文件",
+      "description": "Antigravity 插件插件清单。"
+    },
+    {
+      "path": "edition/plugins/tokenworks-antigravity/test/acp.test.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "Antigravity 插件ACP测试。"
+    },
+    {
+      "path": "edition/plugins/tokenworks-antigravity/test/browser-login.test.mjs",
+      "source": "词元工坊 v0.3.5（af7dfb74）",
+      "description": "随上游正式版同步的 tokenworks-antigravity 插件文件。"
+    },
+    {
+      "path": "edition/plugins/tokenworks-antigravity/test/client.test.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "Antigravity 插件设置页测试。"
+    },
+    {
+      "path": "edition/plugins/tokenworks-antigravity/test/fake-acp.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "Antigravity 插件模拟CLI。"
+    },
+    {
+      "path": "edition/plugins/tokenworks-antigravity/test/harness.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "Antigravity 插件测试环境。"
+    },
+    {
+      "path": "edition/plugins/tokenworks-antigravity/test/llm.test.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "Antigravity 插件模型测试。"
+    },
+    {
+      "path": "edition/plugins/tokenworks-antigravity/test/offsets.test.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "Antigravity 插件偏移量测试。"
+    },
+    {
+      "path": "edition/plugins/tokenworks-antigravity/test/plugin.test.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "Antigravity 插件插件测试。"
+    },
+    {
       "path": "edition/plugins/tokenworks-bootstrap/lib/key-retry.js",
       "source": "词元工坊 v0.3.4（77a34d58）",
       "description": "随词元工坊 0.3.4 同步的插件文件。"
@@ -7545,6 +7712,153 @@
       "path": "edition/plugins/tokenworks-bootstrap/test/system-ca.test.mjs",
       "source": "词元工坊 v0.3.4（77a34d58）",
       "description": "随词元工坊 0.3.4 同步的插件文件。"
+    },
+    {
+      "path": "edition/plugins/tokenworks-codex/README.md",
+      "source": "词元工坊本仓新增文件",
+      "description": "Codex 插件启用、外发和清理说明。"
+    },
+    {
+      "path": "edition/plugins/tokenworks-codex/README_EN.md",
+      "source": "词元工坊本仓新增文件",
+      "description": "Codex 插件英文使用说明。"
+    },
+    {
+      "path": "edition/plugins/tokenworks-codex/assets/icon.svg",
+      "source": "词元工坊本仓新增文件",
+      "description": "Codex 插件自适应单色图标。"
+    },
+    {
+      "path": "edition/plugins/tokenworks-codex/cordis.patch.yml",
+      "source": "词元工坊本仓新增文件",
+      "description": "Codex 插件独立 profile 挂载配置（随包加载，插件页可见）。"
+    },
+    {
+      "path": "edition/plugins/tokenworks-codex/lib/acp-context.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "转发共享的 ACP 模型窗口与容量检查。"
+    },
+    {
+      "path": "edition/plugins/tokenworks-codex/lib/acp-process-pool.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "Shared atomic ACP process pool with RAM-tiered limits, main-session reservation, and priority queue."
+    },
+    {
+      "path": "edition/plugins/tokenworks-codex/lib/acp-tools.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "转发外部模型共用的宿主工具过滤规则，打包时替换为共享实现。"
+    },
+    {
+      "path": "edition/plugins/tokenworks-codex/lib/acp.js",
+      "source": "词元工坊本仓新增文件",
+      "description": "桌面版和试验客户端共用的只读 ACP 会话。"
+    },
+    {
+      "path": "edition/plugins/tokenworks-codex/lib/browser-login.js",
+      "source": "词元工坊 v0.3.5（af7dfb74）",
+      "description": "随上游正式版同步的 tokenworks-codex 插件文件。"
+    },
+    {
+      "path": "edition/plugins/tokenworks-codex/lib/client.js",
+      "source": "词元工坊本仓新增文件",
+      "description": "插件 → Codex 双语设置、登录与模型开关页面。",
+      "localChange": "无头模式展示主动登录返回的 OpenAI 授权链接及远程回调提示。"
+    },
+    {
+      "path": "edition/plugins/tokenworks-codex/lib/host.js",
+      "source": "词元工坊本仓新增文件",
+      "description": "Codex 宿主逻辑（登录、模型注册、ask_codex 与生命周期）。",
+      "localChange": "无头模式通过登录操作返回官方链接，不在服务器桌面打开或通过状态轮询返回。"
+    },
+    {
+      "path": "edition/plugins/tokenworks-codex/lib/index.js",
+      "source": "词元工坊本仓新增文件",
+      "description": "Codex 插件入口和宿主子进程适配。"
+    },
+    {
+      "path": "edition/plugins/tokenworks-codex/lib/installer.js",
+      "source": "词元工坊本仓新增文件",
+      "description": "One-click locked-version npm installer for codex-acp and codex CLI without modifying PATH."
+    },
+    {
+      "path": "edition/plugins/tokenworks-codex/lib/llm.js",
+      "source": "词元工坊本仓新增文件",
+      "description": "Codex 模型列表 LlmAdapter 适配器。"
+    },
+    {
+      "path": "edition/plugins/tokenworks-codex/lib/models.js",
+      "source": "词元工坊本仓新增文件",
+      "description": "Codex 模型与思考强度持久化。"
+    },
+    {
+      "path": "edition/plugins/tokenworks-codex/lib/plugin.js",
+      "source": "词元工坊本仓新增文件",
+      "description": "单次问答、逐次确认和取消。"
+    },
+    {
+      "path": "edition/plugins/tokenworks-codex/lib/quota.js",
+      "source": "词元工坊本仓新增文件",
+      "description": "Parses ACP quota/status snapshots and detects 100% usage exhaustion."
+    },
+    {
+      "path": "edition/plugins/tokenworks-codex/lib/sign-in.js",
+      "source": "词元工坊本仓新增文件",
+      "description": "Codex 适配器/CLI 查找与隔离 CODEX_HOME 终端登录脚本。"
+    },
+    {
+      "path": "edition/plugins/tokenworks-codex/lib/tool-bridge.js",
+      "source": "词元工坊本仓新增文件",
+      "description": "Local 127.0.0.1 HTTP MCP tool bridge for Codex model sessions."
+    },
+    {
+      "path": "edition/plugins/tokenworks-codex/lib/transcript.js",
+      "source": "词元工坊本仓新增文件",
+      "description": "Multi-turn conversation and tool transcript writer with sensitive-tool filtering."
+    },
+    {
+      "path": "edition/plugins/tokenworks-codex/lib/typert-schemas.js",
+      "source": "词元工坊本仓新增文件",
+      "description": "Codex 插件宿主远程方法描述。"
+    },
+    {
+      "path": "edition/plugins/tokenworks-codex/lib/typert.host.js",
+      "source": "词元工坊本仓新增文件",
+      "description": "Codex 插件 dsh-typert-loader 宿主清单。"
+    },
+    {
+      "path": "edition/plugins/tokenworks-codex/locale/en.json",
+      "source": "词元工坊本仓新增文件",
+      "description": "插件英文说明。"
+    },
+    {
+      "path": "edition/plugins/tokenworks-codex/locale/zh.json",
+      "source": "词元工坊本仓新增文件",
+      "description": "插件中文说明。"
+    },
+    {
+      "path": "edition/plugins/tokenworks-codex/package.json",
+      "source": "词元工坊本仓新增文件",
+      "description": "Codex 插件包信息。"
+    },
+    {
+      "path": "edition/plugins/tokenworks-codex/test/browser-login.test.mjs",
+      "source": "词元工坊 v0.3.5（af7dfb74）",
+      "description": "随上游正式版同步的 tokenworks-codex 插件文件。"
+    },
+    {
+      "path": "edition/plugins/tokenworks-codex/test/client.test.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "Codex 设置与登录页面单测。"
+    },
+    {
+      "path": "edition/plugins/tokenworks-codex/test/llm.test.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "Codex LlmAdapter 与 Typert 宿主清单契约测试。"
+    },
+    {
+      "path": "edition/plugins/tokenworks-codex/test/plugin.test.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "工具授权、并发和停用测试。"
     },
     {
       "path": "edition/plugins/tokenworks-desktop/NOTICE",
@@ -7647,6 +7961,16 @@
       "description": "锁定本仓构建所需依赖与官方兼容范围，保留原包标识和许可证。"
     },
     {
+      "path": "edition/plugins/tokenworks-desktop/src/acp-context-meter.js",
+      "source": "词元工坊本仓新增文件",
+      "description": "三个 ACP 模型的上下文占用圆环和分类明细。"
+    },
+    {
+      "path": "edition/plugins/tokenworks-desktop/src/acp-context-model.js",
+      "source": "词元工坊本仓新增文件",
+      "description": "按当前模型的窗口与本地上下文分类估算占用。"
+    },
+    {
       "path": "edition/plugins/tokenworks-desktop/src/client-model.js",
       "source": "TokenWorks 官方桌面迁移中的本仓新增文件",
       "description": "在官方桌面接入已验签学校配置、离线导入和隔离的软件更新验收。"
@@ -7710,6 +8034,11 @@
       "path": "edition/plugins/tokenworks-desktop/src/workspace-skills-model.js",
       "source": "TokenWorks 2026-11-29 安全审计 A4 新增文件",
       "description": "确认条要显示哪些技能（暂不启用、内容改动后重新询问）。"
+    },
+    {
+      "path": "edition/plugins/tokenworks-desktop/test/acp-context.test.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "上下文估算、模型切换、缩减和原生读数优先测试。"
     },
     {
       "path": "edition/plugins/tokenworks-desktop/test/authenticode-fixture.mjs",
@@ -7812,6 +8141,71 @@
       "description": "确认条显示规则的测试。"
     },
     {
+      "path": "edition/plugins/tokenworks-next-turn-ghost/LICENSE",
+      "source": "词元工坊本仓新增文件",
+      "description": "第一方插件的 MIT 许可（Copyright (c) 2026 USTC TokenWorks contributors）。"
+    },
+    {
+      "path": "edition/plugins/tokenworks-next-turn-ghost/NOTICE.md",
+      "source": "词元工坊本仓新增文件",
+      "description": "来源与归属：说明隐藏引用定义这个约定参考了 ryan9611/dsh-next-turn-ghost（MIT），本仓代码为自写，并保留其许可全文。"
+    },
+    {
+      "path": "edition/plugins/tokenworks-next-turn-ghost/README.md",
+      "source": "词元工坊本仓新增文件",
+      "description": "插件说明：机制、隐私与成本、长度、按键接管条件、DOM 选择器与底座升级风险点。"
+    },
+    {
+      "path": "edition/plugins/tokenworks-next-turn-ghost/README_EN.md",
+      "source": "词元工坊本仓新增文件",
+      "description": "插件说明的英文版。"
+    },
+    {
+      "path": "edition/plugins/tokenworks-next-turn-ghost/lib/client.js",
+      "source": "词元工坊本仓新增文件",
+      "description": "客户端：解析隐藏引用定义、在空输入框显示灰字、Tab 只填草稿、设置页。"
+    },
+    {
+      "path": "edition/plugins/tokenworks-next-turn-ghost/lib/index.js",
+      "source": "词元工坊本仓新增文件",
+      "description": "宿主端：注册系统提示词段落与设置页策略，不注册路由、不调模型。"
+    },
+    {
+      "path": "edition/plugins/tokenworks-next-turn-ghost/lib/prompt.js",
+      "source": "词元工坊本仓新增文件",
+      "description": "宿主端纯逻辑：常量、配置读取、会话筛选、指令文案。"
+    },
+    {
+      "path": "edition/plugins/tokenworks-next-turn-ghost/locale/en.json",
+      "source": "词元工坊本仓新增文件",
+      "description": "插件元数据的英文语言包。"
+    },
+    {
+      "path": "edition/plugins/tokenworks-next-turn-ghost/locale/zh.json",
+      "source": "词元工坊本仓新增文件",
+      "description": "插件元数据的中文语言包。"
+    },
+    {
+      "path": "edition/plugins/tokenworks-next-turn-ghost/package.json",
+      "source": "词元工坊本仓新增文件",
+      "description": "插件包清单：包名、入口、测试脚本、DSH 版本范围与客户端入口。"
+    },
+    {
+      "path": "edition/plugins/tokenworks-next-turn-ghost/test/behavior.test.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "单测：按键接管、灰字可见条件、设置读取、会话筛选与指令文案。"
+    },
+    {
+      "path": "edition/plugins/tokenworks-next-turn-ghost/test/load-client.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "单测辅助：在 Node 里加载浏览器端的 lib/client.js。"
+    },
+    {
+      "path": "edition/plugins/tokenworks-next-turn-ghost/test/parse.test.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "单测：解析的对抗性用例、码点安全截断、最后一条助手文本的挑选。"
+    },
+    {
       "path": "edition/plugins/tokenworks-qoder/README.md",
       "source": "词元工坊本仓新增文件",
       "description": "Qoder 插件说明：行为、开启与登录、清理、测试和尚未核实的事项。"
@@ -7827,6 +8221,16 @@
       "description": "Qoder 插件图标：Qoder 的官方标志（负责人提供），去掉浅色底板做成透明底遮罩，浅色主题用黑标、深色主题用白标。"
     },
     {
+      "path": "edition/plugins/tokenworks-qoder/lib/acp-process-pool.mjs",
+      "source": "词元工坊 v0.3.5（af7dfb74）",
+      "description": "随上游正式版同步的 tokenworks-qoder 插件文件。"
+    },
+    {
+      "path": "edition/plugins/tokenworks-qoder/lib/acp-tools.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "转发外部模型共用的宿主工具过滤规则，打包时替换为共享实现。"
+    },
+    {
       "path": "edition/plugins/tokenworks-qoder/lib/acp.js",
       "source": "词元工坊本仓新增文件",
       "description": "以 ACP 方式运行 Qoder CLI：启动、收发、隔离检查和结束。"
@@ -7835,6 +8239,11 @@
       "path": "edition/plugins/tokenworks-qoder/lib/browser-login.js",
       "source": "词元工坊本仓新增文件",
       "description": "在后台运行 qodercn login，由 Qoder 打开浏览器登录。"
+    },
+    {
+      "path": "edition/plugins/tokenworks-qoder/lib/cli-version.js",
+      "source": "词元工坊本仓新增文件",
+      "description": "登录后读一次 Qoder CLI 版本，比测试过的旧就提示更新。"
     },
     {
       "path": "edition/plugins/tokenworks-qoder/lib/client.js",
@@ -7947,6 +8356,11 @@
       "description": "Qoder SDK 未用依赖的占位模块。"
     },
     {
+      "path": "edition/plugins/tokenworks-qoder/test/cli-version.test.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "Qoder CLI 版本检查与更新的单测。"
+    },
+    {
       "path": "edition/plugins/tokenworks-qoder/test/client.test.mjs",
       "source": "词元工坊本仓新增文件",
       "description": "Qoder 页面各状态的单测。"
@@ -8000,6 +8414,71 @@
       "path": "edition/plugins/tokenworks-qoder/test/traces.mjs",
       "source": "词元工坊本仓新增文件",
       "description": "模拟 Qoder CLI 留下的记录和日志。"
+    },
+    {
+      "path": "edition/plugins/tokenworks-session-tree/LICENSE",
+      "source": "词元工坊本仓新增文件",
+      "description": "tokenworks-session-tree 适配：LICENSE"
+    },
+    {
+      "path": "edition/plugins/tokenworks-session-tree/NOTICE.md",
+      "source": "词元工坊本仓新增文件",
+      "description": "tokenworks-session-tree 适配：NOTICE.md"
+    },
+    {
+      "path": "edition/plugins/tokenworks-session-tree/README.md",
+      "source": "词元工坊本仓新增文件",
+      "description": "tokenworks-session-tree 适配：README.md"
+    },
+    {
+      "path": "edition/plugins/tokenworks-session-tree/README_EN.md",
+      "source": "词元工坊本仓新增文件",
+      "description": "tokenworks-session-tree 适配：README_EN.md"
+    },
+    {
+      "path": "edition/plugins/tokenworks-session-tree/lib/client.js",
+      "source": "词元工坊本仓新增文件",
+      "description": "tokenworks-session-tree 适配：client.js"
+    },
+    {
+      "path": "edition/plugins/tokenworks-session-tree/lib/index.js",
+      "source": "词元工坊本仓新增文件",
+      "description": "tokenworks-session-tree 适配：index.js"
+    },
+    {
+      "path": "edition/plugins/tokenworks-session-tree/locale/en.json",
+      "source": "词元工坊本仓新增文件",
+      "description": "tokenworks-session-tree 适配：en.json"
+    },
+    {
+      "path": "edition/plugins/tokenworks-session-tree/locale/zh.json",
+      "source": "词元工坊本仓新增文件",
+      "description": "tokenworks-session-tree 适配：zh.json"
+    },
+    {
+      "path": "edition/plugins/tokenworks-session-tree/package.json",
+      "source": "词元工坊本仓新增文件",
+      "description": "tokenworks-session-tree 适配：package.json"
+    },
+    {
+      "path": "edition/plugins/tokenworks-session-tree/scripts/adapt.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "tokenworks-session-tree 适配：adapt.mjs"
+    },
+    {
+      "path": "edition/plugins/tokenworks-session-tree/src/hst-runtime.js",
+      "source": "词元工坊本仓新增文件",
+      "description": "tokenworks-session-tree 适配：hst-runtime.js"
+    },
+    {
+      "path": "edition/plugins/tokenworks-session-tree/src/hst.css",
+      "source": "词元工坊本仓新增文件",
+      "description": "tokenworks-session-tree 适配：hst.css"
+    },
+    {
+      "path": "edition/plugins/tokenworks-session-tree/test/hst.test.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "tokenworks-session-tree 适配：hst.test.mjs"
     },
     {
       "path": "edition/plugins/workbench-native/NOTICE",
@@ -8562,6 +9041,21 @@
       "description": "Runtime API 的无依赖客户端（Node 内置模块）：Unix 套接字或 http(s)、SSE 事件流、产物下载。"
     },
     {
+      "path": "edition/shared/acp-context.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "ACP 模型窗口与发送前容量检查。"
+    },
+    {
+      "path": "edition/shared/acp-process-pool.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "三通道 ACP 共享进程并发池：启动前原子占位、按物理内存分档、主会话预留与优先排队。"
+    },
+    {
+      "path": "edition/shared/acp-tools.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "Qoder、Antigravity 和 Codex 共用的宿主工具过滤规则。"
+    },
+    {
       "path": "edition/shared/atomic-write.d.mts",
       "source": "词元工坊本仓新增文件",
       "description": "共享原子写模块的 TypeScript 类型声明，供独立编译的插件在源码树中引用。"
@@ -8742,6 +9236,11 @@
       "description": "把一个 Runtime 版本写进 tokenworks-updates：跳转表、.sha256、签名清单，写前按客户端自己的校验核对。"
     },
     {
+      "path": "tools/test/acp-process-pool.test.mjs",
+      "source": "词元工坊本仓新增文件",
+      "description": "ACP 共享进程池与三插件端到端并发、停用零启动、强挂退出与双重限流无死锁回归测试。"
+    },
+    {
       "path": "tools/test/fixtures/runtime-installation.mjs",
       "source": "词元工坊本仓新增文件",
       "description": "集成测试共用的假安装：按打包方式摆好的真 CLI 与真监督进程，加一个只实现协议骨架的假 Host。"
@@ -8865,11 +9364,14 @@
   "firstPartyPlugins": [
     "dsh-export-pdf",
     "dsh-uicard",
+    "tokenworks-antigravity",
     "tokenworks-bootstrap",
+    "tokenworks-codex",
     "tokenworks-failure-report",
     "tokenworks-guide",
     "tokenworks-hero-scenes",
     "tokenworks-models",
+    "tokenworks-next-turn-ghost",
     "tokenworks-qoder",
     "tokenworks-remote",
     "tokenworks-skins",

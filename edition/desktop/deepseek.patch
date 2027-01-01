@@ -18,7 +18,7 @@ index 647602e083..5e90a93784 100644
  | [`python-docx`](https://github.com/python-openxml/python-docx) | 1.2.0 | MIT |
  | [`python-pptx`](https://github.com/scanny/python-pptx) | 1.0.2 | MIT |
 diff --git a/apps/desktop-host/src/index.ts b/apps/desktop-host/src/index.ts
-index 5e6fea219f..7465da93e8 100644
+index 5e6fea219f..6f357d4756 100644
 --- a/apps/desktop-host/src/index.ts
 +++ b/apps/desktop-host/src/index.ts
 @@ -5,7 +5,7 @@ import { parseArgs } from 'node:util'
@@ -40,7 +40,7 @@ index 5e6fea219f..7465da93e8 100644
  
  async function main(): Promise<void> {
    const runId = randomUUID() as PluginOperationRunId
-@@ -52,13 +55,29 @@ async function main(): Promise<void> {
+@@ -52,13 +55,30 @@ async function main(): Promise<void> {
    // Set before the launch-environment snapshot and profile evaluation; empty means the payload sits beside the runtime directory.
    process.env.DSH_PRIMARY_RUNTIME = process.argv[4] || join(runtimeDir, '..', 'runtime', 'primary-runtime')
    const installAnchor = join(runtimeDir, 'node_modules', '@deepseek-ai', 'dsh', 'package.json')
@@ -48,11 +48,12 @@ index 5e6fea219f..7465da93e8 100644
 +    const released = releaseShadowedPackages(projectDir, join(runtimeDir, 'node_modules', '@ustc', 'tokenworks-desktop', 'package.json'),
 +      new Date(), installAnchor)
 +    if (released.length > 0) console.error(`tokenworks-plugins: released profile packages the product bundles: ${released.join(', ')}`)
-+    const outdated = setAsideOutdatedCopies(projectDir, installAnchor)
-+    if (outdated.length > 0) console.error(`tokenworks-plugins: set aside profile copies that would replace shipped packages: ${outdated.join(', ')}`)
 +  } catch (error) {
 +    console.error(`tokenworks-plugins: shadowed packages not checked: ${(error as NodeJS.ErrnoException).code ?? 'error'}`)
 +  }
++  // A patched official copy left in the profile must stop this launch, before the profile Loader can import it.
++  const outdated = setAsideOutdatedCopies(projectDir, installAnchor)
++  if (outdated.length > 0) console.error(`tokenworks-plugins: set aside profile copies that would replace shipped packages: ${outdated.join(', ')}`)
 +  try {
 +    const paused = pauseUndeclaredPlugins(projectDir, getDshRuntimeVersion(),
 +      [join(runtimeDir, 'node_modules', '@ustc', 'tokenworks-desktop', 'package.json'), installAnchor])
@@ -71,7 +72,7 @@ index 5e6fea219f..7465da93e8 100644
      args: ['--no-open', '--host', '127.0.0.1', '--port', '0'],
      ...(pnpm === undefined ? {} : {
        packageManager: {
-@@ -78,8 +97,10 @@ async function main(): Promise<void> {
+@@ -78,8 +98,10 @@ async function main(): Promise<void> {
    const control: {
      updateTasks?: ReturnType<typeof installDesktopUpdateTaskControl>
      quitInspection?: ReturnType<typeof installDesktopQuitInspection>
@@ -82,7 +83,7 @@ index 5e6fea219f..7465da93e8 100644
      for (const abort of dragReads.values()) abort.abort()
      await Promise.allSettled(dragTasks)
      // Startup failure is reported by main; shutdown only owns a tree that booted.
-@@ -164,6 +185,17 @@ async function main(): Promise<void> {
+@@ -164,6 +186,17 @@ async function main(): Promise<void> {
    control.quitInspection = installDesktopQuitInspection(ctx)
    if (receiverPath !== undefined) ctx.provide('desktopFrameReceiver', { path: receiverPath })
    await ctx.plugin(sharedTexture)
@@ -338,10 +339,10 @@ index 0000000000..269d1f9e12
 +}
 diff --git a/apps/desktop-host/src/shadowed-packages.ts b/apps/desktop-host/src/shadowed-packages.ts
 new file mode 100644
-index 0000000000..c3f082eae0
+index 0000000000..3f5c3c2d65
 --- /dev/null
 +++ b/apps/desktop-host/src/shadowed-packages.ts
-@@ -0,0 +1,257 @@
+@@ -0,0 +1,264 @@
 +/**
 + * TokenWorks: release profile packages that shadow the packages the product bundles.
 + *
@@ -400,6 +401,7 @@ index 0000000000..c3f082eae0
 +  '@deepseek-ai/dsh-client-ui-sidebar',
 +  '@deepseek-ai/dsh-client-ui-skill',
 +  '@deepseek-ai/dsh-client-ui-workspace',
++  '@deepseek-ai/dsh-client-web',
 +  '@deepseek-ai/dsh-cordis-host-runner',
 +  '@deepseek-ai/dsh-cua-macos',
 +  '@deepseek-ai/dsh-experimental-session-search',
@@ -566,7 +568,8 @@ index 0000000000..c3f082eae0
 + * @param installAnchor - package.json of the official installation package.
 + * @param now - time naming the destination directory.
 + * @returns `name@version` of each copy moved (`name@unknown` for a patched copy without a readable version), in
-+ * directory order; a copy that could not be moved is left out.
++ * directory order; a non-critical copy that could not be moved is left out.
++ * @throws when a patched official package cannot be moved, because starting would load its unpatched profile copy.
 + */
 +export function setAsideOutdatedCopies(projectDir: string, installAnchor: string, now: Date = new Date()): string[] {
 +  const scope = '@deepseek-ai'
@@ -595,7 +598,12 @@ index 0000000000..c3f082eae0
 +      mkdirSync(destination, { recursive: true, mode: 0o700 })
 +      renameSync(join(scopeDir, entry), join(destination, entry))
 +      moved.push(`${name}@${mine ?? 'unknown'}`)
-+    } catch { /* a copy another program holds open stays; the compatibility check still refuses it */ }
++    } catch (error) {
++      if (patched) {
++        throw new Error(`tokenworks-plugins: cannot set aside patched official package ${name}; refusing to start with the profile copy active`, { cause: error })
++      }
++      // A non-critical copy another program holds open stays; the compatibility check still refuses an incompatible one.
++    }
 +  }
 +  return moved
 +}
@@ -844,10 +852,10 @@ index 0000000000..e9b8016255
 +})
 diff --git a/apps/desktop-host/tests/shadowed-packages.spec.ts b/apps/desktop-host/tests/shadowed-packages.spec.ts
 new file mode 100644
-index 0000000000..a4471484be
+index 0000000000..88b2484b47
 --- /dev/null
 +++ b/apps/desktop-host/tests/shadowed-packages.spec.ts
-@@ -0,0 +1,254 @@
+@@ -0,0 +1,288 @@
 +import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 +import { tmpdir } from 'node:os'
 +import { join } from 'node:path'
@@ -1101,6 +1109,40 @@ index 0000000000..a4471484be
 +  expect(readdirSync(join(projectDir, 'node_modules', '@deepseek-ai'))).toEqual(['dsh-session'])
 +  expect(readdirSync(join(projectDir, SET_ASIDE_DIRNAME, '2026-12-12T08-00-00-000Z', '@deepseek-ai')).sort())
 +    .toEqual(['dsh-host-authentication-token', 'dsh-permission-presets', 'dsh-sandbox-windows-acl', 'dsh-terminal'])
++})
++
++it('fails closed when mkdir cannot set aside a patched official package, without widening non-critical failures', () => {
++  const terminal = '@deepseek-ai/dsh-terminal'
++  const protectedCopy = installation({})
++  mkdirSync(join(protectedCopy.product, '..', '..', terminal), { recursive: true })
++  writeFileSync(join(protectedCopy.product, '..', '..', terminal, 'package.json'), JSON.stringify({ name: terminal, version: '0.2.2-rc.3' }))
++  protectedCopy.local(terminal, '0.2.3')
++  writeFileSync(join(protectedCopy.projectDir, SET_ASIDE_DIRNAME), 'not a directory\n')
++  expect(() => setAsideOutdatedCopies(protectedCopy.projectDir, protectedCopy.anchor))
++    .toThrow(`cannot set aside patched official package ${terminal}`)
++  expect(readFileSync(join(protectedCopy.projectDir, 'node_modules', terminal, 'index.js'), 'utf8')).toBe('// 0.2.3\n')
++
++  const nonCritical = installation({})
++  nonCritical.local('@deepseek-ai/dsh-session', '0.2.0-rc.2')
++  writeFileSync(join(nonCritical.projectDir, SET_ASIDE_DIRNAME), 'not a directory\n')
++  expect(setAsideOutdatedCopies(nonCritical.projectDir, nonCritical.anchor)).toEqual([])
++  expect(existsSync(join(nonCritical.projectDir, 'node_modules', '@deepseek-ai', 'dsh-session', 'index.js'))).toBe(true)
++})
++
++it('fails closed when rename cannot set aside a patched official package', () => {
++  const terminal = '@deepseek-ai/dsh-terminal'
++  const { projectDir, product, anchor, local } = installation({})
++  mkdirSync(join(product, '..', '..', terminal), { recursive: true })
++  writeFileSync(join(product, '..', '..', terminal, 'package.json'), JSON.stringify({ name: terminal, version: '0.2.2-rc.3' }))
++  local(terminal, '0.2.3')
++  const now = new Date('2026-12-27T08:00:00Z')
++  const occupied = join(projectDir, SET_ASIDE_DIRNAME, '2026-12-27T08-00-00-000Z', terminal)
++  mkdirSync(occupied, { recursive: true })
++  writeFileSync(join(occupied, 'keep'), 'destination already exists\n')
++
++  expect(() => setAsideOutdatedCopies(projectDir, anchor, now)).toThrow(`cannot set aside patched official package ${terminal}`)
++  expect(readFileSync(join(projectDir, 'node_modules', terminal, 'index.js'), 'utf8')).toBe('// 0.2.3\n')
++  expect(readFileSync(join(occupied, 'keep'), 'utf8')).toBe('destination already exists\n')
 +})
 diff --git a/apps/desktop-host/tests/update-tasks.spec.ts b/apps/desktop-host/tests/update-tasks.spec.ts
 new file mode 100644
@@ -2017,7 +2059,7 @@ index e3e494e11e..845004aae4 100644
  }
  
 diff --git a/apps/desktop/scripts/macos-runtime.ts b/apps/desktop/scripts/macos-runtime.ts
-index bc1c846b76..9bca592f81 100644
+index bc1c846b76..45ce033c45 100644
 --- a/apps/desktop/scripts/macos-runtime.ts
 +++ b/apps/desktop/scripts/macos-runtime.ts
 @@ -65,7 +65,13 @@ export async function signMacOSRuntime(
@@ -2035,7 +2077,7 @@ index bc1c846b76..9bca592f81 100644
    let hits = 0
    let misses = 0
    let next = 0
-@@ -79,7 +85,11 @@ export async function signMacOSRuntime(
+@@ -79,21 +85,36 @@ export async function signMacOSRuntime(
          || /^node_modules\/@deepseek-ai\/libreoffice-kit-darwin-(?:arm64|x64)\/bin\/[^/]+$/u.test(path)
        const entitlementsFile = isNode && arch === 'x64'
          ? 'node-x64-entitlements.plist' : 'jit-entitlements.plist'
@@ -2047,7 +2089,39 @@ index bc1c846b76..9bca592f81 100644
 +        : isPython ? join(import.meta.dirname, 'python-entitlements.plist') : undefined
        const file = join(root, path)
        const thin = ['cefaedfe', 'cffaedfe', 'feedface', 'feedfacf'].includes(magic(file))
-       if (cacheDirectory !== undefined && policy !== undefined && thin) {
+-      if (cacheDirectory !== undefined && policy !== undefined && thin) {
+-        if (await cachedMacOSSignature(file, cacheDirectory, policy(identifier, expected, entitlements))) hits++
+-        else misses++
+-      } else {
+-        await signMacOSRuntimeCode(file, identifier, expected, entitlements)
+-        verifyMacOSRuntimeCode(file, expected)
++      try {
++        if (cacheDirectory !== undefined && policy !== undefined && thin) {
++          if (await cachedMacOSSignature(file, cacheDirectory, policy(identifier, expected, entitlements))) hits++
++          else misses++
++        } else {
++          await signMacOSRuntimeCode(file, identifier, expected, entitlements)
++          verifyMacOSRuntimeCode(file, expected)
++        }
++      } catch (error) {
++        const detail = error instanceof Error ? error.message : String(error)
++        throw new Error(`desktop runtime: failed to sign ${path}: ${detail}`, { cause: error })
+       }
+     }
+   })
+   const results = await Promise.allSettled(workers)
+   const errors = results.filter(result => result.status === 'rejected').map(result => result.reason as unknown)
+-  if (errors.length > 0) throw new AggregateError(errors, 'desktop runtime: native signing failed')
++  if (errors.length > 0) {
++    for (const [index, error] of errors.entries()) {
++      const detail = error instanceof Error ? (error.stack ?? error.message) : String(error)
++      console.error(`desktop runtime: native signing error (${index + 1}/${errors.length}): ${detail}`)
++    }
++    throw new AggregateError(errors, 'desktop runtime: native signing failed')
++  }
+   if (cacheDirectory !== undefined) {
+     pruneMacOSSignatureCache(cacheDirectory)
+     console.info(`desktop macOS signing cache: ${hits} hits, ${misses} misses, ${files.length - hits - misses} uncached`)
 diff --git a/apps/desktop/scripts/package-macos.ts b/apps/desktop/scripts/package-macos.ts
 index 23087c72e6..ae80450016 100644
 --- a/apps/desktop/scripts/package-macos.ts
@@ -2822,18 +2896,51 @@ index 0000000000..0792de8098
 +await writeDesktopRuntimeAsync(root, metadata.release, [...metadata.sharedPackages.map(pkg => pkg.name), ...names], metadata)
 +await verifyDesktopRuntime(root, metadata.release.version)
 +console.log(`Sealed ${String(names.length)} bundled campus packages with the official runtime inventory`)
+diff --git a/apps/desktop/scripts/verify-macos-signature.d.mts b/apps/desktop/scripts/verify-macos-signature.d.mts
+index cf1434b2d2..ddabbb94f5 100644
+--- a/apps/desktop/scripts/verify-macos-signature.d.mts
++++ b/apps/desktop/scripts/verify-macos-signature.d.mts
+@@ -20,13 +20,21 @@ export function assertMacOSRuntimeSignatureDetails(details: string, expected: Ma
+  * @param identifier - Stable code-signing identifier derived from the release app ID and CAS digest.
+  * @param expected - Public release identity.
+  * @param entitlements - Optional entitlement plist for this executable.
++ * @param options - Optional bounded retry overrides for tests or callers.
+  * @returns Resolves after codesign exits successfully.
+  */
++export interface SignMacOSRuntimeCodeOptions {
++  readonly attempts?: number
++  readonly retryDelayMs?: (attempt: number) => number
++  readonly run?: (command: string, args: readonly string[], label: string) => Promise<string>
++}
++
+ export function signMacOSRuntimeCode(
+   path: string,
+   identifier: string,
+   expected: MacOSSigningEnvironment,
+   entitlements?: string,
++  options?: SignMacOSRuntimeCodeOptions,
+ ): Promise<void>
+ 
+ /**
 diff --git a/apps/desktop/scripts/verify-macos-signature.mjs b/apps/desktop/scripts/verify-macos-signature.mjs
-index a906f88ab7..a571e09648 100644
+index a906f88ab7..2e5c3b86f8 100644
 --- a/apps/desktop/scripts/verify-macos-signature.mjs
 +++ b/apps/desktop/scripts/verify-macos-signature.mjs
-@@ -116,11 +116,12 @@ function runCodeSign(args) {
+@@ -112,21 +112,38 @@ function runCodeSign(args) {
+  * @param {string} identifier - Stable code-signing identifier derived from the release app ID and CAS digest.
+  * @param {{ signingIdentity: string, teamId: string }} expected - Public release identity.
+  * @param {string | undefined} entitlements - Optional entitlement plist for this executable.
++ * @param {{ attempts?: number, retryDelayMs?: (attempt: number) => number, run?: typeof runAppleCommandAsync }} [options] - Bounded retry settings for transient Apple timestamp failures.
+  * @returns {Promise<void>} Resolves after codesign exits successfully.
   */
- export async function signMacOSRuntimeCode(path, identifier, expected, entitlements) {
+-export async function signMacOSRuntimeCode(path, identifier, expected, entitlements) {
++export async function signMacOSRuntimeCode(path, identifier, expected, entitlements, options = {}) {
    const keychain = process.env.CSC_KEYCHAIN
 -  if (!keychain) throw new Error('desktop macOS signing: run through the package command to prepare the signing keychain')
+-  await runAppleCommandAsync('/usr/bin/codesign', [
 +  // School releases without a .p12 sign with the identity in the runner's default keychain.
 +  if (!keychain && process.env.TOKENWORKS_RELEASE !== '1') throw new Error('desktop macOS signing: run through the package command to prepare the signing keychain')
-   await runAppleCommandAsync('/usr/bin/codesign', [
++  const args = [
      '--force',
      '--sign', expected.signingIdentity,
 -    '--keychain', keychain,
@@ -2841,6 +2948,28 @@ index a906f88ab7..a571e09648 100644
      '--identifier', identifier,
      '--timestamp',
      '--options', 'runtime',
+     ...(entitlements === undefined ? [] : ['--entitlements', entitlements]),
+     path,
+-  ], 'codesign')
++  ]
++  const attempts = Number.isInteger(options.attempts) && options.attempts > 0 ? options.attempts : 5
++  const retryDelayMs = options.retryDelayMs ?? (attempt => attempt * 3000)
++  const run = options.run ?? runAppleCommandAsync
++  for (let attempt = 1; attempt <= attempts; attempt++) {
++    try {
++      await run('/usr/bin/codesign', args, 'codesign')
++      return
++    } catch (error) {
++      if (attempt === attempts) throw error
++      const detail = error instanceof Error ? error.message : String(error)
++      console.error(`desktop macOS signing: codesign retry (${attempt}/${attempts}) for ${path}: ${detail}`)
++      const waitMs = retryDelayMs(attempt)
++      if (waitMs > 0) await new Promise(resolvePromise => setTimeout(resolvePromise, waitMs))
++    }
++  }
+ }
+ 
+ /**
 diff --git a/apps/desktop/scripts/windows-directory-installer.mjs b/apps/desktop/scripts/windows-directory-installer.mjs
 index 45c890712c..07f4075437 100644
 --- a/apps/desktop/scripts/windows-directory-installer.mjs
@@ -7105,7 +7234,7 @@ index dc5a041b67..ed4d188b3b 100644
      await writeMacOSAppUpdateConfig(paths.resourcesDir, update, 'deepseek-harness-updater')
      await expect(verifyMacOSAppUpdateConfig(paths.appPath, update, 'deepseek-harness-updater')).resolves.toBeUndefined()
 diff --git a/apps/desktop/tests/macos-runtime.spec.ts b/apps/desktop/tests/macos-runtime.spec.ts
-index 187bdf7506..d134bcff03 100644
+index 187bdf7506..8dc6c439ce 100644
 --- a/apps/desktop/tests/macos-runtime.spec.ts
 +++ b/apps/desktop/tests/macos-runtime.spec.ts
 @@ -28,7 +28,7 @@ it('signs Mach-O files in their final locations and verifies each signature', as
@@ -7141,6 +7270,95 @@ index 187bdf7506..d134bcff03 100644
  // The signer must inspect real file symlinks, including dangling and cyclic ones.
  it.skipIf(process.platform === 'win32').each(['unknown', 'absolute', 'escaping', 'dangling', 'chained', 'directory'])('rejects a %s runtime link before signing any file', async (kind) => {
    const path = root()
+@@ -148,3 +159,24 @@ it('grants JIT to every Mach-O executable directly under a darwin Kit engine bin
+   for (const file of helpers) expect(signMacOSRuntimeCode).toHaveBeenCalledWith(file, expect.any(String), identity, jit)
+   expect(signMacOSRuntimeCode).toHaveBeenCalledWith(nested, expect.any(String), identity, undefined)
+ })
++
++it('logs each failing file error before rejecting with AggregateError', async () => {
++  const path = root()
++  for (const name of ['first.node', 'second.node']) machO(join(path, name))
++  vi.mocked(signMacOSRuntimeCode).mockImplementation(async (file) => {
++    throw new Error(`timestamp timeout for ${file}`)
++  })
++  const logged: string[] = []
++  const spy = vi.spyOn(console, 'error').mockImplementation((...args) => { logged.push(args.map(String).join(' ')) })
++  try {
++    const error = await signMacOSRuntime(path, 'com.example.app', identity, 'arm64').catch((caught: unknown) => caught)
++    expect(error).toBeInstanceOf(AggregateError)
++    const reasons = (error as AggregateError).errors.map(reason => reason instanceof Error ? reason.message : String(reason))
++    expect(reasons).toHaveLength(2)
++    expect(reasons.join('\n')).toContain('first.node')
++    expect(reasons.join('\n')).toContain('second.node')
++    expect(logged.join('\n')).toContain('first.node')
++    expect(logged.join('\n')).toContain('second.node')
++    expect(logged.join('\n')).toContain('timestamp timeout')
++  } finally { spy.mockRestore() }
++})
+diff --git a/apps/desktop/tests/macos-signature.spec.ts b/apps/desktop/tests/macos-signature.spec.ts
+index e35e8f4ab8..297b9c3ee1 100644
+--- a/apps/desktop/tests/macos-signature.spec.ts
++++ b/apps/desktop/tests/macos-signature.spec.ts
+@@ -12,6 +12,7 @@ import { notarizeMacOSDiskImageArtifact } from '../scripts/notarize-macos-disk-i
+ import {
+   assertMacOSRuntimeSignatureDetails,
+   assertMacOSSignatureDetails,
++  signMacOSRuntimeCode,
+ } from '../scripts/verify-macos-signature.mjs'
+ 
+ const require = createRequire(import.meta.url)
+@@ -298,3 +299,51 @@ it('signs debugging artifacts without Apple credentials and isolates them from r
+   expect(() => createElectronBuilderConfig({ ...RELEASE_ENVIRONMENT, DSH_DESKTOP_MACOS_SKIP_NOTARIZATION: 'yes' }, 'darwin', 'arm64')).toThrow(/must be 0 or 1/u)
+   expect(() => createElectronBuilderConfig({ ...RELEASE_ENVIRONMENT, DSH_DESKTOP_MACOS_SKIP_NOTARIZATION: '1', DSH_DESKTOP_UNSIGNED: '1' }, 'darwin', 'arm64')).toThrow(/requires a signed macOS build/u)
+ })
++
++describe('signMacOSRuntimeCode bounded retry', () => {
++  const identity = { signingIdentity: 'Example Company (TEAMID1234)', teamId: 'TEAMID1234' }
++
++  it('retries transient codesign failures with backoff and succeeds when a later attempt passes', async () => {
++    vi.stubEnv('TOKENWORKS_RELEASE', '1')
++    const delays: number[] = []
++    const logged: string[] = []
++    let calls = 0
++    const spy = vi.spyOn(console, 'error').mockImplementation((...args) => { logged.push(args.map(String).join(' ')) })
++    try {
++      await signMacOSRuntimeCode('/tmp/addon.node', 'com.example.runtime.1', identity, undefined, {
++        attempts: 4,
++        retryDelayMs: (attempt) => { delays.push(attempt); return 0 },
++        run: async () => {
++          calls++
++          if (calls < 3) throw new Error('codesign exited with 1: The timestamp service is not available.')
++          return ''
++        },
++      })
++      expect(calls).toBe(3)
++      expect(delays).toEqual([1, 2])
++      expect(logged).toHaveLength(2)
++      expect(logged[0]).toContain('codesign retry (1/4)')
++      expect(logged[0]).toContain('/tmp/addon.node')
++    } finally { spy.mockRestore(); vi.unstubAllEnvs() }
++  })
++
++  it('stops after the configured retry limit and fails immediately when keychain setup is missing', async () => {
++    vi.stubEnv('CSC_KEYCHAIN', '')
++    vi.stubEnv('TOKENWORKS_RELEASE', '')
++    const run = vi.fn(async () => { throw new Error('should not run') })
++    await expect(signMacOSRuntimeCode('/tmp/addon.node', 'com.example.runtime.1', identity, undefined, { attempts: 3, retryDelayMs: () => 0, run })).rejects.toThrow(/prepare the signing keychain/u)
++    expect(run).not.toHaveBeenCalled()
++
++    vi.stubEnv('TOKENWORKS_RELEASE', '1')
++    let calls = 0
++    const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
++    try {
++      await expect(signMacOSRuntimeCode('/tmp/addon.node', 'com.example.runtime.1', identity, undefined, {
++        attempts: 3,
++        retryDelayMs: () => 0,
++        run: async () => { calls++; throw new Error(`timestamp fail #${calls}`) },
++      })).rejects.toThrow('timestamp fail #3')
++      expect(calls).toBe(3)
++    } finally { spy.mockRestore(); vi.unstubAllEnvs() }
++  })
++})
 diff --git a/apps/desktop/tests/main-startup.spec.ts b/apps/desktop/tests/main-startup.spec.ts
 index 33667a8cea..a38a265d21 100644
 --- a/apps/desktop/tests/main-startup.spec.ts
@@ -8805,7 +9023,7 @@ index 08fb953628..706f8606f5 100644
  }
  
 diff --git a/packages/boot/app-boot/src/profile-context.ts b/packages/boot/app-boot/src/profile-context.ts
-index 32e94426fa..a615dbfa27 100644
+index 32e94426fa..dc8b40cab4 100644
 --- a/packages/boot/app-boot/src/profile-context.ts
 +++ b/packages/boot/app-boot/src/profile-context.ts
 @@ -1,6 +1,6 @@
@@ -8816,13 +9034,19 @@ index 32e94426fa..a615dbfa27 100644
  import { loadOptionalPatches, loadOverlayPatches } from './index.ts'
  import type { PatchOptions } from '@deepseek-ai/cordis-plugin-include'
  
-@@ -75,8 +75,10 @@ export function readBundlePatches(binName: string, context: ProfileContext, init
+@@ -70,13 +70,15 @@ export function readBundlePatches(binName: string, context: ProfileContext, init
+  * @param context Data supplied by the profile launcher.
+  * @param initialProfile Already loaded startup profile; omitted reads the current files.
+  * @returns Detached ordered patches; this function does not update the Loader.
+- * @throws When a present patch file or any overlay file is missing, unreadable, or not a patch list.
++ * @throws In normal mode, when a present patch file is unreadable or not a patch list; overlay failures always throw.
+  */
  export function readProfilePatches(binName: string, context: ProfileContext, initialProfile?: Profile): PatchOptions[] {
    const patches = structuredClone([
      ...readBundlePatches(binName, context, initialProfile),
 -    ...(initialProfile?.patches ?? loadOptionalPatches(binName, context.patchPath) ?? []),
 -    ...(loadOptionalPatches(binName, join(context.home, PROFILE_PATCH_FILENAME)) ?? []),
-+    // TokenWorks: in safe mode a malformed user patch is skipped here too, so a reload does not fail on it either.
++    // TokenWorks: safe mode ignores both user layers on reload as well as startup; shipped bundle and overlay rows stay.
 +    ...(initialProfile?.patches ?? safeModeUserPatches(binName, context.patchPath, () => loadOptionalPatches(binName, context.patchPath) ?? [])),
 +    ...safeModeUserPatches(binName, join(context.home, PROFILE_PATCH_FILENAME),
 +      () => loadOptionalPatches(binName, join(context.home, PROFILE_PATCH_FILENAME)) ?? []),
@@ -8830,7 +9054,7 @@ index 32e94426fa..a615dbfa27 100644
    ])
    const telemetryPatch = resolveTelemetryPatch(context.telemetryDisabledEnv,
 diff --git a/packages/boot/app-boot/src/profile.ts b/packages/boot/app-boot/src/profile.ts
-index 748e5faadd..8a2cd41b9b 100644
+index 748e5faadd..72a5141639 100644
 --- a/packages/boot/app-boot/src/profile.ts
 +++ b/packages/boot/app-boot/src/profile.ts
 @@ -790,7 +790,17 @@ export function loadProfileDirectory(
@@ -8851,7 +9075,7 @@ index 748e5faadd..8a2cd41b9b 100644
      try {
        const packageDir = resolveBundleDir(binName, packageName, installAnchor, dir)
        const bundleManifest = readProfileManifest(binName, packageDir)
-@@ -811,11 +821,31 @@ export function loadProfileDirectory(
+@@ -811,11 +821,27 @@ export function loadProfileDirectory(
    }
    const patchPath = join(dir, PROFILE_PATCH_FILENAME)
    const patches = options.userLayer !== false && existsSync(patchPath)
@@ -8863,40 +9087,37 @@ index 748e5faadd..8a2cd41b9b 100644
  
 +/**
 + * TokenWorks: in safe mode (`TOKENWORKS_SAFE_MODE=1`) a user patch file (the profile's or the home's `cordis.patch.yml`)
-+ * that cannot be read or parsed is left out of this run instead of stopping startup. The file is not changed, so the
-+ * next normal start reads it again; one that loads still applies, so safe mode keeps the user's settings. The startup
-+ * failure dialog offers safe mode for exactly this case: an assistant or a hand edit that wrote a duplicate key.
++ * is left out of this run whether it is valid or malformed. The file is not read or changed, so it cannot insert rows
++ * or replace shipped entries, and the next normal start reads it again. Bundle and command-line overlay patches are
++ * not user patches and still apply.
 + * @param binName - the diagnostic prefix on the warning.
 + * @param file - the user patch file, named in the warning.
 + * @param load - reads and parses the file; it throws on a malformed one.
-+ * @returns the parsed patches, or none in safe mode when the file is malformed.
++ * @returns the parsed patches in normal mode, or none in safe mode.
 + */
 +export function safeModeUserPatches<T>(binName: string, file: string, load: () => T[]): T[] {
 +  if (process.env.TOKENWORKS_SAFE_MODE !== '1') return load()
-+  try {
-+    return load()
-+  } catch (error) {
-+    console.warn(`${binName}: safe mode starts without the user patch ${file}, which could not be loaded: ${String(error)}`)
-+    return []
-+  }
++  if (existsSync(file)) console.warn(`${binName}: safe mode starts without the user patch ${file}; user patches are not applied`)
++  return []
 +}
 +
  /**
   * Load a profile: resolve every `dsh.profile.bundles` entry to its patch
   * layer and parse the profile's own patch file. Unreadable bundles, unsupported Host platforms,
 diff --git a/packages/boot/app-boot/tests/bundle-plugins.spec.ts b/packages/boot/app-boot/tests/bundle-plugins.spec.ts
-index 70f5f7f021..d1ef8dd504 100644
+index 70f5f7f021..f692587cce 100644
 --- a/packages/boot/app-boot/tests/bundle-plugins.spec.ts
 +++ b/packages/boot/app-boot/tests/bundle-plugins.spec.ts
-@@ -13,6 +13,7 @@ import {
+@@ -13,6 +13,8 @@ import {
    createRuntimeResolution, initProfile, loadProfileDirectory, reportBundlePluginWarnings,
    type Profile, type ProfileLayer, type RuntimeResolution,
  } from '../src/profile.ts'
 +import { readProfilePatches, type ProfileContext } from '../src/profile-context.ts'
++import { boot } from '../src/index.ts'
  
  const roots: string[] = []
  const registrations: RuntimeInterception[] = []
-@@ -750,4 +751,72 @@ describe('recomputing the selection', () => {
+@@ -750,4 +752,132 @@ describe('recomputing the selection', () => {
      const resolution = await createRuntimeResolution({ installAnchor: w.installAnchor, home: w.root, profile })
      expect(resolution.bundlePlugins).toEqual([])
    })
@@ -8919,7 +9140,7 @@ index 70f5f7f021..d1ef8dd504 100644
 +    expect(safe.skippedBundles).toEqual([{ packageName: 'user-bundle', reason: 'dsh: safe mode starts without user-installed bundle "user-bundle"' }])
 +  })
 +
-+  it('starts in TokenWorks safe mode without a user patch it cannot parse, and keeps one it can', () => {
++  it('starts in TokenWorks safe mode without user patches, whether malformed or valid', () => {
 +    const w = world()
 +    rmSync(w.profileDir, { recursive: true })
 +    initProfile(w.profileDir, ['@deepseek-ai/dsh-base'])
@@ -8937,16 +9158,76 @@ index 70f5f7f021..d1ef8dd504 100644
 +    const safe = loadProfileDirectory('dsh', w.profileDir, w.installAnchor)
 +    expect(safe.patches).toEqual([])
 +    expect(safe.layers.map(layer => layer.packageName)).toEqual(['@deepseek-ai/dsh-base'])
-+    expect(warn).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/^dsh: safe mode starts without the user patch .*cordis\.patch\.yml, which could not be loaded: /))
++    expect(warn).toHaveBeenCalledExactlyOnceWith(`dsh: safe mode starts without the user patch ${patchPath}; user patches are not applied`)
 +    // The file is left as it was for the next normal start.
 +    expect(readFileSync(patchPath, 'utf8')).toBe(broken)
-+    // A reload reads the profile and home patches again: a malformed home patch is skipped too, a valid profile patch applies.
++    // A reload ignores a valid profile patch and a malformed home patch too; neither file is parsed in safe mode.
 +    file(patchPath, '- id: row\n  disabled: true\n')
 +    file(join(w.root, 'cordis.patch.yml'), broken)
 +    const context = { dir: w.profileDir, patchPath, installAnchor: w.installAnchor, home: w.root, overlayPaths: [], telemetryDisabledEnv: undefined } as unknown as ProfileContext
-+    expect(readProfilePatches('dsh', context)).toEqual([{ id: 'row', disabled: true }])
++    expect(readProfilePatches('dsh', context)).toEqual([])
 +    vi.unstubAllEnvs()
 +    expect(() => readProfilePatches('dsh', context)).toThrow(/failed to parse/)
++  })
++
++  it('boots only shipped bundle and distribution overlay rows through the real Loader in TokenWorks safe mode', async () => {
++    const w = world()
++    rmSync(w.profileDir, { recursive: true })
++    initProfile(w.profileDir, ['@deepseek-ai/dsh-base'])
++    pkg(w.baseDir, '@deepseek-ai/dsh-base', 1, { dependencies: { storage: '*' }, dsh: { bundle: { patch: './cordis.patch.yml' } } })
++    file(join(w.baseDir, 'cordis.patch.yml'), '- insert:\n    - id: core\n      name: ./release.mjs\n      config: { value: release }\n')
++    file(join(w.baseDir, 'release.mjs'), 'export function apply(ctx, config) { ctx.provide("safeModeCore", config.value) }\n')
++    file(join(w.root, 'cordis.yml'), '[]\n')
++    const patchPath = join(w.profileDir, 'cordis.patch.yml')
++    file(patchPath, [
++      '- id: core',
++      '  config: { value: user }',
++      '- insert:',
++      '    - id: user-profile',
++      '      name: ./user-profile.mjs',
++      '',
++    ].join('\n'))
++    file(join(w.profileDir, 'user-profile.mjs'), 'export function apply(ctx) { ctx.provide("safeModeUserProfile", true) }\n')
++    file(join(w.root, 'cordis.patch.yml'), '- insert:\n    - id: user-home\n      name: ./user-home.mjs\n')
++    file(join(w.root, 'user-home.mjs'), 'export function apply(ctx) { ctx.provide("safeModeUserHome", true) }\n')
++    const overlayPath = join(w.root, 'distribution.patch.yml')
++    file(overlayPath, '- insert:\n    - id: distribution\n      name: ./distribution.mjs\n')
++    file(join(w.root, 'distribution.mjs'), 'export function apply(ctx) { ctx.provide("safeModeDistribution", true) }\n')
++    const context: ProfileContext = {
++      name: 'web', dir: w.profileDir, patchPath, installAnchor: w.installAnchor, cwd: w.root, home: w.root,
++      startedBundles: ['@deepseek-ai/dsh-base'], overlayPaths: [overlayPath], telemetryDisabledEnv: undefined,
++    }
++    const configPath = join(w.root, 'cordis.yml')
++    const normalProfile = loadProfileDirectory('dsh', w.profileDir, w.installAnchor)
++    const normal = await boot('dsh', configPath, readProfilePatches('dsh', context, normalProfile))
++    try {
++      expect(normal.get('safeModeCore')).toBe('user')
++      expect(normal.get('safeModeUserProfile')).toBe(true)
++      expect(normal.get('safeModeUserHome')).toBe(true)
++      expect(normal.get('safeModeDistribution')).toBe(true)
++    } finally {
++      await normal.fiber.dispose()
++    }
++
++    vi.stubEnv('TOKENWORKS_SAFE_MODE', '1')
++    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
++    onTestFinished(() => { vi.unstubAllEnvs(); warn.mockRestore() })
++    const safeProfile = loadProfileDirectory('dsh', w.profileDir, w.installAnchor)
++    const safe = await boot('dsh', configPath, readProfilePatches('dsh', context, safeProfile))
++    try {
++      expect(safe.get('safeModeCore')).toBe('release')
++      expect(safe.get('safeModeUserProfile')).toBeUndefined()
++      expect(safe.get('safeModeUserHome')).toBeUndefined()
++      expect(safe.get('safeModeDistribution')).toBe(true)
++      const ids = [...safe.loader.entries()].map(entry => entry.options.id)
++      expect(ids).not.toContain('user-profile')
++      expect(ids).not.toContain('user-home')
++    } finally {
++      await safe.fiber.dispose()
++    }
++    expect(warn).toHaveBeenCalledTimes(2)
++    expect(warn).toHaveBeenCalledWith(`dsh: safe mode starts without the user patch ${patchPath}; user patches are not applied`)
++    expect(warn).toHaveBeenCalledWith(`dsh: safe mode starts without the user patch ${join(w.root, 'cordis.patch.yml')}; user patches are not applied`)
 +  })
 +
 +  it('keeps in TokenWorks safe mode a bundle the installation ships beside its own dependencies', () => {
@@ -9144,10 +9425,10 @@ index e5cfd67c39..9c8efcd44e 100644
  
 diff --git a/packages/boot/plugin-manager/src/tokenworks-guard.ts b/packages/boot/plugin-manager/src/tokenworks-guard.ts
 new file mode 100644
-index 0000000000..ac17b28117
+index 0000000000..99dc705e8e
 --- /dev/null
 +++ b/packages/boot/plugin-manager/src/tokenworks-guard.ts
-@@ -0,0 +1,164 @@
+@@ -0,0 +1,171 @@
 +/**
 + * TokenWorks: installation checks for user plugins in the school edition.
 + *
@@ -9198,6 +9479,7 @@ index 0000000000..ac17b28117
 +  ['packages/client/ui-sidebar', '@deepseek-ai/dsh-client-ui-sidebar'],
 +  ['packages/client/ui-skill', '@deepseek-ai/dsh-client-ui-skill'],
 +  ['packages/client/ui-workspace', '@deepseek-ai/dsh-client-ui-workspace'],
++  ['packages/client/web', '@deepseek-ai/dsh-client-web'],
 +  ['packages/computer-use/app-cast', '@deepseek-ai/dsh-app-cast'],
 +  ['packages/computer-use/cua-macos', '@deepseek-ai/dsh-cua-macos'],
 +  ['packages/connector/upstream-skills', '@deepseek-ai/dsh-upstream-skills'],
@@ -9301,14 +9583,20 @@ index 0000000000..ac17b28117
 +}
 +
 +/**
-+ * Whether loaded patch rows address a protected core entry by id.
++ * Whether loaded patch rows address or insert a protected core entry by id.
 + * @param patches - the bundle's overlay patches as the loader parsed them.
 + * @returns the first protected id, or undefined.
 + */
 +export function protectedCoreOverride(patches: readonly unknown[]): string | undefined {
 +  for (const patch of patches) {
-+    const id = patch !== null && typeof patch === 'object' ? (patch as { id?: unknown }).id : undefined
++    const row = patch !== null && typeof patch === 'object' ? patch as { id?: unknown; insert?: unknown } : undefined
++    const id = row?.id
 +    if (typeof id === 'string' && PROTECTED_CORE_ENTRIES.has(id)) return id
++    if (!Array.isArray(row?.insert)) continue
++    for (const inserted of row.insert) {
++      const insertedId = inserted !== null && typeof inserted === 'object' ? (inserted as { id?: unknown }).id : undefined
++      if (typeof insertedId === 'string' && PROTECTED_CORE_ENTRIES.has(insertedId)) return insertedId
++    }
 +  }
 +  return undefined
 +}
@@ -9381,7 +9669,7 @@ index f77ce658e0..a941f31200 100644
  describe('parseInstallSpec', () => {
    it('reads registry names with an optional range, scoped or not', () => {
 diff --git a/packages/boot/plugin-manager/tests/manager.spec.ts b/packages/boot/plugin-manager/tests/manager.spec.ts
-index 3ee84f0d0d..394d03193a 100644
+index 3ee84f0d0d..2c8e74efeb 100644
 --- a/packages/boot/plugin-manager/tests/manager.spec.ts
 +++ b/packages/boot/plugin-manager/tests/manager.spec.ts
 @@ -203,6 +203,21 @@ it('leaves non-network GitHub errors to pnpm and forwards profile Git environmen
@@ -9406,12 +9694,40 @@ index 3ee84f0d0d..394d03193a 100644
  it('cancels an active GitHub check before starting pnpm', async () => {
    const { manager, connection } = await fixture()
    const entered = Promise.withResolvers<undefined>()
+@@ -841,6 +856,27 @@ it('installs only valid bundle declarations and honors installation without acti
+   expect((await manager.listBundles()).find(row => row.name === 'another-bundle')?.enabled).toBe(true)
+ })
+ 
++it('refuses a real bundle installation whose only patch inserts a protected core entry', async () => {
++  const { ctx, manager, dir, bundle } = await fixture()
++  const before = readFileSync(join(dir, 'package.json'), 'utf8')
++  const install = vi.spyOn(operations, 'runProfilePnpm').mockImplementation(async () => {
++    bundle('core-insert', [{ id: 'storage', name: './plugin.mjs', config: { service: 'protectedCoreInsert' } }])
++    const manifest = readProfileManifest('test', dir)
++    manifest.dependencies = { ...manifest.dependencies, 'core-insert': '1.0.0' }
++    writeFileSync(join(dir, 'package.json'), JSON.stringify(manifest))
++    return { exitCode: 0, output: 'installed', truncated: false, logPath: join(dir, 'pnpm.log') }
++  })
++  onTestFinished(() => { install.mockRestore() })
++
++  expect(await manager.installBundle('core-insert')).toMatchObject({
++    changed: false, application: 'failed', stage: 'install', target: 'core-insert', error: { code: 'core-override' },
++  })
++  expect(readFileSync(join(dir, 'package.json'), 'utf8')).toBe(before)
++  expect(readProfileManifest('test', dir).dsh?.profile?.bundles).not.toContain('core-insert')
++  expect(ctx.get('protectedCoreInsert')).toBeUndefined()
++  expect([...ctx.loader.entries()].some(entry => entry.options.id === 'storage')).toBe(false)
++})
++
+ it('reports blocked scripts after a failed installation and retries only after explicit profile build approval', async () => {
+   const { manager, dir, bundle } = await fixture()
+   const policy = join(dir, 'pnpm-workspace.yaml')
 diff --git a/packages/boot/plugin-manager/tests/tokenworks-guard.spec.ts b/packages/boot/plugin-manager/tests/tokenworks-guard.spec.ts
 new file mode 100644
-index 0000000000..ede079d3d8
+index 0000000000..37d7cab6e0
 --- /dev/null
 +++ b/packages/boot/plugin-manager/tests/tokenworks-guard.spec.ts
-@@ -0,0 +1,98 @@
+@@ -0,0 +1,99 @@
 +import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 +import { tmpdir } from 'node:os'
 +import { join } from 'node:path'
@@ -9463,7 +9779,8 @@ index 0000000000..ede079d3d8
 +
 +it('finds patch rows that address protected core entries by id', () => {
 +  expect(protectedCoreOverride([{ id: 'storage-domain', config: { routes: { local_memory: 'sqlite' } } }])).toBe('storage-domain')
-+  expect(protectedCoreOverride([{ insert: [{ id: 'storage', name: 'x' }] }, { id: 'credentials', disabled: true }])).toBe('credentials')
++  expect(protectedCoreOverride([{ insert: [{ id: 'storage', name: 'x' }] }])).toBe('storage')
++  expect(protectedCoreOverride([{ insert: [{ id: 'memories', name: 'x' }] }, { id: 'credentials', disabled: true }])).toBe('credentials')
 +  expect(protectedCoreOverride([{ id: 'session-query-sqlite', config: {} }, { insert: [{ id: 'memories', name: 'x' }] }, null, 'x'])).toBeUndefined()
 +})
 +
@@ -11040,40 +11357,320 @@ index 8a4c18a70b..b567f71935 100644
      const b = content({ region, entries: [], usePluginNavigation: select => select(false) })
      expect(b.view.getAllByRole('menuitem').map(row => row.textContent)).toEqual(['Create your plugin'])
 diff --git a/packages/client/ui-model-selection/src/client/ModelSelect.module.css b/packages/client/ui-model-selection/src/client/ModelSelect.module.css
-index 5f31baa6bb..036cdd612e 100644
+index 5f31baa6bb..092afa7cd3 100644
 --- a/packages/client/ui-model-selection/src/client/ModelSelect.module.css
 +++ b/packages/client/ui-model-selection/src/client/ModelSelect.module.css
-@@ -392,3 +392,24 @@
+@@ -106,12 +106,10 @@
+   z-index: 1100;
+   display: flex;
+   flex-direction: column;
+-  /* Rows size the card up to its visible bounds; longer names ellipsize. */
+-  width: fit-content;
+-  height: fit-content;
+-  min-width: min(240px, calc(100vw - 24px));
+-  max-width: min(420px, calc(100vw - 24px));
+-  max-height: min(360px, calc(100dvh - 96px));
++  /* Keep the list stable while filtering. Respect the space above the anchor. */
++  width: min(440px, calc(100vw - 24px));
++  height: min(420px, calc(100dvh - 96px));
++  max-height: stretch;
+   overflow: hidden;
+   padding: 4px;
+   /* Surface tokens match the Menu primitive card (ui-primitives
+@@ -130,6 +128,8 @@
+ }
+ 
+ .settingsMenu {
++  height: fit-content;
++  max-height: min(420px, calc(100dvh - 96px));
+   width: min(240px, calc(100vw - 24px));
+ }
+ 
+@@ -243,6 +243,8 @@
+ }
+ 
+ .groups:not([hidden]) {
++  flex: 1 1 auto;
++  scrollbar-gutter: stable;
+   min-height: 0;
+   overflow-x: hidden;
+   overflow-y: auto;
+@@ -392,3 +394,265 @@
    height: 12px;
    color: var(--dsw-alias-label-tertiary);
  }
 +
 +.providerNote {
++  white-space: normal;
++  overflow-wrap: anywhere;
 +  display: flex;
 +  flex-direction: column;
 +  gap: 2px;
-+  margin-top: 2px;
++  margin: 2px 6px 4px;
++  padding: 6px 8px;
++  border-radius: var(--dsw-radius-md);
++  background: var(--dsw-alias-bg-module-platform);
 +  font-weight: 400;
 +}
 +
 +.providerNoteLine {
-+  color: var(--dsw-alias-label-tertiary);
++  color: var(--dsw-alias-label-secondary);
 +  font-size: 11px;
 +  line-height: 16px;
 +}
 +
++.providerNoteLineExhausted {
++  color: var(--dsw-alias-state-warn-label);
++}
++
 +.providerNoteLink {
++  max-width: 100%;
 +  align-self: flex-start;
++  margin-top: 2px;
 +  color: var(--dsw-alias-link);
 +  font-size: 11px;
 +  line-height: 16px;
 +}
++
++.providerTabs {
++  display: flex;
++  align-items: center;
++  gap: 4px;
++  flex-shrink: 0;
++  overflow-x: auto;
++  padding: 2px 4px 5px;
++  border-bottom: 1px solid var(--dsw-alias-border-l1);
++  margin-bottom: 3px;
++  scrollbar-width: none;
++}
++
++.providerTabs::-webkit-scrollbar {
++  display: none;
++}
++
++.providerTab {
++  display: inline-flex;
++  align-items: center;
++  gap: 4px;
++  flex: 0 0 auto;
++  max-width: 132px;
++  height: 24px;
++  padding: 0 9px;
++  border: none;
++  border-radius: 999px;
++  background: var(--dsw-alias-bg-module-platform);
++  color: var(--dsw-alias-label-secondary);
++  font-size: 11px;
++  line-height: 16px;
++  font-weight: 500;
++  white-space: nowrap;
++  cursor: pointer;
++}
++
++@media (hover: hover) {
++  .providerTab:hover:not(.providerTabActive) {
++    background: var(--dsw-alias-interactive-bg-hover);
++    color: var(--dsw-alias-label-primary);
++  }
++}
++
++.providerTabActive {
++  background: var(--dsw-alias-label-primary);
++  color: var(--dsw-alias-bg-layer-1);
++}
++
++.providerTabLabel {
++  overflow: hidden;
++  text-overflow: ellipsis;
++}
++
++.tabDotExhausted {
++  flex: 0 0 6px;
++  width: 6px;
++  height: 6px;
++  border-radius: 50%;
++  background: var(--dsw-alias-state-warn-label);
++}
++
++.groupSection {
++  position: relative;
++}
++
++.groupSection + .groupSection {
++  margin-top: 3px;
++}
++
++.groupStart {
++  position: absolute;
++  top: 0;
++  left: 0;
++  width: 1px;
++  height: 1px;
++  opacity: 0;
++  pointer-events: none;
++}
++
++.groupHeader {
++  position: sticky;
++  top: 0;
++  z-index: 1;
++  display: flex;
++  align-items: center;
++  justify-content: space-between;
++  gap: 6px;
++  padding: 3px 5px 2px 7px;
++  background: transparent;
++  color: var(--dsw-alias-label-tertiary);
++  font-size: 11px;
++  line-height: 16px;
++  font-weight: 500;
++}
++
++.groupHeader[data-stuck] {
++  background: var(--dsw-alias-menu-group-header-fill);
++}
++
++:global(html:not([data-platform='darwin'])) .groupHeader {
++  border-radius: var(--dsw-radius-md);
++}
++
++.groupToggle {
++  display: flex;
++  align-items: center;
++  gap: 4px;
++  flex: 1 1 auto;
++  min-width: 0;
++  padding: 1px 0;
++  border: none;
++  background: transparent;
++  color: inherit;
++  font: inherit;
++  text-align: left;
++  cursor: pointer;
++}
++
++@media (hover: hover) {
++  .groupToggle:hover {
++    color: var(--dsw-alias-label-primary);
++  }
++}
++
++.groupChevron {
++  flex: 0 0 10px;
++  font-size: 10px;
++  line-height: 1;
++  color: var(--dsw-alias-label-caption);
++}
++
++.groupName {
++  flex: 0 1 auto;
++  min-width: 0;
++  white-space: normal;
++  overflow-wrap: anywhere;
++  font-weight: 600;
++  color: var(--dsw-alias-label-secondary);
++}
++
++.groupCount {
++  flex: 0 0 auto;
++  color: var(--dsw-alias-label-caption);
++  font-weight: 400;
++}
++
++.pinnedSection {
++  padding-bottom: 4px;
++  margin-bottom: 3px;
++  border-bottom: 1px solid var(--dsw-alias-border-l1);
++}
++
++.pinnedHeading {
++  padding: 3px 7px 2px;
++  color: var(--dsw-alias-label-tertiary);
++  font-size: 11px;
++  line-height: 16px;
++  font-weight: 600;
++}
++
++.modelRow {
++  position: relative;
++  display: flex;
++  align-items: center;
++  border-radius: var(--dsw-radius-md);
++}
++
++.modelRowActive {
++  background: var(--dsw-alias-interactive-bg-hover);
++}
++
++.modelRow .option {
++  flex: 1 1 auto;
++  min-width: 0;
++  padding-right: 4px;
++}
++
++.modelRow .optionActive:not(:disabled) {
++  background: transparent;
++}
++
++.pinButton {
++  flex: 0 0 22px;
++  display: inline-flex;
++  align-items: center;
++  justify-content: center;
++  width: 22px;
++  height: 22px;
++  margin-right: 4px;
++  padding: 0;
++  border: none;
++  border-radius: var(--dsw-radius-sm);
++  background: transparent;
++  color: var(--dsw-alias-label-caption);
++  font-size: 12px;
++  line-height: 1;
++  opacity: 0;
++  cursor: pointer;
++}
++
++.modelRow:hover .pinButton,
++.modelRow:focus-within .pinButton,
++.modelRowActive .pinButton,
++.pinButtonActive {
++  opacity: 1;
++}
++
++.pinButtonActive {
++  color: var(--dsw-alias-state-warn-label);
++}
++
++@media (hover: hover) {
++  .pinButton:hover {
++    background: var(--dsw-alias-interactive-bg-hover);
++    color: var(--dsw-alias-label-primary);
++  }
++}
++
++.providerChip {
++  display: inline-block;
++  margin-left: 6px;
++  padding: 0 5px;
++  border: 1px solid var(--dsw-alias-border-l1);
++  border-radius: var(--dsw-radius-sm);
++  color: var(--dsw-alias-label-tertiary);
++  font-size: 10px;
++  line-height: 16px;
++  font-weight: 400;
++  vertical-align: middle;
++}
 diff --git a/packages/client/ui-model-selection/src/client/ModelSelect.tsx b/packages/client/ui-model-selection/src/client/ModelSelect.tsx
-index 3cb84c2e13..ff9f1da476 100644
+index 3cb84c2e13..2ebc1d0f89 100644
 --- a/packages/client/ui-model-selection/src/client/ModelSelect.tsx
 +++ b/packages/client/ui-model-selection/src/client/ModelSelect.tsx
-@@ -30,11 +30,11 @@
- import { MenuGroup, MenuSurface, observeStickyMenuGroups } from '@deepseek-ai/dsh-client-ui-primitives/client'
+@@ -27,14 +27,14 @@
+  * chevron, and each row whose value that selection carries shows one in place
+  * of its check mark.
+  */
+-import { MenuGroup, MenuSurface, observeStickyMenuGroups } from '@deepseek-ai/dsh-client-ui-primitives/client'
++import { MenuSurface, observeStickyMenuGroups } from '@deepseek-ai/dsh-client-ui-primitives/client'
  import {
    useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore,
 -  type ChangeEvent, type CSSProperties, type KeyboardEvent, type FocusEvent,
@@ -11086,39 +11683,625 @@ index 3cb84c2e13..ff9f1da476 100644
  import {
    IconCheckOutlineRegular, IconChevronDownOutlineRegular, IconChevronRightOutlineRegular, IconCloseFillRegular,
    IconDataOutlineRegular, IconWarningOutlineRegular, Input, StateDot, Tag, Toast,
-@@ -72,6 +72,23 @@ interface EffortChoice {
+@@ -72,6 +72,63 @@ interface EffortChoice {
    label: string
  }
  
++const PINNED_STORAGE_KEY = 'tokenworks:model-picker:pinned:v1'
++const COLLAPSED_STORAGE_KEY = 'tokenworks:model-picker:collapsed:v1'
++const EXHAUSTED_NOTE_RE = /(?:已用\s*100%|剩余\s*0%|0%\s*remaining|100%\s*used|无法发送|exhausted)/i
++
++const modelKey = (provider: string, model: string): string => `${provider}:${model}`
++
++function readStoredSet(key: string): Set<string> {
++  try {
++    const raw = globalThis.localStorage?.getItem(key)
++    if (!raw) return new Set()
++    const parsed: unknown = JSON.parse(raw)
++    return Array.isArray(parsed) ? new Set(parsed.filter((item): item is string => typeof item === 'string')) : new Set()
++  } catch {
++    return new Set()
++  }
++}
++
++function writeStoredSet(key: string, values: ReadonlySet<string>): void {
++  try {
++    globalThis.localStorage?.setItem(key, JSON.stringify([...values]))
++  } catch {
++    // Ignore storage quota or restricted-environment errors.
++  }
++}
++
++function shortProviderName(name: string): string {
++  const trimmed = name.trim()
++  if (/\bqoder\b/i.test(trimmed)) return 'Qoder'
++  const dot = trimmed.indexOf(' · ')
++  return dot > 0 ? trimmed.slice(0, dot).trim() : trimmed
++}
++
++function isNoteExhausted(note: ModelProviderGroup['note']): boolean {
++  return note !== undefined && note.lines.some(line => EXHAUSTED_NOTE_RE.test(line))
++}
++
 +/**
-+ * Render an adapter's secondary lines and optional link under a provider name.
++ * Render an adapter's secondary lines and optional link under a provider header.
 + * @param props - the provider group's note, when it has one.
 + * @returns the lines and link, or nothing when the group carries no note.
 + */
 +function ProviderNote({ note }: { note: ModelProviderGroup['note'] }): ReactNode {
 +  if (note === undefined) return null
 +  return (
-+    <span className={css.providerNote}>
-+      {note.lines.map((line, index) => <span key={index} className={css.providerNoteLine}>{line}</span>)}
++    <div className={css.providerNote}>
++      {note.lines.map((line, index) => (
++        <span key={index} className={clsx(css.providerNoteLine, EXHAUSTED_NOTE_RE.test(line) && css.providerNoteLineExhausted)}>
++          {line}
++        </span>
++      ))}
 +      {note.link === undefined ? null : (
 +        <a className={css.providerNoteLink} href={note.link.url} target="_blank" rel="noopener noreferrer">{note.link.label}</a>
 +      )}
-+    </span>
++    </div>
 +  )
 +}
 +
  /**
   * Render the composer model seat.
   * @param props - owner share (locked) + injected face (shared directory
-@@ -637,7 +654,7 @@ export function ModelSelect(
+@@ -92,6 +149,9 @@ export function ModelSelect(
+   const [open, setOpen] = useState(false)
+   const [pane, setPane] = useState<Pane>(ROOT_PANE)
+   const [query, setQuery] = useState('')
++  const [activeTab, setActiveTab] = useState<string>('all')
++  const [pinned, setPinned] = useState<Set<string>>(() => readStoredSet(PINNED_STORAGE_KEY))
++  const [collapsed, setCollapsed] = useState<Set<string>>(() => readStoredSet(COLLAPSED_STORAGE_KEY))
+   const [highlightedIndex, setHighlightedIndex] = useState<number | null>(null)
+   const [selectionFocus, setSelectionFocus] = useState(false)
+   // The in-menu error strip serves catalog loads (its Retry re-runs the
+@@ -133,15 +193,40 @@ export function ModelSelect(
+       } satisfies ModelSelection,
+     }))), [groups])
+   const showSearch = choices.length > 4
++  const trimmedQuery = showSearch ? query.trim() : ''
++  const showProviderTabs = groups.length > 1
++  const effectiveTab = trimmedQuery !== '' || !showProviderTabs
++    ? 'all'
++    : (activeTab === 'all' || groups.some(group => group.id === activeTab) ? activeTab : 'all')
+   const groupIndexes = useMemo(() => groups.map(group => ({
+     group, index: new TextSearchIndex(group.models, model => ({ fuzzy: [model.name, model.id], substring: [model.description] })),
+   })), [groups])
+-  const filteredGroups = useMemo(() => groupIndexes.map(({ group, index }) => ({
+-    ...group, models: index.search(showSearch ? query : ''),
+-  })).filter(group => group.models.length > 0), [groupIndexes, query, showSearch])
+-  const visibleModels = useMemo(() => filteredGroups.flatMap(group => group.models.map(model => ({
+-    provider: group.id, model: model.id,
+-  }))), [filteredGroups])
++  const filteredGroups = useMemo(() => groupIndexes
++    .filter(({ group }) => effectiveTab === 'all' || group.id === effectiveTab)
++    .map(({ group, index }) => {
++      const q = showSearch ? query : ''
++      const hits = index.search(q)
++      if (hits.length > 0 || q.trim().length < 2) return { ...group, models: hits }
++      return group.provider.name.toLowerCase().includes(q.trim().toLowerCase())
++        ? { ...group, models: group.models }
++        : { ...group, models: hits }
++    })
++    .filter(group => group.models.length > 0), [groupIndexes, query, showSearch, effectiveTab])
++  const pinnedItems = useMemo(() => {
++    if (effectiveTab !== 'all' || trimmedQuery !== '' || pinned.size === 0) return []
++    return choices.filter(choice => pinned.has(modelKey(choice.group.id, choice.model.id)))
++  }, [choices, effectiveTab, trimmedQuery, pinned])
++  const isGroupCollapsed = useCallback((groupId: string): boolean => (
++    trimmedQuery === '' && effectiveTab === 'all' && showProviderTabs && collapsed.has(groupId)
++  ), [trimmedQuery, effectiveTab, showProviderTabs, collapsed])
++  const visibleModels = useMemo(() => [
++    ...pinnedItems.map(item => ({ provider: item.group.id, model: item.model.id })),
++    ...filteredGroups.flatMap(group => (
++      isGroupCollapsed(group.id)
++        ? []
++        : group.models.map(model => ({ provider: group.id, model: model.id }))
++    )),
++  ], [pinnedItems, filteredGroups, isGroupCollapsed])
+   const currentVisibleIndex = visibleModels.findIndex(model =>
+     model.provider === state.current?.provider && model.model === state.current.model)
+   const activeModelIndex = Math.min(highlightedIndex ?? Math.max(0, currentVisibleIndex), visibleModels.length - 1)
+@@ -248,7 +333,7 @@ export function ModelSelect(
+     const viewport = groupsRef.current
+     if (viewport === null) return
+     return observeStickyMenuGroups(viewport)
+-  }, [available, open, pane, filteredGroups])
++  }, [available, open, pane, filteredGroups, collapsed])
+ 
+   useLayoutEffect(() => {
+     if (open && pane.kind === 'model' && activeModelIndex >= 0) {
+@@ -265,12 +350,33 @@ export function ModelSelect(
+   }, [changeQuery])
+   const dismissToast = useCallback((): void => { setToast(null) }, [])
+ 
++  const togglePin = useCallback((key: string): void => {
++    setPinned((prev) => {
++      const next = new Set(prev)
++      if (next.has(key)) next.delete(key)
++      else next.add(key)
++      writeStoredSet(PINNED_STORAGE_KEY, next)
++      return next
++    })
++  }, [])
++  const toggleCollapse = useCallback((groupId: string): void => {
++    setCollapsed((prev) => {
++      const next = new Set(prev)
++      if (next.has(groupId)) next.delete(groupId)
++      else next.add(groupId)
++      writeStoredSet(COLLAPSED_STORAGE_KEY, next)
++      return next
++    })
++    setHighlightedIndex(null)
++  }, [])
++
+   if (!available) return null
+ 
+   const show = (): void => {
+     setSelectionFocus(false)
+     triggerRef.current?.focus()
+     setQuery('')
++    setActiveTab('all')
+     setHighlightedIndex(null)
+     if (currentChoice === undefined) paneFocus.current = 'drill'
+     setPane(currentChoice === undefined ? MODEL_PANE : ROOT_PANE)
+@@ -291,6 +397,7 @@ export function ModelSelect(
+ 
+   const drill = (next: DrilledPane): void => {
+     setQuery('')
++    setActiveTab('all')
+     setHighlightedIndex(null)
+     paneFocus.current = 'drill'
+     setPane(next)
+@@ -485,6 +592,7 @@ export function ModelSelect(
+       })}
+     </span>
+   )
++  itemRefs.current.length = 0
+   let itemIndex = 0
+   let modelIndex = 0
+   const itemRef = () => {
+@@ -492,6 +600,70 @@ export function ModelSelect(
+     return (node: HTMLButtonElement | null) => { itemRefs.current[at] = node }
+   }
+ 
++  const renderModelRow = (
++    group: typeof groups[number],
++    model: typeof groups[number]['models'][number],
++    rowKey: string,
++    showProviderChip: boolean,
++  ) => {
++    const index = modelIndex++
++    const selected = state.current?.provider === group.id && state.current.model === model.id
++    const isActive = index === activeModelIndex
++    const pinKey = modelKey(group.id, model.id)
++    const isPinned = pinned.has(pinKey)
++    return (
++      <div
++        key={rowKey}
++        className={clsx(css.modelRow, isActive && css.modelRowActive)}
++      >
++        <button
++          ref={itemRef()}
++          type="button"
++          role="menuitemradio"
++          aria-checked={selected}
++          id={`${id}-model-${index}`}
++          tabIndex={showSearch ? -1 : 0}
++          onFocus={() => { setHighlightedIndex(index) }}
++          data-highlighted={isActive ? '' : undefined}
++          className={clsx(
++            css.option, css.modelOption, selected && css.selected, isActive && css.optionActive,
++          )}
++          onMouseMove={busy || isActive ? undefined : () => {
++            if (showSearch) setHighlightedIndex(index)
++            else itemRefs.current[index]?.focus()
++          }}
++          title={model.name}
++          disabled={busy}
++          onClick={() => { choose({ provider: group.id, model: model.id }) }}
++        >
++          <span className={css.optionCopy}>
++            <span className={css.modelName}>
++              {renderModelLabel(group.provider, model, 'option', selected)}
++              {showProviderChip ? <span className={css.providerChip}>{shortProviderName(group.provider.name)}</span> : null}
++            </span>
++          </span>
++          <span className={css.check}>
++            {pending?.provider === group.id && pending.model === model.id
++              ? <StateDot state="ongoing" />
++              : selected ? <IconCheckOutlineRegular /> : null}
++          </span>
++        </button>
++        <button
++          type="button"
++          className={clsx(css.pinButton, isPinned && css.pinButtonActive)}
++          aria-label={t(isPinned ? 'pin.remove' : 'pin.add', { model: model.name })}
++          aria-pressed={isPinned}
++          title={t(isPinned ? 'pin.remove' : 'pin.add', { model: model.name })}
++          tabIndex={-1}
++          disabled={busy}
++          onClick={() => { togglePin(pinKey) }}
++        >
++          {isPinned ? '★' : '☆'}
++        </button>
++      </div>
++    )
++  }
++
+   return (
+     <div
+       ref={rootRef}
+@@ -612,6 +784,43 @@ export function ModelSelect(
+                   </button>
+                 )}
+               </div>}
++              {showProviderTabs && (
++                <div className={css.providerTabs} role="tablist" aria-label={t('menu.model')}>
++                  <button
++                    type="button"
++                    role="tab"
++                    aria-selected={effectiveTab === 'all'}
++                    className={clsx(css.providerTab, effectiveTab === 'all' && css.providerTabActive)}
++                    onClick={() => {
++                      setActiveTab('all')
++                      setHighlightedIndex(null)
++                    }}
++                  >
++                    <span className={css.providerTabLabel}>{t('tab.all')}</span>
++                  </button>
++                  {groups.map((group) => {
++                    const exhausted = isNoteExhausted(group.note)
++                    const active = effectiveTab === group.id
++                    return (
++                      <button
++                        key={group.id}
++                        type="button"
++                        role="tab"
++                        aria-selected={active}
++                        title={group.provider.name}
++                        className={clsx(css.providerTab, active && css.providerTabActive)}
++                        onClick={() => {
++                          setActiveTab(group.id)
++                          setHighlightedIndex(null)
++                        }}
++                      >
++                        <span className={css.providerTabLabel}>{shortProviderName(group.provider.name)}</span>
++                        {exhausted ? <span className={css.tabDotExhausted} aria-hidden="true" /> : null}
++                      </button>
++                    )
++                  })}
++                </div>
++              )}
+               {state.status === 'loading' && (
+                 <div className={css.status}>{t('status.loading')}</div>
+               )}
+@@ -633,48 +842,58 @@ export function ModelSelect(
+                 className={clsx(css.groups, 'scrollable')}
+                 role="menu"
+                 aria-label={t('menu.model')}
+-                hidden={filteredGroups.length === 0}
++                hidden={filteredGroups.length === 0 && pinnedItems.length === 0}
                >
++                {pinnedItems.length > 0 && (
++                  <div className={css.pinnedSection} data-pinned-section="">
++                    <div className={css.pinnedHeading}>★ {t('pin.section')}</div>
++                    {pinnedItems.map(item => renderModelRow(
++                      item.group,
++                      item.model,
++                      `pin:${item.group.id}:${item.model.id}`,
++                      true,
++                    ))}
++                  </div>
++                )}
                  {filteredGroups.map((group) => {
++                  const headingId = `${id}-group-${group.id}`
++                  const groupCollapsed = isGroupCollapsed(group.id)
                    return (
 -                    <MenuGroup key={group.id} label={group.provider.name}>
-+                    <MenuGroup key={group.id} label={group.provider.name} note={<ProviderNote note={group.note} />}>
-                       {group.models.map((model) => {
-                         const index = modelIndex++
-                         const selected = state.current?.provider === group.id && state.current.model === model.id
+-                      {group.models.map((model) => {
+-                        const index = modelIndex++
+-                        const selected = state.current?.provider === group.id && state.current.model === model.id
+-                        return (
++                    <section
++                      key={group.id}
++                      role="group"
++                      aria-labelledby={headingId}
++                      data-menu-group=""
++                      className={css.groupSection}
++                    >
++                      <span aria-hidden="true" data-menu-group-start="" className={css.groupStart} />
++                      <div id={headingId} data-menu-group-heading="" className={css.groupHeader}>
++                        {showProviderTabs ? (
+                           <button
+-                            ref={itemRef()}
+                             type="button"
+-                            role="menuitemradio"
+-                            aria-checked={selected}
+-                            id={`${id}-model-${index}`}
+-                            tabIndex={showSearch ? -1 : 0}
+-                            onFocus={() => { setHighlightedIndex(index) }}
+-                            data-highlighted={index === activeModelIndex ? '' : undefined}
+-                            className={clsx(
+-                              css.option, css.modelOption, selected && css.selected, index === activeModelIndex && css.optionActive,
+-                            )}
+-                            onMouseMove={busy || index === activeModelIndex ? undefined : () => {
+-                              if (showSearch) setHighlightedIndex(index)
+-                              else itemRefs.current[index]?.focus()
+-                            }}
+-                            key={model.id}
+-                            title={model.name}
+-                            disabled={busy}
+-                            onClick={() => { choose({ provider: group.id, model: model.id }) }}
++                            className={css.groupToggle}
++                            aria-expanded={!groupCollapsed}
++                            aria-label={t(groupCollapsed ? 'group.expand' : 'group.collapse', { name: group.provider.name })}
++                            onClick={() => { toggleCollapse(group.id) }}
+                           >
+-                            <span className={css.optionCopy}>
+-                              <span className={css.modelName}>{renderModelLabel(group.provider, model, 'option', selected)}</span>
+-                            </span>
+-                            <span className={css.check}>
+-                              {pending?.provider === group.id && pending.model === model.id
+-                                ? <StateDot state="ongoing" />
+-                                : selected ? <IconCheckOutlineRegular /> : null}
+-                            </span>
++                            <span className={css.groupChevron} aria-hidden="true">{groupCollapsed ? '▸' : '▾'}</span>
++                            <span className={css.groupName}>{group.provider.name}</span>
++                            {groupCollapsed ? <span className={css.groupCount}>({group.models.length})</span> : null}
+                           </button>
+-                        )
+-                      })}
+-                    </MenuGroup>
++                        ) : (
++                          <span className={css.groupToggle}>
++                            <span className={css.groupName}>{group.provider.name}</span>
++                          </span>
++                        )}
++                      </div>
++                      {!groupCollapsed && <ProviderNote note={group.note} />}
++                      {!groupCollapsed && group.models.map(model => renderModelRow(
++                        group,
++                        model,
++                        model.id,
++                        false,
++                      ))}
++                    </section>
+                   )
+                 })}
+               </div>
+diff --git a/packages/client/ui-model-selection/src/client/locales.ts b/packages/client/ui-model-selection/src/client/locales.ts
+index cb2749f9a9..b5c6da6ac1 100644
+--- a/packages/client/ui-model-selection/src/client/locales.ts
++++ b/packages/client/ui-model-selection/src/client/locales.ts
+@@ -33,6 +33,12 @@ export const zh = {
+   'search.empty': '没有匹配的模型。',
+   'empty.models': '暂无可用模型',
+   'empty.efforts': '当前模型未提供推理等级。',
++  'tab.all': '全部',
++  'pin.section': '常用',
++  'pin.add': '置顶 {model}',
++  'pin.remove': '取消置顶 {model}',
++  'group.collapse': '折叠 {name}',
++  'group.expand': '展开 {name}',
+ } satisfies Record<string, string>
+ 
+ /** The model namespace key union. */
+@@ -63,6 +69,12 @@ export const en = {
+   'search.empty': 'No matching models.',
+   'empty.models': 'No models available.',
+   'empty.efforts': 'This model provides no reasoning effort levels.',
++  'tab.all': 'All',
++  'pin.section': 'Pinned',
++  'pin.add': 'Pin {model}',
++  'pin.remove': 'Unpin {model}',
++  'group.collapse': 'Collapse {name}',
++  'group.expand': 'Expand {name}',
+ } satisfies Record<ModelKey, string>
+ 
+ /** Japanese copy, checked against the English keys. */
+@@ -90,6 +102,12 @@ export const ja = {
+   'search.empty': '一致するモデルがありません。',
+   'empty.models': '利用可能なモデルがありません。',
+   'empty.efforts': 'このモデルには推論強度の設定がありません。',
++  'tab.all': 'すべて',
++  'pin.section': 'よく使うモデル',
++  'pin.add': '{model} をピン留め',
++  'pin.remove': '{model} のピン留めを解除',
++  'group.collapse': '{name} を折りたたむ',
++  'group.expand': '{name} を展開',
+ } satisfies Record<keyof typeof en, string>
+ 
+ /** Spanish dictionary, checked against the English keys. */
+@@ -117,6 +135,12 @@ export const es = {
+   'search.empty': 'No hay modelos coincidentes.',
+   'empty.models': 'No hay modelos disponibles.',
+   'empty.efforts': 'Este modelo no proporciona niveles de esfuerzo de razonamiento.',
++  'tab.all': 'Todos',
++  'pin.section': 'Fijados',
++  'pin.add': 'Fijar {model}',
++  'pin.remove': 'Desfijar {model}',
++  'group.collapse': 'Contraer {name}',
++  'group.expand': 'Expandir {name}',
+ } satisfies Record<keyof typeof en, string>
+ 
+ /** French dictionary, checked against the English keys. */
+@@ -144,6 +168,12 @@ export const fr = {
+   'search.empty': 'Aucun modèle correspondant.',
+   'empty.models': 'Aucun modèle disponible.',
+   'empty.efforts': 'Ce modèle ne fournit aucun niveau d’effort de raisonnement.',
++  'tab.all': 'Tous',
++  'pin.section': 'Épinglés',
++  'pin.add': 'Épingler {model}',
++  'pin.remove': 'Désépingler {model}',
++  'group.collapse': 'Réduire {name}',
++  'group.expand': 'Développer {name}',
+ } satisfies Record<keyof typeof en, string>
+ 
+ /** German dictionary, checked against the English keys. */
+@@ -171,6 +201,12 @@ export const de = {
+   'search.empty': 'Keine passenden Modelle.',
+   'empty.models': 'Keine Modelle verfügbar.',
+   'empty.efforts': 'Dieses Modell liefert keine Argumentationsaufwandsstufen.',
++  'tab.all': 'Alle',
++  'pin.section': 'Angeheftet',
++  'pin.add': '{model} anheften',
++  'pin.remove': '{model} lösen',
++  'group.collapse': '{name} einklappen',
++  'group.expand': '{name} ausklappen',
+ } satisfies Record<keyof typeof en, string>
+ 
+ /** Russian dictionary, checked against the English keys. */
+@@ -198,6 +234,12 @@ export const ru = {
+   'search.empty': 'Нет подходящих моделей.',
+   'empty.models': 'Нет доступных моделей.',
+   'empty.efforts': 'Эта модель не обеспечивает обоснования уровней усилий.',
++  'tab.all': 'Все',
++  'pin.section': 'Закреплённые',
++  'pin.add': 'Закрепить {model}',
++  'pin.remove': 'Открепить {model}',
++  'group.collapse': 'Свернуть {name}',
++  'group.expand': 'Развернуть {name}',
+ } satisfies Record<keyof typeof en, string>
+ 
+ /** Portuguese dictionary, checked against the English keys. */
+@@ -225,4 +267,10 @@ export const pt = {
+   'search.empty': 'Não há modelos correspondentes.',
+   'empty.models': 'Nenhum modelo disponível.',
+   'empty.efforts': 'Este modelo não fornece níveis de esforço de raciocínio.',
++  'tab.all': 'Todos',
++  'pin.section': 'Fixados',
++  'pin.add': 'Fixar {model}',
++  'pin.remove': 'Desafixar {model}',
++  'group.collapse': 'Recolher {name}',
++  'group.expand': 'Expandir {name}',
+ } satisfies Record<keyof typeof en, string>
+diff --git a/packages/client/ui-model-selection/tests/model-select.client.spec.tsx b/packages/client/ui-model-selection/tests/model-select.client.spec.tsx
+index 88a23d4347..b0804b554a 100644
+--- a/packages/client/ui-model-selection/tests/model-select.client.spec.tsx
++++ b/packages/client/ui-model-selection/tests/model-select.client.spec.tsx
+@@ -5,7 +5,7 @@ import { RemoteError, responsiveHooks, SlotTestRuntime } from '@deepseek-ai/dsh-
+ import type { SessionId } from '@deepseek-ai/dsh-session/types'
+ import type { ModelSelection } from '@deepseek-ai/dsh-api-remotes/client'
+ import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
+-import type { ComponentProps } from 'react'
++import type { ComponentProps, ReactNode } from 'react'
+ import type { OwnerOf } from '@deepseek-ai/dsh-client-ui-slots/client'
+ import type { ModelDirectoryState } from '../src/client/directory.ts'
+ import { ModelSelect } from '../src/client/ModelSelect.tsx'
+@@ -1225,3 +1225,110 @@ it('dismisses contributed options with focus on the trigger before opening anoth
+   })
+   expect(screen.queryByRole('menu')).toBeNull()
+ })
++
++describe('ModelSelect provider tabs, collapsible groups, quota details, and pinned favorites', () => {
++  beforeEach(() => {
++    window.localStorage.clear()
++  })
++  afterEach(() => {
++    window.localStorage.clear()
++  })
++
++  function multiProviderState(): ModelDirectoryState {
++    return state({
++      current: { provider: 'ustc', model: 'ds-v41' },
++      groups: [
++        {
++          id: 'ustc',
++          name: '中国科大 · 大模型公共服务平台',
++          models: [
++            { id: 'ds-v41', name: 'DeepSeek V4.1 Flash' },
++            { id: 'qwen-4', name: 'Qwen 4 Flash' },
++          ],
++        },
++        {
++          id: 'qoder',
++          name: '阿里巴巴 · Qoder CN 团队版（捐赠）',
++          note: {
++            lines: ['共享资源包剩余 895,164', '套餐内 Credits 3,000 / 3,000'],
++            link: { label: '领取更多额度', url: 'https://qoder.example.com/credits' },
++          },
++          models: [
++            { id: 'kimi-k31', name: 'Kimi-K3.1-Pro' },
++            { id: 'minimax-m4', name: 'MiniMax-M4' },
++          ],
++        },
++        {
++          id: 'codex',
++          name: 'Codex',
++          note: {
++            lines: ['5h 额度：已用 100% · 剩余 0%', '当前额度已达 100%，暂时无法发送消息'],
++          },
++          models: [
++            { id: 'gpt-52', name: 'GPT-5.2 Codex' },
++          ],
++        },
++      ],
++    })
++  }
++
++  const renderSlot = (_name: string, _owner: object, options?: { fallback?: ReactNode }) => options?.fallback ?? null
++
++  it('filters by provider tabs, shows full quota details immediately, and collapses/expands groups', () => {
++    const directory = createSnapshotStore(multiProviderState())
++    render(<ModelSelect {...responsiveHooks()} locked={false} available directory={directory}
++      load={vi.fn()} resolveText={resolveText} select={vi.fn()} t={t} renderSlot={renderSlot} />)
++    fireEvent.click(screen.getByRole('button', { name: /^选择模型/ }))
++    fireEvent.click(screen.getAllByRole('menuitem')[0]!)
++
++    // Top provider filter tabs render shortened names
++    expect(screen.getByRole('tab', { name: '全部' })).toBeTruthy()
++    expect(screen.getByRole('tab', { name: '中国科大' })).toBeTruthy()
++    expect(screen.getByRole('tab', { name: 'Qoder' })).toBeTruthy()
++    expect(screen.getByRole('tab', { name: 'Codex' })).toBeTruthy()
++
++    expect(screen.getByText('阿里巴巴 · Qoder CN 团队版（捐赠）')).toBeTruthy()
++    expect(screen.getByText('共享资源包剩余 895,164')).toBeTruthy()
++    expect(screen.getByText('套餐内 Credits 3,000 / 3,000')).toBeTruthy()
++    expect(screen.getByText('当前额度已达 100%，暂时无法发送消息')).toBeTruthy()
++    expect(screen.getByRole('link', { name: '领取更多额度' }).getAttribute('href')).toBe('https://qoder.example.com/credits')
++
++    // Collapsing a group hides its models; searching auto-expands it
++    fireEvent.click(screen.getByRole('button', { name: '折叠 Codex' }))
++    expect(screen.queryByText('当前额度已达 100%，暂时无法发送消息')).toBeNull()
++    expect(screen.queryByRole('menuitemradio', { name: 'GPT-5.2 Codex' })).toBeNull()
++
++    const search = screen.getByRole('searchbox')
++    fireEvent.change(search, { target: { value: 'GPT-5.2' } })
++    expect(screen.getByRole('menuitemradio', { name: 'GPT-5.2 Codex' })).toBeTruthy()
++    fireEvent.change(search, { target: { value: '' } })
++    expect(screen.queryByRole('menuitemradio', { name: 'GPT-5.2 Codex' })).toBeNull()
++
++    // Selecting the Codex tab shows Codex models even when collapsed in All view
++    fireEvent.click(screen.getByRole('tab', { name: 'Codex' }))
++    expect(screen.getByRole('menuitemradio', { name: 'GPT-5.2 Codex' })).toBeTruthy()
++    expect(screen.queryByRole('menuitemradio', { name: 'DeepSeek V4.1 Flash' })).toBeNull()
++  })
++
++  it('pins favorite models into a top section without closing the menu and persists across remounts', () => {
++    const select = vi.fn()
++    const directory = createSnapshotStore(multiProviderState())
++    const { unmount } = render(<ModelSelect {...responsiveHooks()} locked={false} available directory={directory}
++      load={vi.fn()} resolveText={resolveText} select={select} t={t} renderSlot={renderSlot} />)
++    fireEvent.click(screen.getByRole('button', { name: /^选择模型/ }))
++    fireEvent.click(screen.getAllByRole('menuitem')[0]!)
++
++    fireEvent.click(screen.getByRole('button', { name: '置顶 Kimi-K3.1-Pro' }))
++    expect(select).not.toHaveBeenCalled()
++    expect(document.querySelector('[data-pinned-section]')).not.toBeNull()
++    expect(document.querySelector('[data-pinned-section]')?.textContent).toContain('Kimi-K3.1-Pro')
++    expect(document.querySelector('[data-pinned-section]')?.textContent).toContain('Qoder')
++
++    unmount()
++    render(<ModelSelect {...responsiveHooks()} locked={false} available directory={directory}
++      load={vi.fn()} resolveText={resolveText} select={select} t={t} renderSlot={renderSlot} />)
++    fireEvent.click(screen.getByRole('button', { name: /^选择模型/ }))
++    fireEvent.click(screen.getAllByRole('menuitem')[0]!)
++    expect(document.querySelector('[data-pinned-section]')?.textContent).toContain('Kimi-K3.1-Pro')
++  })
++})
 diff --git a/packages/client/ui-permission-presets/src/client/PermissionSelect.tsx b/packages/client/ui-permission-presets/src/client/PermissionSelect.tsx
 index af232b11fb..068b986b70 100644
 --- a/packages/client/ui-permission-presets/src/client/PermissionSelect.tsx
@@ -13620,6 +14803,331 @@ index c39ebfc4e4..c222b7201c 100644
    it('reclaims the saved blank before opening history, even when another blank is listed first', async () => {
      persistSelection({ sessionId: sid('saved') })
      const acquired = Promise.withResolvers<SessionId>()
+diff --git a/packages/client/web/src/boot-page.module.css b/packages/client/web/src/boot-page.module.css
+index c28097cf8c..2afb6bf0da 100644
+--- a/packages/client/web/src/boot-page.module.css
++++ b/packages/client/web/src/boot-page.module.css
+@@ -6,6 +6,11 @@
+   --dsh-boot-label-tertiary: #81858c;
+   --dsh-boot-border: rgb(0 0 0 / 10%);
+   --dsh-boot-brand: #0f1115;
++  --tw-boot-beam: #0b5bc6;
++  --tw-boot-stem: #034ea1;
++  --tw-boot-token: #1ec8ec;
++  --tw-boot-token-glow: rgb(30 200 236 / 38%);
++  --tw-boot-track: rgb(11 91 198 / 12%);
+ 
+   height: 100%;
+   display: grid;
+@@ -19,55 +24,116 @@
+   --dsh-boot-label-tertiary: #adb2b8;
+   --dsh-boot-border: rgb(255 255 255 / 12%);
+   --dsh-boot-brand: #f9fafb;
++  --tw-boot-beam: #3b82f6;
++  --tw-boot-stem: #2563eb;
++  --tw-boot-token: #38e0ff;
++  --tw-boot-token-glow: rgb(56 224 255 / 45%);
++  --tw-boot-track: rgb(255 255 255 / 12%);
+ }
+ 
+ .card {
+   display: flex;
+   flex-direction: column;
+   align-items: center;
+-  gap: 16px;
++  gap: 12px;
+ }
+ 
+ .wordmark {
+-  font-size: 16px;
+-  line-height: 24px;
++  font-size: 15px;
++  line-height: 22px;
+   font-weight: 600;
+-  letter-spacing: 0.08em;
++  letter-spacing: 0.14em;
+   color: var(--dsw-alias-label-primary, var(--dsh-boot-label-primary));
+ }
+ 
+ .hint {
+   font-size: 12px;
+   line-height: 18px;
++  letter-spacing: 0.02em;
+   color: var(--dsw-alias-label-tertiary, var(--dsh-boot-label-tertiary));
+ }
+ 
+ .spinner {
+-  position: relative;
+-  width: 20px;
+-  height: 20px;
+-  border-radius: 50%;
+-  corner-shape: round;
+-  border: 2px solid var(--dsw-alias-border-l2, var(--dsh-boot-border));
+-  animation: spin 0.8s linear infinite;
+-}
+-
+-.spinner::after {
+-  content: '';
+-  position: absolute;
+-  inset: -2px;
+-  border-radius: 50%;
+-  corner-shape: round;
+-  background: conic-gradient(
+-    var(--dsw-alias-brand-primary, var(--dsh-boot-brand)) var(--dsh-boot-arc, 72deg),
+-    transparent 0
+-  );
+-  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 0);
+-  mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 0);
++  display: flex;
++  flex-direction: column;
++  align-items: center;
++  gap: 12px;
++}
++
++.logoSvg {
++  width: 44px;
++  height: 44px;
++  overflow: visible;
++}
++
++.tile {
++  transform-box: fill-box;
++  transform-origin: center;
++  animation: tw-tile-pulse 1.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
++  animation-delay: calc(var(--tw-tile-step, 0) * 120ms);
++}
++
++.tileBeam {
++  fill: var(--tw-boot-beam);
++}
++
++.tileStem {
++  fill: var(--tw-boot-stem);
++}
++
++.tileToken {
++  fill: var(--tw-boot-token);
++  animation-name: tw-token-pulse;
++}
++
++.progressTrack {
++  width: 68px;
++  height: 2px;
++  border-radius: 999px;
++  overflow: hidden;
++  background: var(--tw-boot-track);
++}
++
++.progressFill {
++  width: var(--tw-boot-progress, 18%);
++  height: 100%;
++  border-radius: 999px;
++  background: linear-gradient(90deg, var(--tw-boot-beam), var(--tw-boot-token));
++  transition: width 220ms ease-out;
++}
++
++@keyframes tw-tile-pulse {
++  0%, 100% {
++    opacity: 0.36;
++    transform: scale(0.9);
++  }
++  42% {
++    opacity: 1;
++    transform: scale(1);
++  }
++}
++
++@keyframes tw-token-pulse {
++  0%, 100% {
++    opacity: 0.45;
++    transform: scale(0.9);
++    filter: drop-shadow(0 0 0 transparent);
++  }
++  42% {
++    opacity: 1;
++    transform: scale(1.03);
++    filter: drop-shadow(0 0 6px var(--tw-boot-token-glow));
++  }
+ }
+ 
+-@keyframes spin {
+-  to { transform: rotate(360deg); }
++@media (prefers-reduced-motion: reduce) {
++  .tile,
++  .tileToken {
++    animation: none;
++    opacity: 1;
++    transform: none;
++    filter: none;
++  }
+ }
+ 
+ .failed {
+diff --git a/packages/client/web/src/boot-page.ts b/packages/client/web/src/boot-page.ts
+index 23b27ad4bc..21c29f579a 100644
+--- a/packages/client/web/src/boot-page.ts
++++ b/packages/client/web/src/boot-page.ts
+@@ -6,6 +6,17 @@
+ import type { LoaderEntryState } from './loader-status.ts'
+ import css from './boot-page.module.css'
+ 
++const SVG_NS = 'http://www.w3.org/2000/svg'
++
++/** Five rounded tiles forming the TokenWorks "T" brand mark (64x64 viewBox). */
++const LOGO_TILES: ReadonlyArray<{ x: number; y: number; kind: 'beam' | 'stem' | 'token'; step: number }> = [
++  { x: 3, y: 3, kind: 'beam', step: 0 },
++  { x: 23, y: 3, kind: 'beam', step: 1 },
++  { x: 43, y: 3, kind: 'beam', step: 2 },
++  { x: 23, y: 23, kind: 'stem', step: 3 },
++  { x: 23, y: 43, kind: 'token', step: 4 },
++]
++
+ /** Create a div with one module class and optional text. */
+ function div(className: string | undefined, text?: string): HTMLDivElement {
+   const el = document.createElement('div')
+@@ -14,11 +25,41 @@ function div(className: string | undefined, text?: string): HTMLDivElement {
+   return el
+ }
+ 
++/** Build the animated five-tile TokenWorks SVG logo mark. */
++function createLogoMark(): HTMLDivElement {
++  const wrap = div(css.spinner)
++  wrap.dataset.dshBootSpinner = ''
++
++  const svg = document.createElementNS(SVG_NS, 'svg')
++  svg.setAttribute('viewBox', '0 0 64 64')
++  svg.setAttribute('role', 'img')
++  svg.setAttribute('aria-label', 'TokenWorks')
++  svg.setAttribute('class', css.logoSvg ?? '')
++  for (const tile of LOGO_TILES) {
++    const rect = document.createElementNS(SVG_NS, 'rect')
++    rect.setAttribute('x', String(tile.x))
++    rect.setAttribute('y', String(tile.y))
++    rect.setAttribute('width', '18')
++    rect.setAttribute('height', '18')
++    rect.setAttribute('rx', '4')
++    const kindClass = tile.kind === 'token' ? css.tileToken : tile.kind === 'stem' ? css.tileStem : css.tileBeam
++    rect.setAttribute('class', `${css.tile ?? ''} ${kindClass ?? ''}`.trim())
++    rect.style.setProperty('--tw-tile-step', String(tile.step))
++    svg.append(rect)
++  }
++
++  const track = div(css.progressTrack)
++  const fill = div(css.progressFill)
++  track.append(fill)
++
++  wrap.append(svg, track)
++  return wrap
++}
++
+ /** Kernel-owned page mounted below the application's root element. */
+ export class BootPage {
+   private readonly root: HTMLDivElement
+   private readonly card: HTMLDivElement
+-  private readonly wordmark: HTMLDivElement
+   private readonly spinner: HTMLDivElement
+   private readonly hint: HTMLDivElement
+   private readonly states = new Map<string, LoaderEntryState>()
+@@ -34,11 +75,9 @@ export class BootPage {
+     this.root = div(css.boot)
+     this.root.dataset.dshBoot = ''
+     this.card = div(css.card)
+-    this.wordmark = div(css.wordmark, 'HARNESS')
+-    this.spinner = div(css.spinner)
+-    this.spinner.dataset.dshBootSpinner = ''
+-    this.hint = div(css.hint, 'Loading plugins…')
+-    this.card.append(this.wordmark, this.spinner, this.hint)
++    this.spinner = createLogoMark()
++    this.hint = div(css.hint, 'Token is on the way')
++    this.card.append(this.spinner, this.hint)
+     this.root.append(this.card)
+     container.append(this.root)
+     this.updateProgress()
+@@ -79,12 +118,12 @@ export class BootPage {
+     this.root.remove()
+   }
+ 
+-  /** Redraw the state-dependent content below the wordmark. */
++  /** Redraw the state-dependent content. */
+   private render(): void {
+     const failed = [...this.states].filter(([, state]) => state === 'failed').map(([id]) => id)
+     if (this.failure === undefined && failed.length === 0) {
+       if (this.spinner.parentElement !== this.card) {
+-        this.card.replaceChildren(this.wordmark, this.spinner, this.hint)
++        this.card.replaceChildren(this.spinner, this.hint)
+       }
+       return
+     }
+@@ -92,12 +131,13 @@ export class BootPage {
+     report.append(div(css.failedTitle, 'Failed to load plugins'))
+     for (const id of failed) report.append(div(css.failedItem, id))
+     if (this.failure !== undefined) report.append(div(css.failedItem, this.failure))
+-    this.card.replaceChildren(this.wordmark, report)
++    this.card.replaceChildren(report)
+   }
+ 
+-  /** Grow the rotating arc monotonically as loader entries activate. */
++  /** Grow the boot progress indicator monotonically as loader entries activate. */
+   private updateProgress(): void {
+     const ratio = this.total === 0 ? 0 : Math.min(this.active.size / this.total, 1)
+     this.spinner.style.setProperty('--dsh-boot-arc', `${String(Math.round(72 + ratio * 216))}deg`)
++    this.spinner.style.setProperty('--tw-boot-progress', `${String(Math.round(18 + ratio * 82))}%`)
+   }
+ }
+diff --git a/packages/client/web/tests/boot-page.client.spec.ts b/packages/client/web/tests/boot-page.client.spec.ts
+index 33612e8a47..ac6963441c 100644
+--- a/packages/client/web/tests/boot-page.client.spec.ts
++++ b/packages/client/web/tests/boot-page.client.spec.ts
+@@ -14,8 +14,11 @@ describe('BootPage', () => {
+   it('draws the loading skeleton before any plugin state arrives', () => {
+     const { el } = mount()
+     expect(el.firstElementChild?.getAttribute('data-dsh-boot')).toBe('')
+-    expect(el.textContent).toContain('HARNESS')
+-    expect(el.textContent).toContain('Loading plugins…')
++    expect(el.textContent).not.toContain('HARNESS')
++    expect(el.textContent).not.toContain('TOKENWORKS')
++    expect(el.textContent).toContain('Token is on the way')
++    expect(el.querySelector('[data-dsh-boot-spinner] svg')?.getAttribute('aria-label')).toBe('TokenWorks')
++    expect(el.querySelectorAll('[data-dsh-boot-spinner] svg rect')).toHaveLength(5)
+   })
+ 
+   it('keeps loading while entries are active or loading', () => {
+@@ -23,13 +26,16 @@ describe('BootPage', () => {
+     page.setTotal(2)
+     const spinner = el.querySelector<HTMLElement>('[data-dsh-boot-spinner]')
+     expect(spinner?.style.getPropertyValue('--dsh-boot-arc')).toBe('72deg')
++    expect(spinner?.style.getPropertyValue('--tw-boot-progress')).toBe('18%')
+     page.setState('a', 'active')
+     expect(spinner?.style.getPropertyValue('--dsh-boot-arc')).toBe('180deg')
++    expect(spinner?.style.getPropertyValue('--tw-boot-progress')).toBe('59%')
+     page.setState('b', 'loading')
+     expect(el.querySelector('[data-dsh-boot-spinner]')).toBe(spinner)
+     page.setState('b', 'active')
+     expect(spinner?.style.getPropertyValue('--dsh-boot-arc')).toBe('288deg')
+-    expect(el.textContent).toContain('Loading plugins…')
++    expect(spinner?.style.getPropertyValue('--tw-boot-progress')).toBe('100%')
++    expect(el.textContent).toContain('Token is on the way')
+     expect(el.textContent).not.toContain('Failed to load plugins')
+   })
+ 
+@@ -41,7 +47,7 @@ describe('BootPage', () => {
+     expect(el.textContent).toContain('@deepseek-ai/dsh-client-ui-layout')
+     expect(el.textContent).toContain('@deepseek-ai/dsh-client-ui-tool')
+     expect(el.textContent).not.toContain('ok')
+-    expect(el.textContent).not.toContain('Loading plugins…')
++    expect(el.textContent).not.toContain('Token is on the way')
+   })
+ 
+   it('shows the complete sweep report', () => {
+@@ -50,7 +56,7 @@ describe('BootPage', () => {
+     page.fail(report)
+     page.setState('a', 'active')
+     expect(el.textContent).toContain(report)
+-    expect(el.textContent).not.toContain('Loading plugins…')
++    expect(el.textContent).not.toContain('Token is on the way')
+   })
+ 
+   it('detaches on disposal', () => {
 diff --git a/packages/computer-use/app-cast/native/macos/Protocol.swift b/packages/computer-use/app-cast/native/macos/Protocol.swift
 index 72804e9247..a24084d10e 100644
 --- a/packages/computer-use/app-cast/native/macos/Protocol.swift

@@ -66,6 +66,8 @@ console.log(paths.dsh, paths.runtime)")
 # linux-x64 的准备阶段只有一条路：官方脚本不允许 --unsigned 与 --prepare-only 同用，而 linux-x64 又要求
 # --unsigned 或 TOKENWORKS_RELEASE=1。这里用后者（学校发行环境；只影响准备阶段，不签名、不出 Electron 包）。
 export TOKENWORKS_RELEASE=1 TOKENWORKS_IDENTITY="${TOKENWORKS_IDENTITY:-release}"
+# Linux Runtime 的 Chrome 只打进独立 browser 组件，不在 media 内重复携带。
+export TOKENWORKS_BUNDLE_BROWSER=0
 export TOKENWORKS_UPDATE_BASE_URL="${TOKENWORKS_UPDATE_BASE_URL:-$(node -p "require('$edition_root/edition/publisher/desktop-updates.json').baseURL")}"
 pnpm --dir "$upstream_root/apps/desktop" exec tsx scripts/package-target.ts linux-x64 --prepare-only --build-version "$build_version"
 

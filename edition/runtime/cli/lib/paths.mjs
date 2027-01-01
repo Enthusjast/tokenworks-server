@@ -70,14 +70,13 @@ export function resolve(env = process.env) {
   }
 }
 
-/** 媒体插件要求同时指定依赖根和浏览器。media 自带 Chromium，不能要求另装 browser。 */
+/** 显式安装的离线浏览器与媒体依赖成对指定。未安装时让插件发现系统浏览器或准备校验过的缓存。 */
 export function mediaEnvironment(runtimeTree, standaloneBrowser) {
   const root = path.join(runtimeTree, 'node_modules/@eduwork/dsh-artifact-services')
-  const chrome = path.join(root, 'media/browser/chrome-linux64/chrome')
-  return {
-    DSH_MEDIA_NODE_ENV: root,
-    DSH_MEDIA_BROWSER: standaloneBrowser && !existsSync(chrome) ? standaloneBrowser : chrome,
-  }
+  const bundled = path.join(root, 'media/browser/chrome-linux64/chrome')
+  const browser = existsSync(bundled) ? bundled : standaloneBrowser
+  if (!browser || !existsSync(browser)) return {}
+  return { DSH_MEDIA_NODE_ENV: root, DSH_MEDIA_BROWSER: browser }
 }
 
 /** 布局里必须存在的文件（doctor 与 start 的前置检查）。 */

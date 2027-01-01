@@ -58,6 +58,7 @@ try {
     const required = ['tokenworks-desktop', 'enterprise-oidc', 'tokenworks-bootstrap', 'tokenworks-models',
       'tokenworks-usage', 'tokenworks-failure-report', 'tokenworks-skins', 'tokenworks-hero-scenes', 'tokenworks-guide', 'mermaid', 'export-pdf',
       'dsh-mail-assistant', 'uicard', 'tokenworks-qoder', 'tokenworks-tool-search', 'eduwork-workbench-native',
+      'tokenworks-session-tree', 'tokenworks-next-turn-ghost', 'tokenworks-codex', 'tokenworks-antigravity',
       'literature', 'literature-dblp', 'literature-arxiv', 'tool-literature',
       'dsh-artifact-services', 'dsh-knowledge-studio', 'media-openai', 'eduwork-annotation', 'michengai-btw', 'ui-workspace-archive-manager', 'dsh-rewind-plugin',
       'eduwork-desktop-services', 'eduwork-plugin-notifications', 'eduwork-desktop-pet', 'dsh-wechat', 'eduwork-concurrency',
@@ -66,6 +67,8 @@ try {
       .map(entry => ({ id: entry.id, disabled: entry.disabled, state: entry.fiber?.state,
         missing: entry.fiber ? Object.keys(entry.fiber.inject).filter(name => entry.fiber.ctx.get(name) === undefined) : [] }))
     assert.equal(states.length, required.length, 'All bundled school plugins must be present')
+    assert.equal([...app.ctx.loader.entries()].find(entry => entry.id === 'include:ui-workspace')?.disabled, true,
+      'The session tree replaces the official workspace list')
     assert.ok(![...app.ctx.loader.entries()].some(entry => entry.id === 'include:eduwork-remote-access'), 'The retired remote access plugin must not be bundled')
     assert.equal(app.ctx.get('remoteDevices'), undefined, 'Disabled remote access must not start a service')
     // 工作台背景槽位是叠加式的：官方鲸鱼不关掉就会和科大场景叠在一起（distribution-policy.json）。
@@ -94,7 +97,7 @@ try {
     // —— Runtime 自己的三条 ——
     assert.equal(app.ctx.get('profileContext')?.name, 'tokenworks', 'The headless Runtime boots its own profile name')
     const dependencies = [...app.ctx.loader.entries()].find(entry => entry.id === 'include:workspace-dependencies')
-    assert.equal(dependencies?.disabled, false, 'workspace-dependencies must be enabled for the tokenworks profile (deepseek.patch P31)')
+    assert.equal(dependencies?.disabled, false, 'workspace-dependencies must be enabled for the tokenworks profile (deepseek.patch P32)')
     assert.equal(typeof app.ctx.get('oidcAccounts')?.completeLogin, 'function', 'The paste callback method must be exposed by the web backend')
     const desktop = app.ctx.get('desktopServices')
     assert.equal(typeof desktop?.canConfirm === 'function' ? desktop.canConfirm() : false, false, 'There must be no desktop bridge in the Runtime')

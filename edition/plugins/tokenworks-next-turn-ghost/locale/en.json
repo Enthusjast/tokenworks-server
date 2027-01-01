@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Next-turn suggestion",
+    "description": "After a reply, shows one predicted next message as ghost text in the empty composer; Tab only fills the draft and never sends."
+  }
+}

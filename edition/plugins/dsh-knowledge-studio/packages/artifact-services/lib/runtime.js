@@ -4,24 +4,22 @@ import {dirname,join,isAbsolute,relative} from 'node:path'
 import {realpath,readFile,stat} from 'node:fs/promises'
 import {fileURLToPath} from 'node:url'
 import {defaultMusicRoot} from './music.js'
-
+import {bundledBrowser, canPrepareBrowser, ensureMediaBrowser, findMediaBrowser} from './media-browser.js'
+export {bundledBrowser, ensureMediaBrowser, findMediaBrowser, canPrepareBrowser}
 const packageRoot=dirname(dirname(fileURLToPath(import.meta.url).replace(/([\\/])app\.asar(?=[\\/])/u,'$1app.asar.unpacked')))
-const browserExecutable={linux:'chrome-linux64/chrome',darwin:'chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing',win32:'chrome-win64/chrome.exe'}
-// The macOS browser is an app bundle with framework links, which the per-file runtime inventory cannot hold. It ships
-// in the app's Resources/media-browser; this package sits in Resources/app.asar.unpacked/dsh/node_modules/@eduwork/<name>.
-const browserRoot=process.platform==='darwin'?join(packageRoot,'..','..','..','..','..','media-browser'):join(packageRoot,'media/browser')
-export const bundledBrowser=join(browserRoot,browserExecutable[process.platform]??browserExecutable.win32)
 
 /** Resolve dependencies without preparing a browser (e.g. for FFmpeg posters). */
 async function resolveMediaDependencies({bgmRoot=defaultMusicRoot,signal,environment=process.env}={}) {
   signal?.throwIfAborted()
-  let configured=environment.DSH_MEDIA_NODE_ENV || environment.ECNU_AGENT_NODE_ENV
-  let browserPath=environment.DSH_MEDIA_BROWSER || environment.ECNU_AGENT_REMOTION_BROWSER
-  if(!configured&&!browserPath&&existsSync(bundledBrowser)){configured=packageRoot;browserPath=bundledBrowser}
-  if(configured || browserPath) {
-    if(!configured || !browserPath || !isAbsolute(configured) || !isAbsolute(browserPath))throw new Error('Managed media runtime requires absolute environment and browser paths')
-    const nodeEnv=await realpath(configured),browserExecutable=await realpath(browserPath)
-    if(!(await stat(browserExecutable)).isFile())throw new Error('Managed media browser is unavailable')
+  const configured=environment.DSH_MEDIA_NODE_ENV || environment.ECNU_AGENT_NODE_ENV
+  const browserPath=environment.DSH_MEDIA_BROWSER || environment.ECNU_AGENT_REMOTION_BROWSER
+  // An edition install owns and validates the same locked media modules whether
+  // the browser came in the installer or is prepared later.
+  if(configured || existsSync(join(packageRoot,'node_modules/remotion/package.json'))) {
+    if(configured && (!browserPath || !isAbsolute(configured)) || browserPath && !isAbsolute(browserPath))throw new Error('Managed media runtime requires absolute environment and browser paths')
+    const nodeEnv=await realpath(configured || packageRoot)
+    const browserExecutable=browserPath ? await realpath(browserPath) : undefined
+    if(browserExecutable && !(await stat(browserExecutable)).isFile())throw new Error('Managed media browser is unavailable')
     const nodeModules=await realpath(join(nodeEnv,'node_modules'))
     const rel=relative(nodeEnv,nodeModules)
     if(isAbsolute(rel)||rel==='..'||rel.startsWith('..\\')||rel.startsWith('../'))throw new Error('Managed media modules escape the runtime')
@@ -42,11 +40,10 @@ async function resolveMediaDependencies({bgmRoot=defaultMusicRoot,signal,environ
 /** A deployment can inject its pinned runtime. No project code chooses modules. */
 export async function createMediaRuntime(options={}) {
   const runtime=await resolveMediaDependencies(options)
-  if(!runtime.browserExecutable) {
-    const {ensureBrowser}=runtime.managedRequire('@remotion/renderer')
-    const browser=await ensureBrowser()
-    if(!browser.path)throw new Error('Media render browser is unavailable')
-    runtime.browserExecutable=browser.path
+  const environment=options.environment??process.env
+  runtime.browserExecutable??=await ensureMediaBrowser(options)
+  if(!environment.DSH_MEDIA_BROWSER&&!environment.ECNU_AGENT_REMOTION_BROWSER&&canPrepareBrowser(options)) {
+    runtime.fallbackBrowser=()=>ensureMediaBrowser({...options,pinnedOnly:true})
   }
   runtime.signal?.throwIfAborted()
   return runtime
@@ -73,7 +70,7 @@ export function executableEnvironment(executable) {
 export async function inspectMediaRuntime(options={}) {
   try {
     const runtime=await resolveMediaDependencies(options)
-    if(!runtime.browserExecutable)return {available:false,reason:'本机媒体渲染浏览器尚未配置，请准备媒体组件。'}
+    if(!runtime.browserExecutable&&!findMediaBrowser(options)&&!canPrepareBrowser(options))return {available:false,reason:'本机媒体渲染浏览器尚未配置，请准备媒体组件。'}
     const ffmpeg=await getMediaFFmpegPath({runtime})
     if(!(await stat(ffmpeg)).isFile())return {available:false,reason:'本机 FFmpeg 尚未准备好。'}
     return {available:true}

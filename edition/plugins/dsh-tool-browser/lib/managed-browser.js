@@ -34,7 +34,7 @@ export class ManagedBrowser {
       const resumeURL = current && !lost && current.mode !== mode ? current.page.url() : undefined
       await this.close()
       signal?.throwIfAborted()
-      const context = await this.launch(this.profile, mode)
+      const context = await this.launch(this.profile, mode, signal)
       try {
         signal?.throwIfAborted()
         const initialPage = context.pages()[0] ?? await context.newPage()

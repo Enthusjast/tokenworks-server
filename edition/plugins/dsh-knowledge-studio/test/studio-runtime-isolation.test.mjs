@@ -23,7 +23,7 @@ async function fixture(t) {
   async function put(path,text) {await mkdir(dirname(path),{recursive:true});await writeFile(path,text)}
   for(const [from,to,files] of [
     [source,studio,['studio-export.js','video-poster.js','studio-content.js','export-recovery.js','office-spec.js','mindmap.js','studio-slides.js']],
-    [join(source,'packages','artifact-services'),shared,['runtime.js','music.js','office.js','official-office.js','office-preview.js','presentation-contract.js','structured-spec.js']],
+    [join(source,'packages','artifact-services'),shared,['runtime.js','media-browser.js','music.js','office.js','official-office.js','office-preview.js','presentation-contract.js','structured-spec.js']],
   ]) {
     await mkdir(join(to,'lib'),{recursive:true})
     await copyFile(join(from,'package.json'),join(to,'package.json'))
@@ -84,7 +84,11 @@ async function invoke(f,code) {
 
 for(const mode of ['standalone','managed','legacy'])test(`PDF export resolves nested shared dependencies and honors ${mode} browser selection`,async t=>{
   const f=await fixture(t)
-  if(mode!=='standalone') {
+  if(mode==='standalone') {
+    // Standalone exports may use an explicitly installed browser, without
+    // letting Remotion download one behind the runtime's back.
+    f.environment.DSH_MEDIA_BROWSER=f.browser
+  } else {
     f.environment[mode==='managed'?'DSH_MEDIA_NODE_ENV':'ECNU_AGENT_NODE_ENV']=f.managed
     f.environment[mode==='managed'?'DSH_MEDIA_BROWSER':'ECNU_AGENT_REMOTION_BROWSER']=f.browser
     f.environment.PROBE_FORBID_BROWSER='1'
@@ -95,7 +99,7 @@ for(const mode of ['standalone','managed','legacy'])test(`PDF export resolves ne
     const result=await exportDocument({id:'report',kind:'report',title:'Probe',citations:[],content:{sections:[{heading:'Test',body:'Report content'}]}},${JSON.stringify(join(f.root,'outputs'))},'pdf');
     assert.equal((await readFile(result.path,'utf8')),'%PDF-fixture');
   `)
-  assert.deepEqual(events,[...(mode==='standalone'?['ensure:shared']:[]),'launch:'+await realpath(f.browser)])
+  assert.deepEqual(events,['launch:'+await realpath(f.browser)])
 })
 
 for(const mode of ['standalone','managed'])test(`first video poster uses ${mode} FFmpeg without preparing a browser`,async t=>{

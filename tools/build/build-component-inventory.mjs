@@ -25,7 +25,7 @@ export function writeComponentInventory(root, output, entries, officePython) {
   const identity = inventoryIdentity.parse({
     release: { productName: desktopIdentity().productName, platform: `${process.platform}-${process.arch}`, productVersion: process.env.DSH_DESKTOP_BUILD_VERSION ?? lock.productVersion,
       dshVersion: lock.version, dshCommit: lock.commit, nodeVersion: runtime.node, pnpmVersion: runtime.pnpm,
-      packageFlavor: process.env.TOKENWORKS_RELEASE === '1' ? 'offline' : 'development', distributionMode: 'desktop-release', feedbackUrl: 'https://git.ustc.edu.cn/wangfeng/tokenworks/-/issues/new',
+      packageFlavor: process.env.TOKENWORKS_RELEASE === '1' ? (process.env.TOKENWORKS_BUNDLE_BROWSER === '1' ? 'offline' : 'standard') : 'development', distributionMode: 'desktop-release', feedbackUrl: 'https://git.ustc.edu.cn/wangfeng/tokenworks/-/issues/new',
       plugins: { builtin, community } },
     versions: { electron: json(require.resolve('electron/package.json')).version, python: runtime.python,
       chromium: json(join(root, 'edition/desktop/media-browser.lock.json')).version,

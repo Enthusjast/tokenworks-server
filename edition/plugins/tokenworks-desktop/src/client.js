@@ -8,6 +8,7 @@ import {settingsSectionOrder} from './settings-order.js'
 import {DESKTOP_NAMESPACE,pluginAuthoringPolicy,sectionOrderWithVisibility} from './extension-policy.js'
 import {registerPluginAuthoringRow} from './plugin-authoring-row.js'
 import {registerMcpPanel} from './mcp-panel.js'
+import {registerAcpContextMeter} from './acp-context-meter.js'
 import {registerWorkspaceSkillsDock} from './workspace-skills-dock.js'
 import {registerMemoryRememberRow} from './memory-remember-row.js'
 
@@ -118,6 +119,7 @@ export async function apply(ctx) {
   ctx.effect(()=>unmount)
   // 项目文件夹里带的技能，输入框上方列出，用户允许后才生效（审计 A4）。
   registerWorkspaceSkillsDock(ctx)
+  registerAcpContextMeter(ctx)
   ctx.inject(['remote.tokenworksUpdates'],scope=>{
     const model=configurationModel(scope.remote.tokenworksUpdates,()=>window.location.reload()),t=scope.locale.bind(NS)
     scope.provide('tokenworksConfigurationClient',{ready:model.schoolViewReady})

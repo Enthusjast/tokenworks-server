@@ -29,8 +29,8 @@ test('the three profile-name gates admit the tokenworks profile and keep every o
 })
 
 test('the patch inventory registers the gating group', () => {
-  assert.match(inventory, /\| P31 \| 无头 Runtime 的 profile 名门控 \|/)
-  assert.match(inventory, /### P31 无头 Runtime 的 profile 名门控（本校）/)
+  assert.match(inventory, /\| P32 \| 无头 Runtime 的 profile 名门控 \|/)
+  assert.match(inventory, /### P32 无头 Runtime 的 profile 名门控（本校）/)
 })
 
 test('the runtime overlay switches school login to the paste web backend and leaves plugin authoring at the desktop default', () => {

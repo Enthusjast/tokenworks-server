@@ -1,0 +1,3 @@
+- insert:
+    - id: tokenworks-codex
+      name: '@ustc/tokenworks-codex'

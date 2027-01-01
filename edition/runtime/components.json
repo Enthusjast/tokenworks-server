@@ -4,7 +4,7 @@
     {
       "id": "browser",
       "title": "浏览器",
-      "description": "无头 Chrome（Chrome for Testing）：浏览器工具、网页抓取与截图用。不装时浏览器相关功能不可用。",
+      "description": "离线 Chromium：供浏览器工具、网页抓取、截图和视频渲染共用。未安装时使用服务器上的兼容浏览器，找不到时首次使用按需下载并校验。",
       "default": false,
       "paths": [
         "media-browser"
@@ -25,10 +25,9 @@
     {
       "id": "media",
       "title": "媒体与文档处理",
-      "description": "音视频与文档产物：视频合成（Remotion 及其依赖）、语音转写（Whisper、sherpa-onnx）和产物渲染用的浏览器。",
+      "description": "音视频与文档产物：视频合成（Remotion 及其依赖）和语音转写（Whisper、sherpa-onnx）。无系统浏览器且需离线渲染时请另装 browser 组件。",
       "default": false,
       "paths": [
-        "runtime/dsh/node_modules/@eduwork/dsh-artifact-services/media/browser",
         "runtime/dsh/node_modules/@eduwork/dsh-artifact-services/media/transcription",
         "runtime/dsh/node_modules/@eduwork/dsh-artifact-services/node_modules",
         "runtime/dsh/node_modules/sherpa-onnx-linux-x64"

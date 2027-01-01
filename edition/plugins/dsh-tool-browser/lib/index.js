@@ -2,7 +2,7 @@ import path from 'node:path'
 import { createHash } from 'node:crypto'
 import { lstat, mkdir, realpath, unlink } from 'node:fs/promises'
 import { defineTool } from '@deepseek-ai/dsh-tools'
-import { browserExecutable, browserPresentationMeta, compactText, normalizeURL, untrustedBlock, untrustedPage } from './core.js'
+import { ensureBrowserExecutable, hasLocalBrowser, browserPresentationMeta, compactText, normalizeURL, untrustedBlock, untrustedPage } from './core.js'
 import { launchSandboxed } from './launch.js'
 import { stampProfile, sweepProfiles } from './profile-cleanup.js'
 import { guardFor, guarded, privateNetworkMessage, readable, readableTabs } from './private-guard.js'
@@ -50,10 +50,10 @@ export function apply(ctx) {
     const key = createHash('sha256').update(`${requireAgentWorkspace({ agent })}\n${id}`).digest('hex')
     const directory = path.join(profileRoot(ctx), 'sessions', key)
     active.set(agent, directory)
-    return new ManagedBrowser({ profile: directory, async launch(profile, mode) {
+    return new ManagedBrowser({ profile: directory, async launch(profile, mode, signal) {
       const { chromium } = await import('playwright-core')
       const context = await launchSandboxed(options => chromium.launchPersistentContext(profile, options), {
-        executablePath: browserExecutable(),
+        executablePath: await ensureBrowserExecutable(signal),
         headless: mode === 'background',
         acceptDownloads: false,
         serviceWorkers: 'block',
@@ -100,7 +100,9 @@ export function apply(ctx) {
       render: (_args, value) => [{ type: 'text', text: untrustedBlock(value) }],
       presentationMeta: (_args, value) => browserPresentationMeta(value),
     },
-    timeoutMs: 70_000,
+    // A cold start can include the verified download (up to five minutes).
+    // Ordinary page interactions retain their own, shorter timeouts.
+    timeoutMs: hasLocalBrowser() ? 70_000 : 370_000,
     async execute(args, exec) {
       requireAgentWorkspace(exec)
       const guard = guardFor(exec.agent)

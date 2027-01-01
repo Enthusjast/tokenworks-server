@@ -18,7 +18,7 @@ test('advisory lookup includes nested versions and rejects high severity in ship
   const result = affectedAdvisories(rows, { nodemailer: [{ severity: 'high', vulnerable_versions: '<10.1.4' }] })
   assert.deepEqual(result, [])
   await assert.rejects(auditInventory(inventory, async (_url, options) => {
-    assert.ok(JSON.parse(options.body).nodemailer.includes('10.2.1'))
+    assert.ok(JSON.parse(options.body).nodemailer.includes('11.4.1'))
     return { ok: true, json: async () => ({ nodemailer: [{ severity: 'high', vulnerable_versions: '*', title: 'Synthetic regression', url: 'https://example.invalid/advisory' }] }) }
   }), /High\/critical vulnerabilities/)
 })

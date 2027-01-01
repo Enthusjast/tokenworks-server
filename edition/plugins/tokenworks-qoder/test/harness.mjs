@@ -61,7 +61,7 @@ export function setup(t, { scenario, answer = 'allowed-once', config, signedIn =
     inject: (_names, run) => run(ctx),
     effect: run => host.disposers.push(run()),
   }
-  host.actions = applyPlugin(ctx, { cliPath, timeoutMs: 20_000, ...config }, { root, platform, pollMs: 20, modelOptions, quotaOptions, installOptions, startupRefresh, loginOptions: { ...(WINDOWS ? { waitMs: 5_000, quickMs: 2_000 } : { waitMs: 200, quickMs: 100 }), ...login }, ...(find ? { find } : {}) })
+  host.actions = applyPlugin(ctx, { cliPath, timeoutMs: 20_000, ...config }, { root, platform, pollMs: 20, modelOptions, quotaOptions, installOptions, startupRefresh, loginOptions: { ...(WINDOWS ? { waitMs: 5_000, quickMs: 2_000 } : { waitMs: 200, quickMs: 2_000 }), ...login }, ...(find ? { find } : {}) })
   host.acp = () => { try { return readFileSync(join(base, 'acp.jsonl'), 'utf8').trim().split('\n').map(line => JSON.parse(line)) } catch { return [] } }
   const tool = host.tools.get('ask_qoder')
   host.command = async input => host.commands.get('qoder').handler({ rawInput: input })

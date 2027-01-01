@@ -33,6 +33,7 @@ for (const [name, now, words, buttons, clicks] of [
   ['downloading', { state: 'missing', signedIn: false, install: { version: '1.2.6', size: 85e6, stage: 'downloading', percent: 40 } }, ['downloadingTitle', 'downloadingText'], ['cancelInstall'], ['cancelInstall']],
   ['unpacking', { state: 'missing', signedIn: false, install: { version: '1.2.6', size: 85e6, stage: 'unpacking', percent: 100 } }, ['unpackingTitle', 'unpackingText'], ['cancelInstall'], ['cancelInstall']],
   ['off, with the CLI TokenWorks installed', { state: 'off', incomplete: false, terminal: true, ownCli: true }, ['offTitle'], ['signIn', 'removeCli'], ['signIn', 'removeCli']],
+  ['expired, with an old CLI and no package for this system', { state: 'expired', incomplete: false, outdated: { version: '1.1.113', tested: '1.2.6' } }, ['expiredTitle', 'outdatedTitle', 'outdatedManual', 'install', 'noticeTitle'], ['signInAgain', 'turnOff'], ['signIn', 'turnOff']],
   ['signing in with the browser', { state: 'signing', via: 'browser', link: true, terminal: true }, ['signingTitle', 'browserText'], ['browserAgain', 'useTerminal', 'cancel'], ['signIn', 'signInWithTerminal', 'turnOff']],
   ['browser has no link yet', { state: 'signing', via: 'browser', link: false, terminal: true }, ['browserText'], ['useTerminal', 'cancel'], ['signInWithTerminal', 'turnOff']],
   ['signing in with the terminal', { state: 'signing', via: 'terminal', fellBack: false }, ['signingTitle', 'signingText'], ['openAgain', 'cancel'], ['signInWithTerminal', 'turnOff']],
@@ -176,4 +177,20 @@ test('page: install texts are filled in, and every failure has its own reason', 
   assert.match(words({}), /下载 1\.2\.6 版，约 116 MB/)
   assert.match(words({ stage: 'downloading', percent: 37 }), /已下载 37%/)
   assert.equal(new Set(['offline', 'damaged', 'space', 'blocked', 'failed'].map(failed => words({ failed }))).size, 5)
+})
+
+test('page: updating an old CLI shows progress, can be cancelled, and says why it failed', () => {
+  const page = (install, more) => draw({ state: 'on', models: [], agreed: false, used: 0, outdated: { version: '1.1.113', tested: '1.2.6', install: { version: '1.2.6', size: 85e6, ...install } } }, more)
+  const press = (view, key) => { const button = view.buttons.find(row => row.children[0] === key); assert.ok(button, key); button.props.onClick(); return view.clicked }
+  assert.deepEqual(press(page({}), 'updateCli'), ['installCli'])
+  for (const word of ['onTitle', 'outdatedTitle', 'outdatedText', 'updateSource', 'updateManual', 'turnOff']) assert.ok(page({}).words.includes(word), word)
+  const busy = page({ stage: 'downloading', percent: 40 })
+  assert.ok(busy.words.includes('downloadingTitle') && !busy.words.includes('updateSource'))
+  assert.equal(busy.nodes.find(node => node.type === 'progress').props.value, 40)
+  assert.deepEqual(press(busy, 'cancelInstall'), ['cancelInstall'])
+  const failed = page({ failed: 'offline' })
+  assert.ok(failed.nodes.some(node => node.props.role === 'alert' && node.children[0] === 'installOffline'))
+  assert.deepEqual(press(failed, 'installRetry'), ['installCli'])
+  assert.ok(page({}, { busy: true }).buttons.find(row => row.children[0] === 'updateCli').props.disabled)
+  for (const text of Object.values(client.texts)) for (const [key, words] of [['outdatedText', ['{version}', '{tested}']], ['updateSource', ['{version}', '{size}']]]) for (const word of words) assert.ok(text[key].includes(word), `${key} ${word}`)
 })
